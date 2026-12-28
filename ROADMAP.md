@@ -42,6 +42,7 @@ Nothing right now.
 - [ ] Missions tied to the time of day
 
 ### Traffic and vehicles
+- [ ] Every vehicle can be borrowed with permission or taken without it (the owner complains, reputation drops)
 - [ ] Races with tractors and trolleys
 - [ ] Races with race cars
 - [ ] Passengers on buses, tempu and rikshaw, and rides you can take
@@ -53,6 +54,7 @@ Nothing right now.
 - [ ] Other new vehicles
 
 ### World
+- [ ] More textures and more types of houses
 - [ ] Better watering movement, pedals that turn on the cycle
 - [ ] Loose clothes: kurta, chadra, suit and chunni hang free from the body and move with the wind, the walk and the ride
 - [ ] Clothes shop with more classic and western wear (jackets, sweaters, shawls)
