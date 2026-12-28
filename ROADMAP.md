@@ -23,6 +23,11 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Save progress in several slots, and load any saved game from the menu (today there is one automatic save)
 
 ### Missions and dialogue
+- [ ] Missions to earn money: day work in the fields, milk round, deliveries, tractor work for neighbours, mandi trips
+- [ ] Jaikara: call "Bole So Nihal" and the crowd answers "Sat Sri Akal", at gatherings and in missions
+- [ ] Shiromani Akali Dal mission: a peaceful gathering with the jaikara, flags, langar and sewa; no real politicians shown
+- [ ] Kisan morcha mission: tractor trolley convoy, langar on the road, nights at the camp, peaceful protest
+- [ ] Famous Punjabi memes recreated as funny scenes with NPCs around the pind, without real people's faces
 - [ ] Many more missions and much more dialogue, in the style of the existing ones
 - [ ] Pooni mission: stretch and fold the pagg cloth with a partner
 - [ ] Kheti missions: ploughing, sowing, night watering, fertiliser, harvest, mandi
