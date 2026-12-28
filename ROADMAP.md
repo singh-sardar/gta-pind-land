@@ -1,67 +1,67 @@
 # Gta Pind Land · Roadmap
 
-Aggiornata a ogni push. Su `main` ci sono solo versioni giocabili.
+Updated with every push. `main` only holds playable versions.
 
-**Vincolo:** è un gioco per vivere una vita pacifica, esplorare il pind e il Punjab, fare kheti bari e missioni. Ogni novità deve servire a questo.
+**Constraint:** this is a game about living a peaceful life, exploring the pind and Punjab, doing kheti bari and missions. Every new feature must serve this.
 
-## In lavorazione
+## In progress
 
-- [ ] **Priorità: movimenti realistici**, partendo da animazioni già esistenti con licenza libera
-  - [ ] camminare, correre, fermarsi, girarsi
-  - [ ] prendere e posare bicchiere e attrezzi
-  - [ ] salire e scendere da trattore, moto e altri mezzi
-  - [ ] legare la dastar, giro dopo giro
-- [ ] Volti: capelli e sopracciglia delle donne, pelle calda e luminosa, espressioni più naturali
-- [ ] Dastar nuove in vera stoffa: Patiala Shahi, Morni, Vattan, Amritsari e dumalla
-- [ ] Vestiti classici del Punjab fatti meglio: kurta pajama, kurta chadra, gilet, jutti; suit, phulkari e chunni per le donne
-- [ ] Scelta del personaggio, uomo o donna
+- [ ] **Top priority: realistic movement**, built from existing, freely licensed animations
+  - [ ] walking, running, stopping, turning
+  - [ ] picking up and putting down a glass and tools
+  - [ ] getting on and off the tractor, motorcycle and other vehicles
+  - [ ] tying the dastar, layer by layer
+- [ ] Faces: hair and eyebrows for the women, warm bright skin, more natural expressions
+- [ ] New dastars in real cloth: Patiala Shahi, Morni, Vattan, Amritsari and dumalla
+- [ ] Better classic Punjabi clothes: kurta pajama, kurta chadra, waistcoat, jutti; suit, phulkari and chunni for women
+- [ ] Choice of character, man or woman
 
-## Da fare
+## To do
 
-### Missioni e dialoghi
-- [ ] Molte più missioni e molti più dialoghi, nello stile di quelli già fatti
-- [ ] Missione pooni: stendere e piegare in due la stoffa della pagg
-- [ ] Missioni di kheti: aratura, semina, acqua di notte, concime, raccolto, mandi
-- [ ] Chaa time: preparare e bere il tè insieme
-- [ ] Pranzo con cibi tipici: makki di roti, saron da saag, lassi, gur, achar
-- [ ] Missioni nei luoghi: dairy, gur, dhaba, scuola
-- [ ] Kabaddi giocabile
+### Missions and dialogue
+- [ ] Many more missions and much more dialogue, in the style of the existing ones
+- [ ] Pooni mission: stretch and fold the pagg cloth with a partner
+- [ ] Kheti missions: ploughing, sowing, night watering, fertiliser, harvest, mandi
+- [ ] Chaa time: make tea and drink it together
+- [ ] Lunch with typical food: makki di roti, sarson da saag, lassi, gur, achar
+- [ ] Missions at the places: dairy, gur, dhaba, school
+- [ ] Playable kabaddi
 
-### Traffico e mezzi
-- [ ] Motore del traffico: veicoli di ogni tipo che girano da soli, con precedenze, sorpassi, fermate e code; più o meno traffico secondo strada e ora
-- [ ] Autobus in stile Punjab Roadways, tempu, rikshaw, camion, trattori con rimorchio, scooter, biciclette
-- [ ] Chiedere un mezzo in prestito parlando con gli abitanti, e restituirlo
-- [ ] Prendere un mezzo senza permesso: il proprietario protesta e la reputazione nel pind cala
+### Traffic and vehicles
+- [ ] Traffic engine: vehicles of every kind driving on their own, with right of way, overtaking, stops and queues; lighter or heavier traffic by road and hour
+- [ ] Punjab Roadways style buses, tempu, rikshaw, trucks, tractors with trolleys, scooters, bicycles
+- [ ] Borrow a vehicle by talking to villagers, and give it back
+- [ ] Take a vehicle without permission: the owner complains and your reputation in the pind drops
+- [ ] Bullet style motorcycle
+- [ ] Thar style off-roader
+- [ ] Old Punjabi bicycle to ride
+- [ ] Other new vehicles
 
-### Mappa e navigazione
-- [ ] M apre la mappa completa del pind e dei dintorni (la musica sul mezzo passa a un altro tasto)
-- [ ] Destinazioni delle missioni sempre segnate su mappa e minimappa
-- [ ] Navigatore: scegli un punto e segui il percorso sulle strade
+### Map and navigation
+- [ ] M opens the full map of the pind and its surroundings (vehicle music moves to another key)
+- [ ] Mission destinations always marked on the map and minimap
+- [ ] Navigation: pick a point and follow the route along the roads
 
-### Mondo
-- [ ] Cambiarsi d'abito: armadio in casa e negozio di vestiti, anche western (jeans, camicia, giacca)
-- [ ] Manja in casa, nei cortili e al motor: sedersi e dormire
-- [ ] Moto in stile Bullet
-- [ ] Fuoristrada in stile Thar
-- [ ] Vecchia bicicletta punjabi da guidare
-- [ ] Altri veicoli nuovi
-- [ ] Riparare i muri e i mezzi danneggiati
-- [ ] Più Punjab da esplorare oltre il nehr
+### World
+- [ ] Changing clothes: wardrobe at home and a clothes shop, western wear included (jeans, shirt, jacket)
+- [ ] Manja in the house, courtyards and at the motor: sit and sleep
+- [ ] Repair damaged walls and vehicles
+- [ ] More of Punjab to explore beyond the nehr
 
-### Rifinitura
-- [ ] Bhangra e gidha con più passi
-- [ ] Testi in punjabi e dettagli Sikh riletti da un madrelingua
-- [ ] Prova completa su un PC Windows
+### Polish
+- [ ] Bhangra and gidha with more steps
+- [ ] Punjabi text and Sikh details reviewed by a native speaker
+- [ ] Full test on a Windows PC
 
-## Fatto
+## Done
 
-- [x] Pind del Doaba esplorabile, 16 luoghi da scoprire
-- [x] Storia in 29 tappe: dastar, motor, semina, raccolto, mandi, Rani, trattori, matrimonio
-- [x] Campi a mano (kahi, daati) e col trattore; terreni da comprare, casa Bhangal che cresce
-- [x] Terza e prima persona, 54 animazioni, accovacciarsi, sedersi, saluti, sfida nell'akhara
-- [x] Trattore e moto, collisioni, oggetti che si rompono, muri che crollano
-- [x] Animali vivi: bufale, mucche, cane, capre, pavone, aironi, pappagalli
-- [x] Meteo che agisce sulle colture, luce volumetrica, riflessi, ombre a cascata
-- [x] Suoni della natura; musica solo da telefono, mezzi e matrimonio
-- [x] Inglese e punjabi, impostazioni, schermata di caricamento
-- [x] App installabile per Mac e Windows
+- [x] Explorable Doaba pind with 16 places to discover
+- [x] Story in 29 steps: dastar, motor, sowing, harvest, mandi, Rani, tractors, wedding
+- [x] Farming by hand (kahi, daati) and by tractor; land to buy, a Bhangal house that grows
+- [x] Third and first person, 54 animations, squatting, sitting, greetings, akhara bout
+- [x] Tractor and motorcycle, collisions, breakable objects, walls that collapse
+- [x] Living animals: buffaloes, cows, dogs, goats, peacocks, egrets, parrots
+- [x] Weather that affects crops, volumetric light, reflections, cascaded shadows
+- [x] Nature sounds; music only from the phone, vehicles and the wedding
+- [x] English and Punjabi, settings, loading screen
+- [x] Installable app for Mac and Windows

@@ -1,54 +1,54 @@
 # Gta Pind Land · ਪਿੰਡ
 
-Gioco 3D in terza o prima persona: la vita di un contadino Sikh, un Bhangal, in un pind del Doaba, in Punjab. Lingue: inglese e punjabi.
+A 3D game in third or first person: the life of a Sikh farmer, a Bhangal, in a pind of Doaba, Punjab. Languages: English and Punjabi.
 
-**L'obiettivo è vivere una vita pacifica:** esplorare il pind e il Punjab, fare kheti bari, completare missioni. Niente armi.
+**The goal is to live a peaceful life:** explore the pind and Punjab, do kheti bari, complete missions. No weapons.
 
-![Il grano maturo al tramonto](docs/img/raccolto.jpg)
+![Ripe wheat at sunset](docs/img/raccolto.jpg)
 
 | | |
 |---|---|
-| ![Trattore nel grano](docs/img/trattore.jpg) Kheti col trattore | ![La sath sotto il bohar](docs/img/sath.jpg) La sath sotto il bohar |
-| ![Il ponte sul nehr](docs/img/nehr.jpg) Il ponte sul nehr | ![Lo stagno del villaggio](docs/img/chhappar.jpg) Il chhappar |
-| ![Un pavone fa la ruota nella nebbia](docs/img/pavone.jpg) Un pavone nella nebbia di Poh | ![Il gurdwara](docs/img/gurdwara.jpg) Il gurdwara sahib |
-| ![L'akhara](docs/img/akhara.jpg) L'akhara | ![Il vecchio khuh](docs/img/khuh.jpg) Il vecchio khuh |
+| ![Tractor in the wheat](docs/img/trattore.jpg) Kheti by tractor | ![The sath under the bohar](docs/img/sath.jpg) The sath under the bohar |
+| ![The bridge over the nehr](docs/img/nehr.jpg) The nehr bridge | ![The village pond](docs/img/chhappar.jpg) The chhappar |
+| ![A peacock fans its tail in the fog](docs/img/pavone.jpg) A peacock in the winter fog | ![The gurdwara](docs/img/gurdwara.jpg) Gurdwara Sahib |
+| ![The akhara](docs/img/akhara.jpg) The akhara | ![The old khuh](docs/img/khuh.jpg) The old khuh |
 
-Cosa c'è e cosa arriva: [ROADMAP.md](ROADMAP.md).
+What is there and what is coming: [ROADMAP.md](ROADMAP.md).
 
-## Giocare
+## Play
 
-Scarica l'ultima versione dalla pagina [Releases](https://github.com/singh-sardar/gta-pind-land/releases/latest).
+Download the latest version from [Releases](https://github.com/singh-sardar/gta-pind-land/releases/latest).
 
 | Computer | File |
 |---|---|
-| Mac Apple Silicon (M1 e successivi) | `GtaPindLand-…-mac-arm64.dmg` |
-| Mac Intel | `GtaPindLand-…-mac-x64.dmg` |
-| Windows 10 e 11 | `GtaPindLand-…-win-x64.exe` |
+| Mac with Apple Silicon (M1 or later) | `GtaPindLand-…-mac-arm64.dmg` |
+| Mac with Intel | `GtaPindLand-…-mac-x64.dmg` |
+| Windows 10 and 11 | `GtaPindLand-…-win-x64.exe` |
 
-L'app non è firmata con un certificato a pagamento, quindi al primo avvio il sistema avvisa:
+The app is not signed with a paid certificate, so the system warns you the first time:
 
-- **Mac:** apri il `.dmg` e trascina Gta Pind Land in Applicazioni. Aprilo una volta, chiudi l'avviso, poi vai in Impostazioni di Sistema → Privacy e sicurezza → **Apri comunque**.
-- **Windows:** avvia l'`.exe`. Se compare SmartScreen: Ulteriori informazioni → **Esegui comunque**.
+- **Mac:** open the `.dmg` and drag Gta Pind Land to Applications. Open it once, close the warning, then go to System Settings → Privacy & Security → **Open Anyway**.
+- **Windows:** run the `.exe`. If SmartScreen appears: More info → **Run anyway**.
 
-Se il gioco scatta: Settings → Graphics → Smooth.
+If the game stutters: Settings → Graphics → Smooth.
 
-### Comandi
+### Controls
 
-| Tasto | Azione | Tasto | Azione |
+| Key | Action | Key | Action |
 |---|---|---|---|
-| WASD | cammina, guida | Mouse | guarda |
-| Shift | corri | C | passo lento |
-| E | parla, usa, sali; tieni premuto nel campo per lavorare | F | raccogli, posa; sul trattore alza e abbassa l'attrezzo |
-| Clic | colpisci, lancia | Q | para |
-| X | accovacciati | Spazio | salta, frena |
-| V | prima o terza persona | G | aggancia l'attrezzo |
-| P | telefono | M | musica sul mezzo |
-| H | clacson | J | luoghi scoperti |
-| T | cambia meteo | Esc | pausa e impostazioni |
+| WASD | walk, drive | Mouse | look around |
+| Shift | run | C | walk slowly |
+| E | talk, use, climb on; hold in the field to work | F | pick up, put down; on the tractor, raise or lower the implement |
+| Click | strike, throw | Q | block |
+| X | squat | Space | jump, brake |
+| V | first or third person | G | hitch the implement |
+| P | phone | M | vehicle music |
+| H | horn | J | places discovered |
+| T | change the weather | Esc | pause and settings |
 
-## Versione di sviluppo
+## Development version
 
-Serve [Node.js](https://nodejs.org) 22.12 o successivo.
+You need [Node.js](https://nodejs.org) 22.12 or later.
 
 ```bash
 git clone https://github.com/singh-sardar/gta-pind-land.git
@@ -57,42 +57,42 @@ npm install
 npm run dev
 ```
 
-Poi apri http://localhost:5180.
+Then open http://localhost:5180.
 
-| Comando | Cosa fa |
+| Command | What it does |
 |---|---|
-| `npm test` | controlla campo, raccolto e collisioni |
-| `npm run desktop` | prova l'app desktop |
-| `npm run app` | crea l'installer per il tuo sistema in `release/` |
+| `npm test` | checks the field, the harvest and collisions |
+| `npm run desktop` | tries the desktop app |
+| `npm run app` | builds the installer for your system in `release/` |
 
-### Pubblicare una release
+### Publish a release
 
 ```bash
 npm version minor
 git push --follow-tags
 ```
 
-Il tag avvia GitHub Actions, che crea gli installer per Mac e Windows e pubblica la release.
+The tag starts GitHub Actions, which builds the Mac and Windows installers and publishes the release.
 
-### Cartelle
+### Folders
 
-| Dove | Cosa |
+| Where | What |
 |---|---|
-| `src/main.js` | ciclo di gioco, telecamera, movimento, interazioni |
-| `src/quests.js`, `farm.js`, `estate.js`, `wedding.js` | missioni, campo, casa e terreni, matrimonio |
-| `src/layout.js`, `ground.js`, `vegetation.js`, `village.js`, `weather.js` | pianta del pind, terreno, piante, edifici, meteo |
-| `src/physics.js`, `things.js` | collisioni, oggetti che si rompono, danni |
-| `src/actors.js`, `people.js`, `herd.js`, `spar.js` | personaggi, abitanti, animali, akhara |
-| `src/tractor.js`, `bike.js`, `explore.js` | trattore, moto, luoghi |
-| `src/post.js`, `settings.js`, `ui.js`, `i18n.js`, `audio.js` | grafica, impostazioni, interfaccia, lingue, suoni |
-| `desktop/` | finestra dell'app per Mac e Windows |
-| `tools/blender/` | script Blender che generano i modelli in `public/models` |
-| `docs/` | ricerca sul Punjab e regole per i modelli |
+| `src/main.js` | game loop, camera, movement, interactions |
+| `src/quests.js`, `farm.js`, `estate.js`, `wedding.js` | missions, field, house and land, wedding |
+| `src/layout.js`, `ground.js`, `vegetation.js`, `village.js`, `weather.js` | pind layout, terrain, plants, buildings, weather |
+| `src/physics.js`, `things.js` | collisions, breakable objects, damage |
+| `src/actors.js`, `people.js`, `herd.js`, `spar.js` | characters, villagers, animals, akhara |
+| `src/tractor.js`, `bike.js`, `explore.js` | tractor, motorcycle, places |
+| `src/post.js`, `settings.js`, `ui.js`, `i18n.js`, `audio.js` | graphics, settings, interface, languages, sound |
+| `desktop/` | app window for Mac and Windows |
+| `tools/blender/` | Blender scripts that build the models in `public/models` |
+| `docs/` | research on Punjab and rules for the models |
 
-## Crediti
+## Credits
 
-- Texture e cieli: [Poly Haven](https://polyhaven.com), CC0.
-- Corpi: MakeHuman e MPFB, CC0.
-- Animazioni: Quaternius Universal Animation Library 1 e 2, CC0.
-- The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Dettagli in [LICENSES.txt](assets-src/anims/LICENSES.txt).
-- Motore: [three.js](https://threejs.org), MIT.
+- Textures and skies: [Poly Haven](https://polyhaven.com), CC0.
+- Bodies: MakeHuman and MPFB, CC0.
+- Animations: Quaternius Universal Animation Library 1 and 2, CC0.
+- The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Details in [LICENSES.txt](assets-src/anims/LICENSES.txt).
+- Engine: [three.js](https://threejs.org), MIT.
