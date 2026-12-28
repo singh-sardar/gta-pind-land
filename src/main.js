@@ -9,7 +9,7 @@ import { Estate } from './estate.js';
 import { Crowd, cast } from './people.js';
 import { Wedding } from './wedding.js';
 import { createVillage, floorAt, toWorld } from './village.js';
-import { collide, clearDistance, inFront, movers } from './physics.js';
+import { addBox, collide, clearDistance, inFront, movers } from './physics.js';
 import { Things, dent, undent } from './things.js';
 import { Actor, Player, registerClips, setDastar, dress } from './actors.js';
 import { Tractor } from './tractor.js';
@@ -167,8 +167,27 @@ const interactions = [
   { at: () => { const m = nearest(manjis, p => ({ x: p[1], z: p[2] })); return { x: m[1], z: m[2], m }; }, r: 1.6, label: ['Sit on the manji', 'ਮੰਜੀ ’ਤੇ ਬੈਠੋ'], when: () => !g.carrying && !g.leading && !held, act() { const [, x, z, a] = this.at().m, p = player.pos, sx = Math.sin(a + Math.PI / 2), sz = Math.cos(a + Math.PI / 2), k = Math.sign((p.x - x) * sx + (p.z - z) * sz) || 1; sitting = { x: p.x, z: p.z }; p.set(x + sx * k * 0.22, 0, z + sz * k * 0.22); player.root.rotation.y = stance = a + Math.PI / 2 * k; vel = 0; player.play(clip('sit_down', 'sit'), 0.15); after(1.65, () => { if (sitting) player.play('sit', 0.25); }); } },
   { at: () => nearest(herd.list.filter(a => a !== g.cow && !a.air), a => a.pos).pos, r: 2, label: ['Stroke the animal', 'ਪਲੋਸੋ'], when: () => !held && !g.carrying, act() { const a = nearest(herd.list.filter(a => a !== g.cow), a => a.pos); a.to = null; a.tame = 4; gesture(a.pos.x, a.pos.z, 2.2, a.body.h > 1 ? 'pet' : clip('squat', 'pet')); if (a.body.h > 1) audio.moo(); } },
   { at: () => (nearest(crowd.list, n => n.pos)).pos, r: 1.8, label: ['Greet: Sat Sri Akal', 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ਬੁਲਾਓ'], when: () => !held && !g.carrying, act() { const n = nearest(crowd.list, n => n.pos); gesture(n.pos.x, n.pos.z, 1.8, 'namaste'); ui.toast(t(HELLO[Math.floor(Math.random() * HELLO.length)]), 3800); } },
+  { at: () => nearest(TEA, q => q.stand).stand, r: 1.1, label: () => { const q = nearest(TEA, q => q.stand); return q.price ? t([`Drink chaa (₹${q.price})`, `ਚਾਹ ਪੀਓ (₹${q.price})`]) : t(['Drink chaa', 'ਚਾਹ ਪੀਓ']); }, when: () => !held && !g.carrying && !g.leading && 'drink' in clipsKnown, act: () => drinkTea(nearest(TEA, q => q.stand)) },
   { at: () => g.bike.pos, r: 1.7, label: ['Ride the motorcycle', 'ਮੋਟਰਸਾਈਕਲ ’ਤੇ ਬੈਠੋ'], when: () => !g.carrying && !g.leading && !held, act: ride },
 ];
+/** Tavolini con la chaa: x, z e verso di chi beve. Il bicchiere sta dove arriva la mano di pickup_table. */
+const TEA = [];
+function setTea(...list) {
+  TEA.push(...list);
+  for (const q of TEA) {
+    const s = Math.sin(q.a), c = Math.cos(q.a); q.stand = { x: q.x, z: q.z };
+    q.on = new THREE.Vector3(q.x + s * 0.48 - c * 0.33, 0.918, q.z + c * 0.48 + s * 0.33); const x = q.on.x + s * 0.06, z = q.on.z + c * 0.06; addBox(x, z, 0.54, 0.4, 0.92, q.a);
+    for (let i = 0; i < 3; i++) { const o = spawn('crate'); o.position.set(x, i < 2 ? i * 0.305 : 0.915, z); o.rotation.set(i < 2 ? 0 : Math.PI, q.a, 0, 'YXZ'); scene.add(o); }
+    q.cup = spawn('lassi_glass'); q.cup.position.copy(q.on); scene.add(q.cup);
+  }
+}
+/** Prende il bicchiere, beve, lo rimette giù: tre clip che combaciano. */
+function drinkTea(q) {
+  if (save.money < q.price) return ui.toast(t(['No money, no chaa.', 'ਪੈਸੇ ਨਹੀਂ, ਚਾਹ ਨਹੀਂ।'])); save.money -= q.price; g.refreshStats();
+  const k = 1.2, C = clipsKnown, a = C.pickup_table.duration / k, b = C.drink.duration / k, d = C.put_down.duration / k; player.pos.x = q.x; player.pos.z = q.z; player.root.rotation.y = stance = q.a; g.hold(a + b + d, 'pickup_table'); player.speed(k);
+  after(C.pickup_table.marks.attach_r / k, () => { q.hand = true; }); after(a, () => { player.play('drink', 0.1); player.speed(k); }); after(a + b, () => { player.play('put_down', 0.1); player.speed(k); });
+  after(a + b + C.put_down.marks.detach_r / k, () => { q.hand = false; q.cup.position.copy(q.on); q.cup.quaternion.identity(); }); after(a + b + d, () => { player.play(null, 0.25); ui.toast(t(['Strong and sweet. The day can start.', 'ਕੜਕ ਤੇ ਮਿੱਠੀ। ਹੁਣ ਦਿਨ ਸ਼ੁਰੂ।'])); g.persist(); });
+}
 const HELLO = [['“Sat Sri Akal ji! How are the crops?”', '“ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ਜੀ! ਫ਼ਸਲ ਕਿਵੇਂ ਆ?”'], ['“Oye Bhangal! Come for tea some day.”', '“ਓਏ ਭੰਗਲਾ! ਕਦੇ ਚਾਹ ਪੀਣ ਆ।”'], ['“They say the old khuh across the nehr still turns.”', '“ਕਹਿੰਦੇ ਨਹਿਰੋਂ ਪਾਰ ਪੁਰਾਣਾ ਖੂਹ ਅਜੇ ਵੀ ਗਿੜਦਾ।”'], ['“Fresh gur is being made at the kulhari, go and try it.”', '“ਕੁਲ੍ਹਾੜੀ ’ਤੇ ਤਾਜ਼ਾ ਗੁੜ ਬਣਦਾ, ਖਾ ਕੇ ਆ।”'], ['“The pehlwan at the akhara is looking for a challenger.”', '“ਅਖਾੜੇ ਦਾ ਪਹਿਲਵਾਨ ਕਿਸੇ ਜੋੜੀਦਾਰ ਨੂੰ ਲੱਭਦਾ।”'], ['“My son in Canada wants a photo of your wheat.”', '“ਮੇਰਾ ਮੁੰਡਾ ਕੈਨੇਡਾ ਤੋਂ ਤੇਰੀ ਕਣਕ ਦੀ ਫ਼ੋਟੋ ਮੰਗਦਾ।”']];
 let target = null;
 const OUTFITS = who === 'f' ? [['outfit_suit', ['Punjabi suit', 'ਪੰਜਾਬੀ ਸੂਟ']], ['outfit_phulkari', ['Phulkari', 'ਫੁਲਕਾਰੀ']]] : [['outfit_kurta', ['Kurta pajama', 'ਕੁੜਤਾ ਪਜਾਮਾ']], ['outfit_waistcoat', ['Kurta and waistcoat', 'ਕੁੜਤਾ ਤੇ ਜਾਕਟ']], ['outfit_chadra', ['Kurta chadra', 'ਕੁੜਤਾ ਚਾਦਰਾ']], ['outfit_shirt', ['Shirt and jeans', 'ਕਮੀਜ਼ ਤੇ ਜੀਨਜ਼']]];
@@ -227,7 +246,7 @@ function hands(dt, busy) {
   if (held) { (hand ?? player.root).getWorldPosition(v3); held.rise = Math.min(1, (held.rise ?? 1) + dt / 0.6); const low = lifting ? (held.rise = Math.max(0, held.rise - dt * 3)) : held.rise; held.pos.set(p.x + fx * 0.52, p.y + 0.12 + 0.8 * low * low * (3 - 2 * low), p.z + fz * 0.52); held.obj.rotation.y = r; }
   if (busy || g.carrying || g.leading || sitting) return;
   if (g.spar.on && keys.has('KeyQ') && act <= 0) { player.play(clip('block', 'idle')); act = 0.05; g.blocking = true; } else g.blocking = keys.has('KeyQ') && g.blocking;
-  if (pressed.has('KeyX')) crouch = !crouch;
+  if (pressed.has('KeyX') && act <= 0) { crouch = !crouch; const n = clip(crouch ? 'squat_down' : 'squat_up'); if (n && vel < 0.3) { const c = crouch; g.hold(1.2 / 1.5, n); player.speed(1.5); crouch = c; } }
   if (pressed.has('KeyF')) {
     if (lifting) return;
     if (held) { g.hold(1.15, clip('put_down', 'pickup')); player.speed(1.6); lifting = true; after(0.8, () => { lifting = false; if (!held) return; held.held = false; held.body.x = held.pos.x; held.body.z = held.pos.z; movers.add(held.body); held.shove(fx * held.k.m * 0.4, 0, fz * held.k.m * 0.4); held = null; }); }
@@ -256,6 +275,18 @@ function dismount() {
 }
 
 /* ---- Movimento: accelera, curva e frena con inerzia; i piedi seguono la velocità reale ---- */
+/** Passi registrati: la clip dà la velocità, il gioco sposta il corpo. Ogni comando li interrompe. */
+let pace = null, turning = 0;
+const PACE = 1.25;
+function startPace(name, t = 0) { const c = clipsKnown[name]; if (!c?.root) return; pace = { name, t, root: c.root, end: c.duration }; player.play(name, 0.16); player.speed(PACE); player.actions[name].time = t; }
+function paceSpeed(dt) {   // velocità media nel fotogramma, dalla curva a 30 fps
+  const at = t => { const i = Math.min(t * 30, pace.root.length - 1), k = Math.floor(i), r = pace.root; return r[k] + ((r[k + 1] ?? r[k]) - r[k]) * (i - k); }, a = at(pace.t); pace.t += dt * PACE; const v = Math.max(0, (at(pace.t) - a) / Math.max(dt, 1e-3));
+  if (pace.t >= pace.end) { const go = pace.name === 'walk_start'; if (go) player.phase = 0; pace = null; return go ? 1.386 : 0; }
+  return v;
+}
+/** Colpi dell'attrezzo a tempo con la clip: vero quando passa da uno dei momenti dati. */
+let stroke = 0;
+function struck(name, times) { const a = player.actions[name]; if (player.current !== name || !a) return true; const t = a.time, was = stroke; stroke = t; return times.some(m => was < m && t >= m || t < was && (m <= t || m > was)); }
 let handJob = 'till';                                             // a mano: prima si zappa, quando lì è finito si semina
 let vel = 0, cutT = 0, footDown = 0, vy = 0, air = false, slowWalk = false, stance = 0;
 function walk(dt) {
@@ -266,18 +297,27 @@ function walk(dt) {
   const ahead = [p.x + Math.sin(rot.y) * 0.8, p.z + Math.cos(rot.y) * 0.8], job = save.season === 2 ? 'cut' : save.season === 0 ? handJob : null;
   const cutting = job && keys.has('KeyE') && !busy && !target && !held && g.farm.index(p.x, p.z) >= 0, calm = slowWalk || g.carrying || g.leading || held?.k.m > 12 || crouch || dist(g.spots.gurdwara) < 12;
   const sprint = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && !cutting && !held && !crouch && dist(g.spots.gurdwara) >= 12;
-  let goal = f || s ? (cutting ? 0.8 : act > 0.1 && !held ? 0.5 : crouch ? 1 : sprint ? 5 : calm ? 1.4 : 3) : 0, turn = 0;
+  let off = 0, goal = f || s ? (cutting ? 0.8 : act > 0.1 && !held ? 0.5 : crouch ? 1 : sprint ? 5 : calm ? 1.4 : 3) : 0, turn = 0;
   const before = vel, r0 = rot.y;
   if (firstPerson) rot.y += Math.atan2(Math.sin(yaw - rot.y), Math.cos(yaw - rot.y)) * Math.min(1, dt * 16);
   if (goal) {
     const a = yaw + Math.atan2(-s, f), diff = Math.atan2(Math.sin(a - (firstPerson ? stance : rot.y)), Math.cos(a - (firstPerson ? stance : rot.y)));
-    const rate = (vel < 0.6 ? 11 : 9 - vel * 0.75) * dt, step = THREE.MathUtils.clamp(diff * Math.min(1, dt * 11), -rate, rate);
+    off = diff; const rate = (turning ? 5.5 : vel < 0.6 ? 11 : 9 - vel * 0.75) * dt, step = THREE.MathUtils.clamp(diff * Math.min(1, dt * 11), -rate, rate);
     if (firstPerson) stance += diff * Math.min(1, dt * 14); else rot.y += step;
     if (!firstPerson) goal *= Math.max(0.18, Math.cos(Math.min(Math.abs(diff), 1.45)));                    // prima gira, poi parte: niente scivolate laterali
   }
   if (!firstPerson) stance = rot.y;
+  const free = !air && !busy && !held && !crouch && !cutting && act <= 0 && !phoneOut;
+  turning = free && !firstPerson && goal && vel < 0.7 && Math.abs(off) > (turning ? 0.5 : 1) ? Math.sign(off) : 0;
   turn = Math.atan2(Math.sin(rot.y - r0), Math.cos(rot.y - r0)) / Math.max(dt, 1e-3);
-  vel = THREE.MathUtils.damp(vel, goal, air ? 0.8 : goal > vel ? 4.6 : 8.5, dt); if (vel < 0.02 && !goal) vel = 0;
+  const near = Math.min(player.phase, Math.abs(player.phase - 0.5), 1 - player.phase);
+  if (pace && (!free || turning || (pace.name === 'walk_start') !== !!goal || (goal && !calm))) pace = null;
+  else if (!pace && free && !turning) {
+    if (goal && calm && !sprint && vel === 0 && Math.abs(off) < 0.6) startPace('walk_start', 0.45);
+    else if (!goal && vel > 1.2 && vel < 2.1 && near < 0.12) startPace(Math.abs(player.phase - 0.5) < 0.25 ? 'walk_stop_r' : 'walk_stop');
+  }
+  if (pace) vel = paceSpeed(dt);
+  else { const wait = free && !goal && vel > 1.2 && vel < 1.75 && 'walk_stop_r' in clipsKnown; vel = THREE.MathUtils.damp(vel, turning ? 0 : goal, wait ? 0.6 : air ? 0.8 : goal > vel ? 4.6 : 8.5, dt); if (vel < 0.02 && !goal) vel = 0; }   // finisce il passo, poi si ferma sul piede giusto
   let hit = false;
   if (vel > 0) { const x = p.x, z = p.z; p.x += Math.sin(stance) * vel * dt; p.z += Math.cos(stance) * vel * dt; hit = collide(p, 0.32, p.y, me); shoveAside(hit, dt); if (hit) vel = Math.min(vel, Math.hypot(p.x - x, p.z - z) / dt + 0.25); }   // contro un muro si ferma, non corre sul posto
   const fl = floorAt(p.x, p.z, p.y);
@@ -285,9 +325,9 @@ function walk(dt) {
   if (air || p.y > fl + 0.45) { air = true; vy -= 11.5 * dt; p.y += vy * dt; if (p.y <= fl) { p.y = fl; player.land = Math.min(1, -vy / 5); air = false; vy = 0; player.play(null, 0.16); audio.step(true, ground.surfaceAt(p.x, p.z)); } } else p.y = THREE.MathUtils.damp(p.y, fl, 13, dt);
   tool(cutting && job !== 'sow' ? { cut: 'daati', till: 'kahi' }[job] : null);
   if (cutting) {
-    player.play(clip(...{ cut: ['reap', 'work'], sow: ['sow_throw', 'work'], till: ['dig', 'hoe', 'work'] }[job])); player.speed(job === 'till' ? 1.6 : 1.3); cutT -= dt;
-    if (cutT <= 0) { cutT = job === 'till' ? 1.1 : 0.55; if (g.farm.work(job, ...ahead, job === 'till' ? 0.95 : 1.35)) { job === 'till' ? audio.hit(210, 0.8, 0.3, 0.14) : audio.swish(); g.fieldChanged(); } else if (save.season === 0) handJob = job === 'till' ? 'sow' : 'till'; }
-  } else if (!air && act <= 0) player.play(phoneOut && vel < 0.3 ? 'phone' : crouch ? clip(vel > 0.2 ? 'crouch_walk' : 'squat', 'crouch_idle') ?? null : held ? clip(vel > 0.2 ? 'carry_walk' : 'carry') ?? null : null); if (held && act <= 0) player.speed(vel > 0.2 ? vel / 1.386 : 1);
+    player.play(clip(...{ cut: ['reap', 'work'], sow: ['sow_throw', 'work'], till: ['dig', 'hoe', 'work'] }[job])); player.speed(job === 'till' ? 1.45 : job === 'cut' ? 1.5 : 1.3); cutT -= dt;
+    if (job === 'sow' ? cutT <= 0 : struck(player.current, job === 'till' ? [0] : [clipsKnown.reap?.marks?.cut_1 ?? 0, clipsKnown.reap?.marks?.cut_2 ?? 0.75])) { cutT = 0.55; if (g.farm.work(job, ...ahead, job === 'till' ? 1.1 : job === 'cut' ? 1.7 : 1.35)) { job === 'till' ? audio.hit(210, 0.8, 0.3, 0.14) : audio.swish(); g.fieldChanged(); } else if (save.season === 0) handJob = job === 'till' ? 'sow' : 'till'; }
+  } else if (!air && act <= 0) player.play(pace ? pace.name : turning ? (turning > 0 ? 'turn_l' : 'turn_r') : phoneOut && vel < 0.3 ? 'phone' : crouch ? clip(vel > 0.2 ? 'crouch_walk' : 'squat', 'crouch_idle') ?? null : held ? clip(vel > 0.2 ? 'carry_walk' : 'carry') ?? null : null); if (held && act <= 0) player.speed(vel > 0.2 ? vel / 1.386 : 1); if (turning) player.speed(3);
   const lookY = Math.atan2(Math.sin(yaw - rot.y), Math.cos(yaw - rot.y)); player.locomote(vel, turn, (vel - before) / Math.max(dt, 1e-3), lookY, pitch - 0.1, dt);
   const foot = Math.floor(player.phase * 2); if (foot !== footDown && vel > 0.4 && !air) audio.step(vel > 3.2, ground.surfaceAt(p.x, p.z)); footDown = foot;
   if (g.carrying && !busy) { g.lassi = Math.max(0, g.lassi - dt * ((vel > 2 ? 0.16 : 0) + (hit && vel > 1 ? 0.12 : 0))); ui.spill(g.lassi); }
@@ -305,7 +345,7 @@ function gripTool() {
 }
 const gX = new THREE.Vector3(), gY = new THREE.Vector3(), gZ = new THREE.Vector3(), gM = new THREE.Matrix4();
 const GRIP = {
-  kahi(o, r, l) { const a = player.root.rotation.y; gZ.set(-Math.sin(a), 0, -Math.cos(a)); const front = (r.x - l.x) * -gZ.x + (r.z - l.z) * -gZ.z > 0, low = front ? r : l, top = front ? l : r; gY.subVectors(top, low).normalize(); gX.crossVectors(gY, gZ).normalize(); gZ.crossVectors(gX, gY); o.quaternion.setFromRotationMatrix(gM.makeBasis(gX, gY, gZ)); o.position.copy(top).addScaledVector(gY, -0.88); },
+  kahi(o, r, l) { const a = player.root.rotation.y; gZ.set(-Math.sin(a), 0, -Math.cos(a)); const low = l, top = r; gY.subVectors(top, low).normalize(); gX.crossVectors(gY, gZ).normalize(); gZ.crossVectors(gX, gY); o.quaternion.setFromRotationMatrix(gM.makeBasis(gX, gY, gZ)); o.position.copy(top).addScaledVector(gY, -0.88); },
   daati(o, r, e) { const a = player.root.rotation.y; gY.subVectors(r, e).normalize(); gX.set(Math.cos(a), 0, -Math.sin(a)); gZ.crossVectors(gX, gY).normalize(); gX.crossVectors(gY, gZ); o.quaternion.setFromRotationMatrix(gM.makeBasis(gX, gY, gZ)); o.position.copy(r).addScaledVector(gY, 0.03); },
 };
 function shoveAside(c, dt) { const o = c?.ref; if (o?.thing && o.k.m < 30 && vel > 0.6) { const k = o.k.m * Math.min(1, dt * 12) * vel * 0.9; o.shove(Math.sin(stance) * k, 0, Math.cos(stance) * k); } }
@@ -415,6 +455,7 @@ function tick(dt) {
   player.update(dt); if (mode !== 'walk') tool(null); gripTool(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.face(player.pos.x, player.pos.z, Math.min(1, dt * 3)); } n.root.visible = d < 130; }
   crowd.update(dt, player.pos, camera, w.rain); wedding.animate(dt, camera);
   herd.update(dt, playing ? player.pos : null, camera, w);
+  for (const q of TEA) if (q.hand && hand) { hand.getWorldPosition(q.cup.position); const a = player.root.rotation.y; const up = THREE.MathUtils.smoothstep(q.cup.position.y - player.pos.y, 1.3, 1.5), k = 0.07 - up * 0.02; q.cup.position.x += Math.sin(a) * k; q.cup.position.z += Math.cos(a) * k; q.cup.position.y -= 0.05; q.cup.rotation.set(-up * 0.9, a, 0, 'YXZ'); }   // alla bocca si inclina verso chi beve
   if (g.carrying) { hand ? hand.getWorldPosition(glass.position) : glass.position.copy(player.pos).setY(1.1); const r = player.root.rotation.y; glass.position.x += Math.sin(r) * 0.07; glass.position.z += Math.cos(r) * 0.07; glass.position.y -= 0.03; }
   if (playing) moveCamera(dt); else titleCamera(dt);
   haze.position.copy(camera.position); village.update(dt, time, w.rain, day); forest.update(camera); crops.update(camera);
@@ -441,13 +482,13 @@ const person = n => { const b = { x: n.pos.x, z: n.pos.z, r: 0.3, h: 1.7, ref: {
 async function init() {
   manager.onProgress = (_, n, tot) => { $('load').firstElementChild.style.width = `${n / tot * 100}%`; if (!g.titleShot) $('b-play').textContent = t(['Loading', 'ਲੋਡ ਹੋ ਰਿਹਾ']) + ` ${Math.round(n / tot * 100)}%`; };
   const TIPS = [['Doaba is the land between the Beas and the Sutlej.', 'ਦੁਆਬਾ ਬਿਆਸ ਤੇ ਸਤਲੁਜ ਦੇ ਵਿਚਕਾਰਲੀ ਧਰਤੀ ਹੈ।'], ['Winter rain helps the wheat. April storms flatten it.', 'ਸਿਆਲ ਦਾ ਮੀਂਹ ਕਣਕ ਲਈ ਚੰਗਾ, ਵਿਸਾਖ ਦਾ ਝੱਖੜ ਮਾੜਾ।'], ['Music plays only from your phone or a vehicle. The rest is nature.', 'ਗਾਣੇ ਸਿਰਫ਼ ਫ਼ੋਨ ਜਾਂ ਗੱਡੀ ’ਤੇ। ਬਾਕੀ ਸਭ ਕੁਦਰਤ।'], ['Press J to see which places you still have to discover.', 'J ਦੱਬ ਕੇ ਵੇਖੋ ਕਿਹੜੀਆਂ ਥਾਂਵਾਂ ਲੱਭਣੀਆਂ ਬਾਕੀ ਨੇ।'], ['Hold E in your field to work it by hand.', 'ਹੱਥੀਂ ਵਾਹੀ ਲਈ ਆਪਣੇ ਖੇਤ ਵਿੱਚ E ਦੱਬੀ ਰੱਖੋ।']]; let tip = Math.floor(Math.random() * TIPS.length); const showTip = () => { $('tip').textContent = t(TIPS[tip++ % TIPS.length]); }; showTip(); const tips = setInterval(showTip, 4000);
-  const [clips, colliders] = await Promise.all([loadModels(['buildings', 'props', 'trees', 'crops', 'vehicles', 'animals', 'people', 'places', 'dastars', 'anims']), fetch('models/buildings-colliders.json').then(r => r.json()).catch(() => ({}))]);
+  const [clips, colliders, anims] = await Promise.all([loadModels(['buildings', 'props', 'trees', 'crops', 'vehicles', 'animals', 'people', 'places', 'dastars', 'anims']), fetch('models/buildings-colliders.json').then(r => r.json()).catch(() => ({})), fetch('models/anims.json').then(r => r.json()).catch(() => ({}))]);
  
   weather = new Weather(scene, audio); weather.onChange = k => { if (playing) ui.toast(t(KINDS[k].name)); g.refreshStats(); };
   ground = await createGround(g.farm); village = createVillage(scene, colliders, camera); estate = new Estate(scene, g); canopy = createCanopy(); scene.add(ground.group, canopy.mesh);
   forest = new Forest(scene); crops = new CropScatter(scene, g.farm, ground.grassAt);
   g.tractor = new Tractor(scene); g.things = new Things(scene); g.bike = new Bike(scene, 69.4, 35.4, 0.3); g.explore = new Explore(scene, g, colliders);
-  const known = registerClips([...clips.people, ...clips.anims]);
+  const known = registerClips([...clips.people, ...clips.anims]); for (const k in anims) if (known[k]) known[k].root = anims[k].root, known[k].marks = anims[k].marks;   // curve di avanzamento e contatti
   const hv = (x, z) => toWorld(PLACES.haveli, x, z);
   g.spots = { bebe: hv(-6, 4.4), mirror: { ...hv(-3.4, -1.75), face: Math.PI / 2 }, almirah: hv(-5, -1.5), bed: hv(2.6, -1.75), shed: hv(6, 2.7), shedAngle: Math.PI, gate: hv(0, 9), starter: toWorld(PLACES.motor, -0.6, 2.1), tank: toWorld(PLACES.tubewell, 0, 0), gurdwara: toWorld(PLACES.gurdwara, 0, 3.6), shop: toWorld(PLACES.shop, 0, 2.6), mistri: hv(3.4, 10.4) };
   player = new Player(who === 'f' && has('player_f') ? 'player_f' : 'player', scene); const st = hv(0, 2); player.pos.set(st.x, 0, st.z); player.root.rotation.y = Math.PI / 2;
@@ -457,6 +498,7 @@ async function init() {
   npc('bebe', 'bebe', g.spots.bebe.x, g.spots.bebe.z, 1.2, 'idle').turns = true;
   npc('bapu', 'bapu', 4.9, -3.6, 0.5, 'sit'); npc('taya', 'bapu', -4.9, 3.4, 2.4, 'sit');
   npc('yaar', 'yaar', 88.6, 22.4, 2, 'talk').turns = true; npc('arhtiya', 'arhtiya', 24.6, 174.5, -1.4, 'idle').turns = true;
+  setTea({ ...hv(-7, 1.4), a: 0, price: 0 }, { ...toWorld(PLACES.shop, 2.2, 3.4), a: 0, price: 10 });
   clipsKnown = known; crowd = new Crowd(scene, known); g.spar = new Spar(scene, g); wedding = new Wedding(scene, g, known); village.findLamps(scene);
   herd = new Herd(clips.animals, scene); g.herd = herd; const an = (...a) => herd.add(...a);
   g.cow = an('buffalo', g.spots.shed.x, g.spots.shed.z, 0, true);

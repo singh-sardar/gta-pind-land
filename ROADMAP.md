@@ -6,10 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] **Top priority: realistic movement**, second round
-  - [ ] starting, stopping and turning on foot with the new recorded clips
-  - [ ] drinking and picking up a glass from a table
-  - [ ] better digging, reaping, sowing and squatting
+Nothing right now.
 
 ## To do
 
@@ -51,6 +48,7 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Navigation: pick a point and follow the route along the roads
 
 ### World
+- [ ] Better sowing and watering movements, pedals that turn on the cycle
 - [ ] Clothes shop with more classic and western wear (jackets, sweaters, shawls)
 - [ ] Manja in the house, courtyards and at the motor: sit and sleep
 - [ ] Repair damaged walls and vehicles
@@ -67,12 +65,13 @@ Updated with every push. `main` only holds playable versions.
 - [x] Explorable Doaba pind with 16 places to discover
 - [x] Story in 29 steps: dastar, motor, sowing, harvest, mandi, Rani, tractors, wedding
 - [x] Farming by hand (kahi, daati) and by tractor; land to buy, a Bhangal house that grows
-- [x] Third and first person, 74 animations, squatting, sitting, greetings, akhara bout
+- [x] Third and first person, 75 animations, squatting, sitting, greetings, akhara bout
 - [x] Tractor and motorcycle, collisions, breakable objects, walls that collapse
 - [x] Living animals: buffaloes, cows, dogs, goats, peacocks, egrets, parrots
 - [x] Weather that affects crops, volumetric light, reflections, cascaded shadows
 - [x] Nature sounds; music only from the phone, vehicles and the wedding
 - [x] English and Punjabi, settings, loading screen
+- [x] Realistic movement, second round: starting, stopping and turning on foot, squatting, digging with the kahi from a real recording, reaping with the daati, drinking chaa at home and at the shop
 - [x] Realistic movement, first round, mostly from motion capture: getting on and off the tractor and motorcycle, picking up and putting down objects, sitting on the manji, tying the dastar with both hands, five bhangra steps
 - [x] New dastars in folded cloth, seven styles: Patiala Shahi, Morni, Vattan, Amritsari, dumalla, parna, patka
 - [x] Choice of character, man or woman

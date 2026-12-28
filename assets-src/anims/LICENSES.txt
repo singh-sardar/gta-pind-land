@@ -16,4 +16,5 @@ Fonti delle animazioni (public/models/anims.glb, script tools/blender/anims.py)
    139_02 idle (e corpo di carry, sit_ground, eat, tie_dastar, pooni, mount_bike, mount_cycle) | 137_28 idle_b | 69_16 turn_l | 69_18 turn_r
    137_27 pickup | 137_26 pickup_table, put_down | 13_08 drink | 143_18 sit_down, stand_up | 13_36 mount_tractor, dismount_tractor (tronco)
    141_16 wave | 18_08 talk | 94_01, 94_05, 94_10, 94_13 bhangra_b, _c, _d, _e
+   80_05 dig | 22_14 squat_down, squat_up (discesa)
    Scaricati uno per uno da https://raw.githubusercontent.com/sfd158/cmu-mocap/master/data/

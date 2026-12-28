@@ -98,7 +98,7 @@ export class Player extends Actor {
     const stride = sum > 0.01 ? cycle / sum : 1.5; this.phase = (this.phase + this.v * dt / stride) % 1; this.stride = stride;
     for (const x of g) { x.a.setEffectiveWeight(x.w * this.blend); if (x.k !== 'idle') { x.a.timeScale = 0; x.a.time = this.phase * x.len; } }
     this.mixer.update(dt);
-    if (this.current && this.current !== 'phone') return;
+    if (this.current && !/^(phone|walk_st|turn_)/.test(this.current)) return;
     this.land = Math.max(0, this.land - dt * 3.4); const dip = Math.sin(this.land * Math.PI) * 0.09;
     if (this.b.pelvis) { this.body.position.y = this.baseY - dip * 0.4; }
     this.body.rotation.set(this.pitchLean * 0.6, 0, this.lean);
