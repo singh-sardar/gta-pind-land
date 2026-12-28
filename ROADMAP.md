@@ -6,7 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Gurdwara loudspeakers: path at dawn, sunset and night
+- [ ] Gatka as a skill: after the lessons, use soti and talwar whenever you like (art, never against people)
 
 ## To do
 
@@ -39,7 +39,7 @@ Updated with every push. `main` only holds playable versions.
 
 ### Day and night, the rhythm of the pind
 - [ ] The pind lives by the clock: milking and tea at dawn, school and fields by day, sath in the afternoon, cattle coming home, rehras and dinner in the evening, manjas on the roof in summer
-- [ ] Path from the gurdwara loudspeakers, heard louder or softer with distance: Japji Sahib at dawn, Rehras Sahib at sunset, Kirtan Sohila at night
+- [ ] Rehras Sahib and Kirtan Sohila recordings with a free licence (or with permission); the loudspeakers already play them if the file is there
 - [ ] Recordings for the path: the voice of Bhai Tarlochan Singh Ji is the wish, but only with permission from the rights holder; otherwise a freely licensed recording
 - [ ] Missions tied to the time of day
 
@@ -69,6 +69,7 @@ Updated with every push. `main` only holds playable versions.
 ## Done
 
 - [x] Day and night cycle: clock and day counter, amrit vela, sunrise, midday, evening and starry night, all saved; sleep on the manji until dawn
+- [x] Gurdwara loudspeakers: Japji Sahib at dawn (free recording), softer with distance, own volume setting
 - [x] Nihang chhauni north-west of the gurdwara: eight Singhs in bana and dumalla, two always training
 - [x] Mission "Learn gatka": footwork, soti drill to the beat, friendly display with the ustad; can be replayed
 - [x] Paid jobs you can repeat: morning milk round (4 doors) and shop deliveries, with a timer, tips and the destination on the map

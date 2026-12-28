@@ -92,10 +92,15 @@ The tag starts GitHub Actions, which builds the Mac and Windows installers and p
 | `tools/blender/` | Blender scripts that build the models in `public/models` |
 | `docs/` | research on Punjab and rules for the models |
 
+## Your own path recordings (dev version only)
+
+The gurdwara loudspeakers play Japji Sahib at dawn. To use recordings you own or have the right to use, put them in `public/audio/local/` as `japji`, `rehras` or `sohila` (`.mp3`, `.ogg` or `.m4a`). Git ignores that folder. Rehras Sahib and Kirtan Sohila stay silent until a file is there. Do not share a build made with that folder unless you hold the rights.
+
 ## Credits
 
 - Textures and skies: [Poly Haven](https://polyhaven.com), CC0.
 - Bodies: MakeHuman and MPFB, CC0.
+- Japji Sahib recitation: [JapjiSahib.ogg](https://commons.wikimedia.org/wiki/File:JapjiSahib.ogg) by Hari Singh, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), unmodified file, filtered live in the game.
 - Animations: Quaternius Universal Animation Library 1 and 2, CC0.
 - The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Details in [LICENSES.txt](assets-src/anims/LICENSES.txt).
 - Engine: [three.js](https://threejs.org), MIT.

@@ -9,3 +9,5 @@ assets-src/mpfb/
 assets-src/anims/*
 !assets-src/anims/LICENSES.txt
 .claude/
+# Registrazioni personali del path: mai nel repo
+public/audio/local/

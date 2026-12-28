@@ -17,6 +17,7 @@ import { Tractor } from './tractor.js';
 import { Bike } from './bike.js';
 import { Explore } from './explore.js';
 import { Herd } from './herd.js';
+import { BANI } from './path.js';
 import { Spar } from './spar.js';
 import { Gatka } from './gatka.js';
 import { Farm, FIELD, cropHealth } from './farm.js';
@@ -79,7 +80,7 @@ function resize() { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, 
 addEventListener('resize', resize);
 function applySetting(id) {
   if (!id || id === 'quality') { const n = settings.quality === 'low' ? 1024 : 2048; post.setQuality(settings.quality); if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); sun.shadow.map?.dispose(); sun.shadow.map = null; } ratio = top(); resize(); }
-  audio.volNature = settings.nature; audio.volMusic = settings.music;
+  audio.volNature = settings.nature; audio.volMusic = settings.music; audio.volPath = settings.path;
 }
 applySetting();
 
@@ -314,7 +315,7 @@ function hands(dt, busy) {
 }
 let clipsKnown = {}, sitting = false, lifting = false;
 /** Blocca il corpo in un gesto per s secondi. */
-g.side = () => save.job || g.gatka?.on; g.restore = () => { jobT = 0; quests.show(); };   // missione secondaria in corso: il riquadro è suo
+g.audio = audio; g.side = () => save.job || g.gatka?.on; g.restore = () => { jobT = 0; quests.show(); };   // missione secondaria in corso: il riquadro è suo
 g.hold = (s, name, fade = 0.2) => { act = s; still = s; vel = 0; crouch = false; player.play(name, fade); };
 let still = 0;
 const gesture = (x, z, s, name) => { player.face(x, z); stance = player.root.rotation.y; g.hold(s, name, 0.35); };
@@ -530,12 +531,14 @@ function tick(dt) {
   if (g.carrying && hand) gripCup(glass, 0);
   if (playing) moveCamera(dt); else titleCamera(dt);
   haze.position.copy(camera.position); village.update(dt, time, w.rain, day); forest.update(camera); crops.update(camera);
+  const bani = audio.path(save.clock, Math.hypot(camera.position.x - PLACES.gurdwara.x, camera.position.z - PLACES.gurdwara.z), playing);
+  if (bani && bani !== heard) ui.toast(t(BANI[bani][2]), 5000); heard = bani;
   if (playing) { hud(dt); audio.frame({ rpm: onBike() ? g.bike.rpm : g.tractor.rpm, bike: onBike(), tractorDist: vehicle().pos.distanceTo(camera.position), pumpOn: g.pump, pumpDist: village.tankCenter.distanceTo(camera.position), crop: fieldAt(player.pos.x, player.pos.z) ? 1 : 0.2, rain: w.rain, wind: w.wind, season: save.season, pond: Math.max(0, 1 - Math.hypot(player.pos.x - POND.x, player.pos.z - POND.z) / 45), evening: g.evening, music: musicLevel(), speaker: source === 'phone' && !g.party ? 'phone' : 'big' }); }
   else audio.frame({ rpm: 0, tractorDist: 99, pumpOn: false, pumpDist: 99, crop: 0.5, rain: w.rain, wind: w.wind, season: save.season, pond: 0, evening: 0, music: 0 });
   pressed.clear();
   fx.nearBlur = mode === 'drive' || onBike() ? 12 : camDist + 2.5; fx.blur = settings.blur && playing && g.stats.ms < 40 ? 0.55 : 0; post.render(fx, time);
 }
-let nav = null, path = null, navT = 0;
+let nav = null, path = null, navT = 0, heard = null;
 const heading = () => mode === 'drive' || onBike() ? vehicle().heading : player.root.rotation.y, here = () => mode === 'drive' || onBike() ? vehicle().pos : player.pos;
 const plan = () => { const to = nav?.mission ? goal() : nav; path = to ? route(here(), to) : null; return path; };
 async function openMap() {

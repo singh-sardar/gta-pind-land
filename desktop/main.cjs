@@ -12,7 +12,7 @@ app.whenReady().then(() => {
   protocol.handle('pind', req => {
     const file = path.normalize(path.join(root, decodeURIComponent(new URL(req.url).pathname)));
     if (file !== root && !file.startsWith(root + path.sep)) return new Response(null, { status: 403 });
-    return net.fetch(pathToFileURL(file === root || file === root + path.sep ? path.join(root, 'index.html') : file).toString());
+    return net.fetch(pathToFileURL(file === root || file === root + path.sep ? path.join(root, 'index.html') : file).toString()).catch(() => new Response(null, { status: 404 }));
   });
   // Solo le voci utili: niente scorciatoie che chiudono o ricaricano la partita con W o R premuti.
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { label: 'View', submenu: [{ role: 'togglefullscreen' }] }]) : null);

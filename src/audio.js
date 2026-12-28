@@ -1,4 +1,5 @@
-// Tutti i suoni sono sintetizzati: nessun campione, nessuna licenza.
+// Suoni e musica sono sintetizzati; l'unica registrazione è il path del gurdwara (crediti nel README).
+import { baniAt, reach, sources } from './path.js';
 let ctx, master, noiseBuf;
 const N = {};
 const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
@@ -54,6 +55,21 @@ export const audio = {
     const vol = rpm > 0.02 ? Math.min(1, 4 / Math.max(4, tractorDist)) : 0, f = bike ? 24 + rpm * 62 : 11 + rpm * 21;
     set(e.g.gain, vol * (0.16 + rpm * 0.14)); set(e.kg.gain, vol * 0.05); set(e.lfo.frequency, f); set(e.o1.frequency, f * 2); set(e.o2.frequency, f * 3.02); set(e.lp.frequency, 180 + rpm * 420);
     const w = pumpOn ? 1 / (1 + (pumpDist / 6) ** 2) : 0; set(N.water.g.gain, w * 0.16); set(N.waterLow.g.gain, w * 0.2); set(N.motor.gain, w * 0.05); set(N.leaf.g.gain, 0.004 + crop * 0.03 * Math.min(2, 0.4 + wind), 0.3); set(N.cricket.gain, 0.0035 + evening * 0.011, 0.6); set(N.music.gain, music * (this.volMusic ?? 1), 0.25); set(master.gain, 0.7 * (this.volNature ?? 1), 0.1); set(N.mtone.frequency, speaker === 'phone' ? 700 : 40, 0.1); set(N.rain.g.gain, rain * 0.085, 0.5); set(N.gust.g.gain, Math.max(0, wind - 0.4) * 0.17, 0.4);
+  },
+  /** Altoparlanti del gurdwara. Riprende da dove si era fermato il giorno prima. Ritorna la bani che sta suonando. */
+  path(h, dist, on) {
+    if (!ctx) return null; const k = on ? baniAt(h) : null, all = this.bani ??= {};
+    for (const n in all) if (n !== k && !all[n].el.paused) { all[n].g.gain.setTargetAtTime(0, ctx.currentTime, 0.8); if ((all[n].off = (all[n].off ?? performance.now())) < performance.now() - 3500) all[n].el.pause(); }
+    if (!k) return null; const b = all[k] ??= this.horns(k); b.off = undefined; if (b.none) return null;
+    if (b.el.paused && !b.wait) { b.wait = true; b.el.play().catch(() => {}).finally(() => setTimeout(() => { b.wait = false; }, 1500)); }
+    const r = reach(dist), t = ctx.currentTime; b.g.gain.setTargetAtTime(r.gain * 0.55 * (this.volPath ?? 1), t, 0.7); b.lp.frequency.setTargetAtTime(r.tone, t, 0.3); return b.el.paused ? null : k;
+  },
+  /** Trombe da esterno: banda stretta e un'eco leggera delle case. */
+  horns(k) {
+    const el = new Audio(), list = sources(k), b = { el, g: ctx.createGain(), lp: ctx.createBiquadFilter() }, hp = ctx.createBiquadFilter(), dl = ctx.createDelay(1), dg = ctx.createGain(); el.loop = true;
+    const next = () => { const s = list.shift(); if (s) el.src = s; else b.none = true; }; el.addEventListener('error', next); next();
+    b.g.gain.value = 0; hp.type = 'highpass'; hp.frequency.value = 320; b.lp.type = 'lowpass'; dl.delayTime.value = 0.23; dg.gain.value = 0.28;
+    ctx.createMediaElementSource(el).connect(hp).connect(b.lp).connect(b.g).connect(ctx.destination); b.lp.connect(dl).connect(dg).connect(b.g); return b;
   },
   hit(freq, q, peak, dur, when = 0, type = 'bandpass', out = master) { if (!ctx) return; const t = ctx.currentTime + when, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; f.type = type; f.frequency.value = freq; f.Q.value = q; env(g, t, 0.004, peak, dur); s.connect(f).connect(g).connect(out); s.start(t, Math.random() * 2, dur + 0.1); },
   step(run, ground = 'soil') { const [f, q, v, d] = { soil: [330, 0.7, 0.1, 0.1], grass: [1500, 0.5, 0.055, 0.13], hard: [900, 1.3, 0.08, 0.05], wet: [620, 0.6, 0.12, 0.14] }[ground], k = run ? 1.6 : 1; this.hit(f * (0.85 + Math.random() * 0.4), q, v * k, d); this.hit(f * 2.6, 0.8, v * 0.3 * k, d * 0.7, 0.05); },

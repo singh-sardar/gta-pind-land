@@ -8,6 +8,7 @@ const DEF = [
   { id: 'blur', name: ['Motion blur', 'ਮੋਸ਼ਨ ਬਲਰ'], def: 1, opts: [[0, ['Off', 'ਬੰਦ']], [1, ['On', 'ਚਾਲੂ']]] },
   { id: 'nature', name: ['Nature and effects', 'ਕੁਦਰਤ ਦੀਆਂ ਆਵਾਜ਼ਾਂ'], def: 1, opts: PCT },
   { id: 'music', name: ['Music', 'ਗਾਣੇ'], def: 0.75, opts: PCT },
+  { id: 'path', name: ['Gurdwara path', 'ਗੁਰਦੁਆਰੇ ਦਾ ਪਾਠ'], def: 0.75, opts: PCT },
   { id: 'mouse', name: ['Mouse speed', 'ਮਾਊਸ ਦੀ ਰਫ਼ਤਾਰ'], def: 1, opts: [[0.5, ['Slow', 'ਹੌਲੀ']], [1, ['Normal', 'ਆਮ']], [1.6, ['Fast', 'ਤੇਜ਼']]] },
   { id: 'invert', name: ['Invert up/down', 'ਉੱਪਰ-ਹੇਠਾਂ ਉਲਟਾਓ'], def: 1, opts: [[1, ['Off', 'ਬੰਦ']], [-1, ['On', 'ਚਾਲੂ']]] },
   { id: 'fov', name: ['Field of view', 'ਨਜ਼ਰ ਦਾ ਘੇਰਾ'], def: 57, opts: [[50, ['Narrow', 'ਤੰਗ']], [57, ['Normal', 'ਆਮ']], [68, ['Wide', 'ਚੌੜਾ']]] },
