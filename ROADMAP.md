@@ -6,7 +6,12 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-Nothing right now.
+- [ ] M opens the full map of the pind and its surroundings (vehicle music moves to another key)
+- [ ] Navigation: pick a point and follow the route along the roads
+- [ ] Save progress in several slots, and load any saved game from the menu (today there is one automatic save)
+- [ ] Reputation with the villagers, which opens dialogue, missions and votes
+- [ ] Mission destinations always marked on the map and minimap
+- [ ] First chapter of the sarpanch story: help families, settle a dispute at the sath
 
 ## To do
 
@@ -14,9 +19,7 @@ Nothing right now.
 - [ ] A backstory for the main character and a full story mode, told through gameplay
 - [ ] Main goal: earn the trust of the pind, stand in the panchayat election and become its sarpanch
 - [ ] Long chain of story missions, from farmer to candidate to sarpanch: help families, settle disputes at the sath, improve the pind
-- [ ] Reputation with the villagers, which opens dialogue, missions and votes
 - [ ] Many more dialogues and interactions with every NPC, with choices that matter
-- [ ] Save progress in several slots, and load any saved game from the menu (today there is one automatic save)
 
 ### Missions and dialogue
 - [ ] Missions to earn money: day work in the fields, milk round, deliveries, tractor work for neighbours, mandi trips
@@ -43,9 +46,6 @@ Nothing right now.
 - [ ] Other new vehicles
 
 ### Map and navigation
-- [ ] M opens the full map of the pind and its surroundings (vehicle music moves to another key)
-- [ ] Mission destinations always marked on the map and minimap
-- [ ] Navigation: pick a point and follow the route along the roads
 
 ### World
 - [ ] Better sowing and watering movements, pedals that turn on the cycle
