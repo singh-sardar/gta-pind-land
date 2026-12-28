@@ -7,7 +7,6 @@ Updated with every push. `main` only holds playable versions.
 ## In progress
 
 - [ ] Vehicles and traffic: light in the pind, busier between the fields and on the main road; sugarcane trolleys, buses, tempu, rikshaw, trucks
-- [ ] Weather that changes from day to day: morning fog, haze, clouds, rain, thunderstorms, dusty wind
 - [ ] Talk to anyone in the pind: a large set of dialogues and little scenes, different every time
 
 ## To do
@@ -76,6 +75,7 @@ Updated with every push. `main` only holds playable versions.
 ## Done
 
 - [x] Day and night cycle: clock and day counter, amrit vela, sunrise, midday, evening and starry night, all saved; sleep on the manji until dawn
+- [x] Weather that changes from day to day: morning fog, haze, clouds, rain, thunderstorms, dusty wind
 - [x] Saves you can overwrite and delete, with a confirmation
 - [x] Progress page in the menu, with the completion percentage
 - [x] Walk, jog and run without the limp: left and right steps are now equal

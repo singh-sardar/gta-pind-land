@@ -8,17 +8,44 @@ export const KINDS = {
   haze: { cloud: 0.25, fog: 0.35, rain: 0, wind: 0.15, dust: 0.15, name: ['Hazy', 'ਧੁੰਦਲਾ'] },
   dhund: { cloud: 0.75, fog: 1, rain: 0, wind: 0.08, dust: 0, name: ['Dhund (winter fog)', 'ਧੁੰਦ'] },
   cloudy: { cloud: 0.75, fog: 0.08, rain: 0, wind: 0.5, dust: 0, name: ['Overcast', 'ਬੱਦਲਵਾਈ'] },
-  drizzle: { cloud: 0.85, fog: 0.22, rain: 0.4, wind: 0.4, dust: 0, name: ['Winter rain', 'ਸਿਆਲੂ ਮੀਂਹ'] },
+  drizzle: { cloud: 0.85, fog: 0.22, rain: 0.4, wind: 0.4, dust: 0, name: ['Light rain', 'ਕਿਣਮਿਣ'] },
   storm: { cloud: 1, fog: 0.25, rain: 1, wind: 1.6, dust: 0, name: ['Thunderstorm', 'ਗਰਜ ਤੇ ਮੀਂਹ'] },
   andhi: { cloud: 0.7, fog: 0.5, rain: 0, wind: 1.9, dust: 1, name: ['Andhi (dust storm)', 'ਹਨੇਰੀ'] },
 };
-// Probabilità per stagione: novembre secco e velato, gennaio nebbioso con piogge leggere, aprile caldo con haneri e temporali.
+// Tipi di giornata per stagione (novembre, gennaio, aprile): nebbia d'inverno, raccolto secco, loo e temporali d'aprile.
 const CLIMATE = [
-  { clear: 5, haze: 3, breeze: 2, cloudy: 1 },
-  { dhund: 4, drizzle: 2.5, cloudy: 1.5, clear: 2 },
-  { clear: 5, breeze: 2.5, andhi: 1.3, storm: 1.3, cloudy: 0.8 },
+  { clear: 45, haze: 27, breeze: 16, cloudy: 8, fog: 4 },
+  { fog: 45, clear: 25, cloudy: 15, rain: 15 },
+  { clear: 55, breeze: 20, loo: 15, cloudy: 7, rain: 3 },
 ];
-const FIRST = ['clear', 'dhund', 'breeze'];
+const STORM = [0.04, 0, 0.2];   // il massimo vale anche come soglia per "ieri": mai due temporali di fila
+// Ogni giornata: [fine (ora), stato, forza]; l'inizio è la fine precedente.
+const DAYS = {
+  clear: [[24, 'clear']],
+  haze: [[5, 'clear'], [10, 'haze', 0.8], [17, 'clear'], [24, 'haze', 0.6]],
+  breeze: [[10, 'clear'], [17, 'breeze'], [24, 'clear']],
+  cloudy: [[7, 'clear'], [19, 'cloudy'], [24, 'cloudy', 0.5]],
+  fog: [[4, 'haze', 0.6], [8.5, 'dhund'], [10, 'dhund', 0.6], [11.5, 'haze', 0.7], [18, 'clear'], [24, 'haze', 0.5]],
+  rain: [[9, 'cloudy', 0.6], [12, 'cloudy'], [16, 'drizzle'], [19, 'cloudy', 0.7], [24, 'clear']],
+  loo: [[12, 'clear'], [15, 'breeze'], [17, 'andhi', 0.8], [19, 'breeze'], [24, 'clear']],
+  storm: [[11, 'clear'], [13, 'cloudy', 0.6], [14, 'cloudy'], [15, 'andhi'], [18, 'storm'], [19, 'drizzle', 0.7], [24, 'clear']],
+};
+const hash = (day, salt) => { let h = Math.imul(day ^ Math.imul(salt, 0x9e3779b1), 0x85ebca6b); h = Math.imul(h ^ h >>> 13, 0xc2b2ae35); return ((h ^ h >>> 16) >>> 0) / 2 ** 32; };
+/** Il piano del giorno: [{ from, to, kind, strength }] sulle 24 ore, sempre uguale per lo stesso giorno. */
+export function forecast(day, season) {
+  let type = 'clear';
+  if (day > 1) {   // il primo giorno è bello
+    if (hash(day, 1) < STORM[season] && hash(day - 1, 1) >= Math.max(...STORM)) type = 'storm';
+    else { const c = Object.entries(CLIMATE[season]); let r = hash(day, 2) * c.reduce((a, [, n]) => a + n, 0); type = c.find(([, n]) => (r -= n) < 0)[0]; }
+  }
+  const shift = Math.floor(hash(day, 3) * 3) - 1, power = 0.85 + 0.15 * hash(day, 4);
+  let from = 0;
+  return DAYS[type].map(([end, kind, s = 1]) => {
+    if (type === 'storm' && season !== 2 && kind === 'andhi') kind = 'breeze';   // niente polvere fuori dalla stagione calda
+    const to = end < 24 ? end + shift * 0.5 : 24, block = { from, to, kind, strength: kind === 'storm' ? 1 : s * power };
+    from = to; return block;
+  });
+}
 
 /** Uniform condivisi da tutti i materiali sensibili al tempo. */
 export const sky = { uTime: { value: 0 }, uWet: { value: 0 }, uWind: { value: 0.35 }, uLodge: { value: 0 }, uLamp: { value: 0 } };
@@ -33,7 +60,7 @@ const particleVert = /* glsl */`
 
 export class Weather {
   constructor(scene, audio) {
-    this.audio = audio; this.now = { ...KINDS.clear }; this.kind = 'clear'; this.left = 60; this.flash = 0; this.season = 0; this.growl = 5; this.group = new THREE.Group(); scene.add(this.group);
+    this.audio = audio; this.now = { ...KINDS.clear }; this.kind = 'clear'; this.strength = 1; this.left = 0; this.flash = 0; this.season = 0; this.growl = 5; this.group = new THREE.Group(); scene.add(this.group);
     const rnd = Math.random, seeds = n => new Float32Array(n * 4).map(() => rnd());
 
     // Pioggia: 7000 righe che avvolgono la telecamera, tutte calcolate in GPU.
@@ -60,15 +87,18 @@ export class Weather {
     this.leaves = cloud(160, '#8c7a2e', { size: 0.075, fall: 0.5, swirl: 0.9, vel: [3.2, 0, 1.1], box: [30, 7, 30], alpha: 1, soft: '.42' });
     for (const o of [this.rain, this.splash, this.dust, this.motes, this.leaves]) { o.frustumCulled = false; o.renderOrder = 5; this.group.add(o); }
   }
-  setSeason(s) { this.season = s; this.go(FIRST[s]); Object.assign(this.now, KINDS[this.kind]); sky.uWet.value = s === 1 ? 0.25 : 0; }
-  go(kind) { this.kind = kind; this.left = 75 + Math.random() * 90; this.onChange?.(kind); }
-  next() { const c = CLIMATE[this.season], keys = Object.keys(c).filter(k => k !== this.kind); let r = Math.random() * keys.reduce((a, k) => a + c[k], 0); this.go(keys.find(k => (r -= c[k]) <= 0) ?? keys[0]); }
+  setSeason(s) { this.season = s; this.left = 0; this.snap = true; sky.uWet.value = s === 1 ? 0.25 : 0; }
+  /** Forza un tempo (missioni, debug): dopo un paio di minuti si torna al piano del giorno. */
+  go(kind, strength = 1) { this.hold(kind, strength); this.left = 75 + Math.random() * 90; }
+  hold(kind, strength) { this.strength = strength; if (kind === this.kind) return; this.kind = kind; this.onChange?.(kind); }
   /** Percorre tutti gli stati (tasto T). */
   cycle() { const k = Object.keys(KINDS); this.go(k[(k.indexOf(this.kind) + 1) % k.length]); }
-  update(dt, viewHeight) {
-    if ((this.left -= dt) <= 0) this.next();
-    const w = this.now, t = KINDS[this.kind], k = Math.min(1, dt * 0.28);
-    for (const p of ['cloud', 'fog', 'rain', 'wind', 'dust']) w[p] += (t[p] - w[p]) * k;
+  update(dt, viewHeight, day, hour) {
+    const planned = (this.left -= dt) <= 0;
+    if (planned && day) { const b = forecast(day, this.season).find(b => hour < b.to); this.hold(b.kind, b.strength); }
+    const w = this.now, t = KINDS[this.kind], k = this.snap ? 1 : Math.min(1, dt * (planned ? 0.1 : 0.28));
+    if (day) this.snap = false;
+    for (const p of ['cloud', 'fog', 'rain', 'wind', 'dust']) w[p] += (KINDS.clear[p] + (t[p] - KINDS.clear[p]) * this.strength - w[p]) * k;
     sky.uTime.value += dt;
     // Ci si bagna in fretta e ci si asciuga piano, prima con vento e sole.
     const wet = sky.uWet; wet.value = THREE.MathUtils.clamp(wet.value + dt * (w.rain > 0.05 ? w.rain * 0.05 : -0.006 * (1.3 - w.cloud) * (0.6 + w.wind)), 0, 1);

@@ -513,7 +513,7 @@ function frame() {
 }
 function tick(dt) {
   time += dt; g.dt = dt; if (!mood) return; if (playing) passTime(dt);
-  const w = weather.update(dt, renderer.domElement.height), day = atmosphere(w);
+  const w = weather.update(dt, renderer.domElement.height, save.day, save.clock), day = atmosphere(w);
   if (playing) {
     if (pressed.has('KeyT') && !ui.talking) weather.cycle();
     if (pressed.has('KeyM') && !ui.talking && !quests.busy) openMap();
