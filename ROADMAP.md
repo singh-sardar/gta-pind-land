@@ -39,8 +39,6 @@ Nothing right now.
 
 ### Day and night, the rhythm of the pind
 - [ ] The pind lives by the clock: milking and tea at dawn, school and fields by day, sath in the afternoon, cattle coming home, rehras and dinner in the evening, manjas on the roof in summer
-- [ ] Rehras Sahib and Kirtan Sohila recordings with a free licence (or with permission); the loudspeakers already play them if the file is there
-- [ ] Recordings for the path: the voice of Bhai Tarlochan Singh Ji is the wish, but only with permission from the rights holder; otherwise a freely licensed recording
 - [ ] Missions tied to the time of day
 
 ### Traffic and vehicles
@@ -155,6 +153,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Path recordings at the gurdwara loudspeakers: Japji Sahib, Rehras Sahib and Kirtan Sohila
 - [x] Day and night cycle: clock and day counter, amrit vela, sunrise, midday, evening and starry night, all saved; sleep on the manji until dawn
 - [x] Traffic engine: vehicles that drive on their own, with right of way, queues, bus stops, lighter or heavier by road, hour and season
 - [x] Sugarcane trolleys, state style buses, painted trucks, tempu, auto, rikshaw, scooters, motorcycles, cycles
