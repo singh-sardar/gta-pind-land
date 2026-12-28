@@ -56,7 +56,7 @@ export function createVillage(scene, colliders, camera) {
     return o;
   };
   for (const h of houses) put(h.kind, h, h.tint);
-  put('player_haveli', PLACES.haveli); put('motor_kotha', PLACES.motor); put('gurdwara', PLACES.gurdwara); put('shop', PLACES.shop);
+  put('player_haveli', PLACES.haveli); put('motor_kotha', PLACES.motor); put('gurdwara', PLACES.gurdwara); put('langar', PLACES.langar); put('shop', PLACES.shop);
   put('water_tower', PLACES.tower); put('mandi_shed', PLACES.mandi); put('sath_platform', PLACES.sath);
   const tubewell = put('tubewell', PLACES.tubewell);
   const nishan = put('nishan_sahib', PLACES.nishan);

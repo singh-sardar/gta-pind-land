@@ -6,7 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Gurdwara Sahib you can walk into: parikrama, langar hall, darbar hall, sewa; separate volume settings
+- [ ] Walk without the limp; marks above the characters a mission needs
 
 ## To do
 
@@ -32,10 +32,10 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Playable kabaddi
 
 ### Gurdwara Sahib, Nihangs and gatka
-- [ ] Gurdwara Sahib you can walk into and explore: parikrama, sarovar, langar hall and kitchen, darbar hall seen with respect (Guru Granth Sahib is not depicted; shoes off and head covered to enter)
+- [ ] Gurdwara Sahib: sarovar, bigger kitchen, shoes visibly left at the joda ghar
 - [ ] More Nihang life: horses, a proper chhauni building, dialogue with each Singh and daily routines
 - [ ] Hola Mohalla style gathering: gatka displays, horse riding, langar and sewa
-- [ ] Sewa missions at the gurdwara: joda ghar, washing dishes, cooking langar; never paid
+- [ ] Sewa missions at the gurdwara: joda ghar, cooking langar; never paid
 
 ### Day and night, the rhythm of the pind
 - [ ] The pind lives by the clock: milking and tea at dawn, school and fields by day, sath in the afternoon, cattle coming home, rehras and dinner in the evening, manjas on the roof in summer
@@ -69,6 +69,8 @@ Updated with every push. `main` only holds playable versions.
 ## Done
 
 - [x] Day and night cycle: clock and day counter, amrit vela, sunrise, midday, evening and starry night, all saved; sleep on the manji until dawn
+- [x] Gurdwara Sahib you can walk into: parikrama, darbar hall with the sangat, langar hall; serve langar, wash dishes, eat in the pangat; sewa is never paid
+- [x] Separate volumes in the settings: nature, music, path, vehicles, steps and effects
 - [x] Gatka as a skill: after the lessons, G takes out the soti, then the talwar; click to strike, Q to guard, never against people or animals
 - [x] Main characters are solid: you no longer walk through them
 - [x] Gurdwara loudspeakers: Japji Sahib at dawn (free recording), softer with distance, own volume setting

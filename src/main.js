@@ -20,6 +20,7 @@ import { Herd } from './herd.js';
 import { BANI } from './path.js';
 import { Spar } from './spar.js';
 import { Gatka } from './gatka.js';
+import { Langar } from './langar.js';
 import { Farm, FIELD, cropHealth } from './farm.js';
 import { toWorld, PLACES, POND, fieldAt, plots, props, spots } from './layout.js';
 import { Quests, CHATTER, NAMES } from './quests.js';
@@ -80,7 +81,7 @@ function resize() { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, 
 addEventListener('resize', resize);
 function applySetting(id) {
   if (!id || id === 'quality') { const n = settings.quality === 'low' ? 1024 : 2048; post.setQuality(settings.quality); if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); sun.shadow.map?.dispose(); sun.shadow.map = null; } ratio = top(); resize(); }
-  audio.volNature = settings.nature; audio.volMusic = settings.music; audio.volPath = settings.path;
+  audio.volNature = settings.nature; audio.volMusic = settings.music; audio.volPath = settings.path; audio.volVeh = settings.vehicles; audio.volFx = settings.fx;
 }
 applySetting();
 
@@ -172,7 +173,7 @@ const talk = id => ({ at: () => g.npc[id].pos, r: 2.4, label: () => t(['Talk to 
 const night = () => save.clock > 19.5 || save.clock < 5;
 /* ---- Lavori pagati ---- */
 const JOBS = { milk: { model: 'milk_can', ch: ['Milk round', 'ਦੁੱਧ ਦਾ ਗੇੜਾ'], title: ['Take the milk to the door', 'ਦੁੱਧ ਦਰਵਾਜ਼ੇ ’ਤੇ ਪਹੁੰਚਾ'], act: ['Leave the milk', 'ਦੁੱਧ ਫੜਾਓ'] }, parcel: { model: 'mithai_box', ch: ['Delivery', 'ਸਮਾਨ ਪਹੁੰਚਾਉਣਾ'], title: ['Take the box from the shop', 'ਦੁਕਾਨ ਦਾ ਡੱਬਾ ਪਹੁੰਚਾ'], act: ['Hand over the box', 'ਡੱਬਾ ਫੜਾਓ'] } };
-const goal = () => g.gatka?.on ? null : jobStop(save.job) ?? (quests.busy ? null : quests.step.at(g)), idleHands = () => !save.job && !held && !g.carrying && !g.leading;
+const goal = () => g.gatka?.on ? null : jobStop(save.job) ?? (quests.busy ? null : quests.step.at(g)), idleHands = () => !save.job && !g.langar?.serving && !held && !g.carrying && !g.leading;
 function startJob(j) { save.job = j; audio.ui('good'); ui.toast(t(['Destination marked on the map (M)', 'ਥਾਂ ਨਕਸ਼ੇ ’ਤੇ ਲੱਗ ਗਈ (M)'])); nav = { mission: true }; navT = 0; g.persist(); }
 function handOver() {
   const j = save.job, d = deliver(j); g.hold(1.1, clip('namaste', 'idle'), 0.3); save.money += d.money; audio.ui('good');
@@ -305,7 +306,7 @@ function hands(dt, busy) {
     if (held) { g.hold(1.25, clip('set_down', 'pickup')); player.speed(1.2); lifting = true; after(0.72, () => { lifting = false; if (!held) return; held.held = false; held.body.x = held.pos.x; held.body.z = held.pos.z; movers.add(held.body); held.shove(fx * held.k.m * 0.4, 0, fz * held.k.m * 0.4); held = null; }); }
     else { const o = g.things.reach(p.x + fx * 0.5, p.z + fz * 0.5); if (o) { player.face(o.pos.x, o.pos.z); stance = player.root.rotation.y; g.hold(1.25, clip('lift', 'pickup')); player.speed(1.2); lifting = true; after(0.53, () => { lifting = false; if (o.gone || o.held) return; held = o; o.held = true; o.rise = 0; movers.delete(o.body); o.fallen = false; o.tip = 0; o.obj.rotation.set(0, player.root.rotation.y, 0); }); } }
   }
-  if (pressed.has('Hit') && act <= 0 && !lifting) {
+  if (pressed.has('Hit') && act <= 0 && !lifting && !g.langar.serving && dist(PLACES.gurdwara) > 15) {   // al gurdwara non si alzano le mani
     if (held) { held.held = false; movers.add(held.body); held.body.x = held.pos.x; held.body.z = held.pos.z; const k = Math.min(held.k.m * 6.5, 95); held.shove(fx * k, k * 0.35, fz * k); held = null; act = 0.4; audio.swish(); return; }
     if (armed) { act = 0.78; blow = G.cut(player); return; }
     act = 0.7; const n = clip(['punch_l', 'punch_r', 'kick'][(hands.n = ((hands.n ?? -1) + 1) % 3)], 'work'); player.play(n, 0.08); blow = 0.3; audio.swish();
@@ -519,7 +520,7 @@ function tick(dt) {
       if (ui.talking || quests.busy || still > 0) ui.prompt(''); else if (sitting) ui.prompt('E', t(['Stand up', 'ਉੱਠੋ'])); else if (g.spar.on) ui.prompt(''); else if (held) ui.prompt('F', t(['Put down (click to throw)', 'ਰੱਖੋ (ਸੁੱਟਣ ਲਈ ਕਲਿੱਕ)'])); else if (grab && !inField) ui.prompt('F', t(['Pick up', 'ਚੁੱਕੋ'])); else ui.prompt('E', target ? (typeof target.label === 'function' ? target.label() : t(target.label)) : inField ? t(save.season === 2 ? ['Hold to reap with the daati', 'ਦਾਤੀ ਨਾਲ ਵੱਢਣ ਲਈ ਦੱਬੀ ਰੱਖੋ'] : ['Hold to dig with the kahi and sow by hand', 'ਕਹੀ ਨਾਲ ਪੁੱਟਣ ਤੇ ਛੱਟਾ ਦੇਣ ਲਈ ਦੱਬੀ ਰੱਖੋ']) : '');
       if (target && !sitting && still <= 0 && pressed.has('KeyE')) target.act();
     } else { ui.prompt(''); if (mode === 'drive') drive(dt); else g.tractor.update(dt, { x: 0, y: 0 }); if (onBike()) riding(dt); else g.bike.update(dt, { x: 0, y: 0 }); }
-    g.spar.update(dt, g.blocking); g.gatka.update(dt, camera.position, pressed); g.things.update(dt); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.solid ??= person(n); n.solid.x = n.pos.x; n.solid.z = n.pos.z; }
+    g.spar.update(dt, g.blocking); g.gatka.update(dt, camera.position, pressed); g.langar.update(dt, camera.position, () => inFist(fist('r'), 0.012)); g.things.update(dt); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.solid ??= person(n); n.solid.x = n.pos.x; n.solid.z = n.pos.z; }
     runLater(dt); g.explore.update(dt, player.pos, g.tractor); if (pressed.has('KeyJ') && !ui.talking && !quests.busy) g.explore.journal();
     if (mode === 'bath') { bathing -= dt; if (Math.random() < dt * 1.4) audio.splash(); if (bathing <= 0) { bathing = 0; mode = 'walk'; showBody(!firstPerson); player.pos.copy(g.before); player.play('idle'); ui.toast(t(['Fresh as a morning field.', 'ਤਾਜ਼ਾ-ਤਾਜ਼ਾ!'])); } }
     if (g.pump && g.farm.fraction('sow') > 0.5 && save.season === 0) { g.front += dt * 0.62; if (g.farm.flood(g.front)) ground.updateField(); }
@@ -531,7 +532,7 @@ function tick(dt) {
   herd.update(dt, playing ? player.pos : null, camera, w);
   for (const q of TEA) if (q.hand && hand) gripCup(q.cup, THREE.MathUtils.smoothstep(hand.getWorldPosition(v3).y - player.pos.y, 1.05, 1.35));
   if (g.carrying && hand) gripCup(glass, 0);
-  g.gatka.hold(player, playing && mode === 'walk' && !held && !g.carrying && !g.leading && !g.tool && !sitting && !save.job && !g.spar.on && (still <= 0 || /^(gatka|stick)/.test(player.current)));
+  g.gatka.hold(player, playing && mode === 'walk' && !held && !g.carrying && !g.leading && !g.tool && !sitting && !save.job && !g.langar.serving && !g.spar.on && (still <= 0 || /^(gatka|stick)/.test(player.current)));
   if (playing) moveCamera(dt); else titleCamera(dt);
   haze.position.copy(camera.position); village.update(dt, time, w.rain, day); forest.update(camera); crops.update(camera);
   const bani = audio.path(save.clock, Math.hypot(camera.position.x - PLACES.gurdwara.x, camera.position.z - PLACES.gurdwara.z), playing);
@@ -580,7 +581,7 @@ async function init() {
   g.tractor = new Tractor(scene); g.things = new Things(scene); g.bike = new Bike(scene, 69.4, 35.4, 0.3); g.explore = new Explore(scene, g, colliders);
   const known = registerClips([...clips.people, ...clips.anims]); for (const k in anims) if (known[k]) known[k].root = anims[k].root, known[k].marks = anims[k].marks;   // curve di avanzamento e contatti
   const hv = (x, z) => toWorld(PLACES.haveli, x, z);
-  g.spots = { bebe: hv(-6, 4.4), mirror: { ...hv(-3.4, -1.75), face: Math.PI / 2 }, almirah: hv(-5, -1.5), bed: hv(2.6, -1.75), shed: hv(6, 2.7), shedAngle: Math.PI, gate: hv(0, 9), starter: toWorld(PLACES.motor, -0.6, 2.1), tank: toWorld(PLACES.tubewell, 0, 0), gurdwara: toWorld(PLACES.gurdwara, 0, 3.6), shop: toWorld(PLACES.shop, 0, 2.6), mistri: hv(3.4, 10.4) };
+  g.spots = { bebe: hv(-6, 4.4), mirror: { ...hv(-3.4, -1.75), face: Math.PI / 2 }, almirah: hv(-5, -1.5), bed: hv(2.6, -1.75), shed: hv(6, 2.7), shedAngle: Math.PI, gate: hv(0, 9), starter: toWorld(PLACES.motor, -0.6, 2.1), tank: toWorld(PLACES.tubewell, 0, 0), gurdwara: toWorld(PLACES.gurdwara, 0, -1.6), shop: toWorld(PLACES.shop, 0, 2.6), mistri: hv(3.4, 10.4) };
   player = new Player(who === 'f' && has('player_f') ? 'player_f' : 'player', scene); const st = hv(0, 2); player.pos.set(save.at?.[0] ?? st.x, 0, save.at?.[1] ?? st.z); player.root.rotation.y = Math.PI / 2;
   setDastar(player, save.style, save.color); wear(save.outfit, save.cloth); setFirstPerson(firstPerson);
   hand = player.bone(/hand.*r$|r.*hand$/i);
@@ -590,7 +591,7 @@ async function init() {
   npc('yaar', 'yaar', 88.6, 22.4, 2, 'talk').turns = true; npc('arhtiya', 'arhtiya', 24.6, 174.5, -1.4, 'idle').turns = true;
   npc('chacha', 'kisaan', 92.5, 29.2, 0.6, 'idle').turns = true; npc('bibi', 'chachi', 3.4, 31, -1.5, 'idle').turns = true;
   setTea({ ...hv(-7, 1.4), a: 0, price: 0 }, { ...toWorld(PLACES.shop, 2.2, 3.4), a: 0, price: 10 });
-  clipsKnown = known; crowd = new Crowd(scene, known); g.spar = new Spar(scene, g); g.gatka = new Gatka(scene, g); wedding = new Wedding(scene, g, known); village.findLamps(scene);
+  clipsKnown = known; crowd = new Crowd(scene, known); g.spar = new Spar(scene, g); g.gatka = new Gatka(scene, g); g.langar = new Langar(scene, g); interactions.push(...g.langar.actions(idleHands)); wedding = new Wedding(scene, g, known); village.findLamps(scene);
   herd = new Herd(clips.animals, scene); g.herd = herd; const an = (...a) => herd.add(...a);
   g.cow = an('buffalo', g.spots.shed.x, g.spots.shed.z, 0, true);
   const cow2 = hv(6, -0.6); an('cow', cow2.x, cow2.z, g.spots.shedAngle, true);

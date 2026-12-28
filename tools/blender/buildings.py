@@ -1005,14 +1005,16 @@ def gurdwara():
     for s in (-1, 1): b.box("whitewash", s * 3.4 - .2, s * 3.4 + .2, -7, -5.6, 0, 1.05, .02); b.box("marble", s * 3.4 - .24, s * 3.4 + .24, -7.04, -5.6, 1.05, 1.11, .015)
     x0, x1, y0, y1 = -6.6, 6.6, -2.4, 6.2; H = 4.6
     of = [(5.6, 7.6, 0, 3.4), (1.2, 2.6, .9, 3.2), (10.6, 12.0, .9, 3.2)]; os_ = [(.9, 2.3, .9, 3.2), (3.6, 5.0, .9, 3.2), (6.3, 7.7, .9, 3.2)]
-    b.room(x0, x1, y0, y1, P, H, .35, dict(f=of, r=os_, l=os_, b=[(1.8, 3.2, .9, 3.2), (6, 7.4, .9, 3.2), (10.2, 11.6, .9, 3.2)]), "whitewash")
+    b.room(x0, x1, y0, y1, P, H, .35, dict(f=of, r=os_, l=os_, b=[(1.8, 3.2, .9, 3.2), (6, 7.4, .9, 3.2), (10.2, 11.6, .9, 3.2)]), "whitewash", "whitewash")
     BL = (.07, .13, .30); S = b.sides(x0, x1, y0, y1)
     for k, O in dict(f=of, r=os_, l=os_, b=[(1.8, 3.2, .9, 3.2), (6, 7.4, .9, 3.2), (10.2, 11.6, .9, 3.2)]).items():
         with b.frame(*S[k], P):
             for i, o in enumerate(O):
                 w = o[1] - o[0]; xc = (o[0] + o[1]) / 2; zs = o[3] - w * .55 - .1; arch(b, "whitewash", xc, w, zs, o[3], .17, arch_pts(w, zs, o[3] - .1, 5, depth=.10, per=3), .11 if k != "b" else None, False, tmat="marble")
                 with b.at(0, .16):
-                    if k == "f" and i == 0: door(b, (o[0], o[1], 0, zs + .25), (.40, .22, .11)); b.add([(o[0], .1, 2), (o[1], .1, 2), (o[1], .1, o[3]), (o[0], .1, o[3])], [(0, 1, 2, 3)], "glass_dark")
+                    if k == "f" and i == 0:   # portone sempre aperto: le ante stanno contro il muro interno
+                        with b.col((.40, .22, .11)):
+                            for x in (o[0] - 1.0, o[1] + .02): b.box("wood", x, x + .98, .22, .27, .02, zs + .2, .008); [b.box("wood", x + .1, x + .88, .27, .29, z, z + .75, .006) for z in (.25, 1.15)]
                     else: window(b, o, "plain", (.40, .22, .11), False, 0)
                 if not (k == "f" and i == 0):
                     b.box("marble", o[0] - .16, o[1] + .16, -.12, .1, o[2] - .1, o[2], .02)
@@ -1052,9 +1054,46 @@ def gurdwara():
     b.lathe("whitewash", [(2.15, z0 + hh + .16), (2.15, z0 + hh + .7), (2.25, z0 + hh + .75), (2.25, z0 + hh + .85), (.1, z0 + hh + .86)], 32, 0, yc); dome(b, 0, yc, z0 + hh + .8, 2.05, "gold", 24, 12)
     for sx in (-1, 1):
         for sy in (-1, 1): dome(b, sx * (q - .1), yc + sy * (q - .1), z0 + hh + .16, .36, "gold", 12)
-    b.coll(x0, x1, y0, y1, 8); b.coll(-8, 8, -5.6, 7, P)
+    # dentro: darbar hall. Il Guru Granth Sahib non si raffigura: la palki sahib ha le tende chiuse
+    b.box("whitewash", x0 + .3, x1 - .3, y0 + .3, y1 - .3, P + H - .12, P + H - .02, 0)
+    with b.col((.55, .08, .10)): b.box("matte", -6.1, 6.1, -1.9, 5.7, P, P + .016, 0)
+    with b.col((.93, .91, .84)): [b.box("matte", s * 3.55 - 2.35, s * 3.55 + 2.35, -1.6, 2.6, P + .016, P + .03, 0) for s in (-1, 1)]
+    with b.col((.10, .20, .52)): b.box("matte", -.85, .85, -2.0, 2.9, P + .016, P + .034, 0)
+    with b.col((.95, .93, .88)): b.box("matte", -1.35, 1.35, 3.3, 5.3, P, P + .42, .03); b.box("matte", 2.7, 5.4, 3.3, 5.0, P, P + .22, .03)
+    with b.col((.85, .55, .08)): b.box("matte", -1.37, 1.37, 3.28, 5.32, P + .34, P + .40, 0); b.box("matte", -2.0, 2.0, 2.7, 5.6, P + 3.9, P + 3.93, 0)
+    with b.col((.10, .20, .55)): [b.box("matte", a, c, d, e, P + .42, P + 2.0, 0) for a, c, d, e in ((-.95, .95, 3.62, 3.65), (-.95, .95, 4.95, 4.98), (-.97, -.94, 3.62, 4.98), (.94, .97, 3.62, 4.98))]
+    for sx in (-1, 1):
+        for y in (3.6, 5.0): b.lathe("gold", [(.045, P + .42), (.06, P + .5), (.035, P + .6), (.035, P + 1.9), (.06, P + 2.0), (.04, P + 2.1)], 12, sx * 1.0, y)
+    b.box("gold", -1.12, 1.12, 3.5, 5.1, P + 2.0, P + 2.14, .015); dome(b, 0, 4.3, P + 2.14, .5, "gold", 16, 8)
+    with b.col((.45, .26, .12)): b.box("wood", -.42, .42, 2.45, 2.85, P, P + .62, .015); b.box("wood", 3.2, 3.85, 3.7, 4.05, P + .22, P + .5, .012)
+    for x, r in ((4.4, .15), (4.8, .12)): b.lathe("wood", [(r * .8, P + .22), (r * 1.1, P + .34), (r, P + .5)], 14, x, 3.9); b.lathe("whitewash", [(r, P + .5), (.01, P + .505)], 14, x, 3.9)
+    # parikrama: camminamento di marmo tutto attorno, con la fascia scura
+    for a, c, d, e in ((-9.6, 9.6, -10, -7.0), (-9.6, 9.6, 7.05, 10), (-9.6, -8.05, -7.0, 7.05), (8.05, 9.6, -7.0, 7.05), (-8.05, -3.6, -7.0, -5.65), (3.6, 8.05, -7.0, -5.65)): b.box("marble", a, c, d, e, -.1, .05, 0); b.floor("marble", a, c, d, e, .053)
+    with b.col((.10, .10, .11)):
+        for a, c, d, e in ((-9.5, 9.5, -9.9, -9.7), (-9.5, 9.5, 9.7, 9.9), (-9.5, -9.3, -9.7, 9.7), (9.3, 9.5, -9.7, 9.7)): b.box("matte", a, c, d, e, .0, .058, 0)
+    for a, c, d, e in ((x0, -1.0, y0, y0 + .35), (1.0, x1, y0, y0 + .35), (x0, x0 + .35, y0, y1), (x1 - .35, x1, y0, y1), (x0, x1, y1 - .35, y1), (-1.4, 1.4, 3.3, 5.3), (-.42, .42, 2.45, 2.85), (2.7, 5.4, 3.3, 5.0)): b.coll(a, c, d, e, 5.5)
+    b.coll(-8, 8, -5.6, 7, P)
     for i in range(6): b.coll(-3.2, 3.2, -7 + i * .28, -5.6 if i == 5 else -7 + (i + 1) * .28, round(.15 * (i + 1), 2))
     return b
+
+def langar():
+    """sala del langar: aperta davanti, file di stuoie a terra, cucina a destra, lavaggio a sinistra"""
+    b = B(21); b.seg = 4; P = .15; X, Y = 6.0, 2.5; b.box("whitewash", -X, X, -Y, Y, -.1, P - .02, .01); b.box("marble", -X - .05, X + .05, -Y - .05, Y + .05, P - .02, P, 0); b.floor("marble", -X, X, -Y, Y, P + .003)
+    b.box("whitewash", -X, X, Y - .23, Y, P, 3.2, .01); [b.box("whitewash", s * (X - .115) - .115, s * (X - .115) + .115, -Y + .3, Y - .23, P, 3.2, .01) for s in (-1, 1)]
+    for i in range(5):
+        x = -X + .2 + i * (2 * X - .4) / 4; b.box("marble", x - .2, x + .2, -Y + .02, -Y + .42, P, P + .35, .015); b.lathe("whitewash", [(.16, P + .35), (.12, P + .5), (.12, 2.8), (.2, 3.0), (.2, 3.2)], 12, x, -Y + .22); b.coll(x - .2, x + .2, -Y + .02, -Y + .42, 3.2)
+    b.box("whitewash", -X - .4, X + .4, -Y - .5, Y + .2, 3.2, 3.36, .02)
+    with b.col((.85, .50, .08)): b.box("matte", -X, X, -Y - .02, -Y + .04, 2.95, 3.2, 0)
+    for y in (-.9, 1.1):      # tat: stuoie lunghe con le thali
+        with b.col((.62, .14, .12)): b.box("matte", -3.4, 3.0, y - .3, y + .3, P, P + .012, 0)
+        for i in range(8): x = -3.0 + i * .82; b.lathe("steel", [(.001, P + .02), (.15, P + .02), (.17, P + .045), (.165, P + .045), (.15, P + .026)], 18, x, y - .62); b.lathe("steel", [(.03, P + .03), (.035, P + .11), (.03, P + .11)], 10, x + .2, y - .62)
+    with b.col((.52, .26, .15)): b.box("matte", 4.0, 5.6, .6, 2.1, P, P + .5, .04)   # chulha
+    for x, r in ((4.45, .34), (5.15, .3)): b.lathe("steel", [(r * .7, P + .5), (r, P + .62), (r, P + .95), (r * 1.08, P + .97), (r * .95, P + .97), (r * .9, P + .6)], 20, x, 1.35)
+    with b.col((.80, .45, .12)): b.lathe("matte", [(.30, P + .86), (.001, P + .87)], 18, 4.45, 1.35)   # dal
+    b.box("marble", -5.7, -4.9, -1.3, 1.9, P, P + .72, .02); b.box("steel", -5.6, -5.0, -1.1, 1.7, P + .72, P + .725, 0)
+    for y in (-.8, 0, .8, 1.5): b.lathe("steel", [(.02, P + .95), (.02, P + 1.05), (.012, P + 1.06)], 8, -5.65, y)
+    for i in range(9): b.lathe("steel", [(.001, P + .73 + i * .018), (.16, P + .73 + i * .018), (.17, P + .745 + i * .018)], 16, -5.3, 1.3)
+    b.coll(-X, X, Y - .23, Y, 3.2); b.coll(-X, -X + .23, -Y + .3, Y, 3.2); b.coll(X - .23, X, -Y + .3, Y, 3.2); b.coll(4.0, 5.6, .6, 2.1, 1.0); b.coll(-5.7, -4.9, -1.3, 1.9, .9); b.coll(-X, X, -Y, Y, P); return b
 
 def nishan_sahib():
     b = B(10); b.lathe("marble", [(1.6, 0), (1.6, .17), (1.57, .2), (1.25, .2), (1.25, .4), (1.22, .43), (.85, .43), (.82, .9), (.9, .94), (.9, 1.02), (.86, 1.05), (.16, 1.06)], 32)
@@ -1425,8 +1464,8 @@ def haveli_up3():
     return b
 
 ALL = dict(wall_seg_broken=wall_broken, wall_seg_plaster_broken=lambda: wall_broken(True), wall_seg_worn=wall_worn, house_a=house_a, house_b=house_b, house_c=house_c, player_haveli=player_haveli, wall_seg=wall_seg, wall_seg_plaster=lambda: wall_seg(True), motor_kotha=motor_kotha, tubewell=tubewell,
-           gurdwara=gurdwara, nishan_sahib=nishan_sahib, sath_platform=sath_platform, shop=shop, water_tower=water_tower, mandi_shed=mandi_shed, haveli_up1=haveli_up1, haveli_up2=haveli_up2, haveli_up3=haveli_up3)
-WOB = dict(wall_seg_broken=0, wall_seg_plaster_broken=0, wall_seg_worn=0, house_a=.018, house_c=.05, player_haveli=.016, haveli_up1=.016, haveli_up2=.016, haveli_up3=.016, motor_kotha=.02, wall_seg=0, wall_seg_plaster=0, house_b=.006, gurdwara=.004, nishan_sahib=0, water_tower=.006, mandi_shed=.012)
+           gurdwara=gurdwara, langar=langar, nishan_sahib=nishan_sahib, sath_platform=sath_platform, shop=shop, water_tower=water_tower, mandi_shed=mandi_shed, haveli_up1=haveli_up1, haveli_up2=haveli_up2, haveli_up3=haveli_up3)
+WOB = dict(wall_seg_broken=0, wall_seg_plaster_broken=0, wall_seg_worn=0, house_a=.018, house_c=.05, player_haveli=.016, haveli_up1=.016, haveli_up2=.016, haveli_up3=.016, motor_kotha=.02, wall_seg=0, wall_seg_plaster=0, house_b=.006, gurdwara=.004, langar=.004, nishan_sahib=0, water_tower=.006, mandi_shed=.012)
 
 
 # ---------- export e anteprime ----------
@@ -1501,4 +1540,4 @@ def main(ALL, WOB, glb, limit, colliders=None):
     if a: preview(objs, a[0], *([[tuple(map(float, v.split(":"))) for v in a[2].split(",")]] if len(a) > 2 else []))
 
 if __name__ == "__main__":
-    main(ALL, WOB, "buildings.glb", lambda n: 30000 if n == "player_haveli" else 15000, "buildings-colliders.json")
+    main(ALL, WOB, "buildings.glb", lambda n: {"player_haveli": 30000, "gurdwara": 19000}.get(n, 15000), "buildings-colliders.json")

@@ -9,7 +9,7 @@ function noise(type, freq, q = 1) { const s = ctx.createBufferSource(); s.buffer
 export const audio = {
   start() {
     if (ctx) return ctx.resume();
-    ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = 0.7; const lim = ctx.createDynamicsCompressor(); master.connect(lim).connect(ctx.destination);
+    ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = 0.7; const lim = ctx.createDynamicsCompressor(); master.connect(lim).connect(ctx.destination); for (const k of ['fx', 'veh']) { N[k] = ctx.createGain(); N[k].gain.value = 0.7; N[k].connect(lim); }
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     N.wind = noise('lowpass', 320); N.wind.g.gain.value = 0.035;
     N.rain = noise('highpass', 1800, 0.4); N.gust = noise('bandpass', 260, 0.7);
@@ -17,10 +17,10 @@ export const audio = {
     // Motore diesel lento: onda quadra modulata + colpi di scarico.
     const g = ctx.createGain(); g.gain.value = 0; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
     const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), am = ctx.createGain();
-    o1.type = 'sawtooth'; o2.type = 'square'; lfo.type = 'sawtooth'; lg.gain.value = 0.55; am.gain.value = 0.5; lfo.connect(lg).connect(am.gain); o1.connect(am); o2.connect(am); am.connect(lp).connect(g).connect(master);
+    o1.type = 'sawtooth'; o2.type = 'square'; lfo.type = 'sawtooth'; lg.gain.value = 0.55; am.gain.value = 0.5; lfo.connect(lg).connect(am.gain); o1.connect(am); o2.connect(am); am.connect(lp).connect(g).connect(N.veh);
     const kn = noise('bandpass', 900, 1.2); lfo.connect(kn.g.gain); [o1, o2, lfo].forEach(o => o.start()); N.eng = { g, lp, o1, o2, lfo, kn };
-    const m = ctx.createOscillator(), mg = ctx.createGain(); m.type = 'triangle'; m.frequency.value = 100; mg.gain.value = 0; m.connect(mg).connect(master); m.start(); N.motor = mg;
-    kn.g.disconnect(); const kg = ctx.createGain(); kg.gain.value = 0; kn.g.connect(kg).connect(master); N.eng.kg = kg;
+    const m = ctx.createOscillator(), mg = ctx.createGain(); m.type = 'triangle'; m.frequency.value = 100; mg.gain.value = 0; m.connect(mg).connect(N.veh); m.start(); N.motor = mg;
+    kn.g.disconnect(); const kg = ctx.createGain(); kg.gain.value = 0; kn.g.connect(kg).connect(N.veh); N.eng.kg = kg;
     // Grilli: un tono acuto spezzettato, più forte la sera.
     const c1 = ctx.createOscillator(), c2 = ctx.createOscillator(), c3 = ctx.createOscillator(), ca = ctx.createGain(), cb = ctx.createGain(), cg = ctx.createGain(); c1.frequency.value = 4300; c2.type = 'square'; c2.frequency.value = 23; c3.type = 'square'; c3.frequency.value = 1.7; ca.gain.value = 0.5; cb.gain.value = 0.5; cg.gain.value = 0; c2.connect(ca.gain); c3.connect(cb.gain); c1.connect(ca).connect(cb).connect(cg).connect(master); [c1, c2, c3].forEach(o => o.start()); N.cricket = cg;
     // Eco leggero dell'aria aperta.
@@ -54,7 +54,7 @@ export const audio = {
     if (!ctx) return; this.scene = { rain, wind, season, pond, evening }; const t = ctx.currentTime, set = (p, v, k = 0.08) => p.setTargetAtTime(v, t, k), e = N.eng;
     const vol = rpm > 0.02 ? Math.min(1, 4 / Math.max(4, tractorDist)) : 0, f = bike ? 24 + rpm * 62 : 11 + rpm * 21;
     set(e.g.gain, vol * (0.16 + rpm * 0.14)); set(e.kg.gain, vol * 0.05); set(e.lfo.frequency, f); set(e.o1.frequency, f * 2); set(e.o2.frequency, f * 3.02); set(e.lp.frequency, 180 + rpm * 420);
-    const w = pumpOn ? 1 / (1 + (pumpDist / 6) ** 2) : 0; set(N.water.g.gain, w * 0.16); set(N.waterLow.g.gain, w * 0.2); set(N.motor.gain, w * 0.05); set(N.leaf.g.gain, 0.004 + crop * 0.03 * Math.min(2, 0.4 + wind), 0.3); set(N.cricket.gain, 0.0035 + evening * 0.011, 0.6); set(N.music.gain, music * (this.volMusic ?? 1), 0.25); set(master.gain, 0.7 * (this.volNature ?? 1), 0.1); set(N.mtone.frequency, speaker === 'phone' ? 700 : 40, 0.1); set(N.rain.g.gain, rain * 0.085, 0.5); set(N.gust.g.gain, Math.max(0, wind - 0.4) * 0.17, 0.4);
+    const w = pumpOn ? 1 / (1 + (pumpDist / 6) ** 2) : 0; set(N.water.g.gain, w * 0.16); set(N.waterLow.g.gain, w * 0.2); set(N.motor.gain, w * 0.05); set(N.leaf.g.gain, 0.004 + crop * 0.03 * Math.min(2, 0.4 + wind), 0.3); set(N.cricket.gain, 0.0035 + evening * 0.011, 0.6); set(N.music.gain, music * (this.volMusic ?? 1), 0.25); set(master.gain, 0.7 * (this.volNature ?? 1), 0.1); set(N.fx.gain, 0.7 * (this.volFx ?? 1), 0.1); set(N.veh.gain, 0.7 * (this.volVeh ?? 1), 0.1); set(N.mtone.frequency, speaker === 'phone' ? 700 : 40, 0.1); set(N.rain.g.gain, rain * 0.085, 0.5); set(N.gust.g.gain, Math.max(0, wind - 0.4) * 0.17, 0.4);
   },
   /** Altoparlanti del gurdwara. Riprende da dove si era fermato il giorno prima. Ritorna la bani che sta suonando. */
   path(h, dist, on) {
@@ -71,15 +71,15 @@ export const audio = {
     b.g.gain.value = 0; hp.type = 'highpass'; hp.frequency.value = 320; b.lp.type = 'lowpass'; dl.delayTime.value = 0.23; dg.gain.value = 0.28;
     ctx.createMediaElementSource(el).connect(hp).connect(b.lp).connect(b.g).connect(ctx.destination); b.lp.connect(dl).connect(dg).connect(b.g); return b;
   },
-  hit(freq, q, peak, dur, when = 0, type = 'bandpass', out = master) { if (!ctx) return; const t = ctx.currentTime + when, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; f.type = type; f.frequency.value = freq; f.Q.value = q; env(g, t, 0.004, peak, dur); s.connect(f).connect(g).connect(out); s.start(t, Math.random() * 2, dur + 0.1); },
+  hit(freq, q, peak, dur, when = 0, type = 'bandpass', out = N.fx) { if (!ctx) return; const t = ctx.currentTime + when, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; f.type = type; f.frequency.value = freq; f.Q.value = q; env(g, t, 0.004, peak, dur); s.connect(f).connect(g).connect(out); s.start(t, Math.random() * 2, dur + 0.1); },
   step(run, ground = 'soil') { const [f, q, v, d] = { soil: [330, 0.7, 0.1, 0.1], grass: [1500, 0.5, 0.055, 0.13], hard: [900, 1.3, 0.08, 0.05], wet: [620, 0.6, 0.12, 0.14] }[ground], k = run ? 1.6 : 1; this.hit(f * (0.85 + Math.random() * 0.4), q, v * k, d); this.hit(f * 2.6, 0.8, v * 0.3 * k, d * 0.7, 0.05); },
   swish() { this.hit(3400, 0.7, 0.2, 0.16); this.hit(900, 0.7, 0.09, 0.2, 0.05); },
   splash() { this.hit(700, 0.4, 0.5, 0.7, 0, 'lowpass'); this.hit(2600, 0.5, 0.25, 0.9, 0.05); },
   click() { this.hit(2400, 3, 0.35, 0.03); this.hit(300, 1, 0.3, 0.08, 0.03); },
-  horn() { if (!ctx) return; const t = ctx.currentTime; for (const f of [392, 494]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; env(g, t, 0.02, 0.09, 0.5); o.connect(g).connect(master); o.start(t); o.stop(t + 0.6); } },
+  horn() { if (!ctx) return; const t = ctx.currentTime; for (const f of [392, 494]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; env(g, t, 0.02, 0.09, 0.5); o.connect(g).connect(N.veh); o.start(t); o.stop(t + 0.6); } },
   moo() { if (!ctx) return; const t = ctx.currentTime, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t); o.frequency.linearRampToValueAtTime(140, t + 0.5); o.frequency.linearRampToValueAtTime(88, t + 1.5); f.type = 'bandpass'; f.frequency.setValueAtTime(280, t); f.frequency.linearRampToValueAtTime(620, t + 0.6); f.Q.value = 2.5; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.4, t + 0.3); g.gain.linearRampToValueAtTime(0.0001, t + 1.6); o.connect(f).connect(g).connect(master); o.start(t); o.stop(t + 1.7); },
-  pluck(f, when, v = 0.16, out = master) { const t = ctx.currentTime + when, o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o2.type = 'sawtooth'; o.frequency.value = f; o2.frequency.value = f * 2.003; const g2 = ctx.createGain(); g2.gain.value = 0.25; env(g, t, 0.003, v, 0.32); o.connect(g); o2.connect(g2).connect(g); g.connect(out); o.start(t); o2.start(t); o.stop(t + 0.5); o2.stop(t + 0.5); },
-  dhol(when, bass, out = master) { const t = ctx.currentTime + when, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(bass ? 105 : 290, t); o.frequency.exponentialRampToValueAtTime(bass ? 52 : 210, t + 0.12); env(g, t, 0.002, bass ? 0.5 : 0.16, bass ? 0.28 : 0.07); o.connect(g).connect(out); o.start(t); o.stop(t + 0.5); },
+  pluck(f, when, v = 0.16, out = N.fx) { const t = ctx.currentTime + when, o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o2.type = 'sawtooth'; o.frequency.value = f; o2.frequency.value = f * 2.003; const g2 = ctx.createGain(); g2.gain.value = 0.25; env(g, t, 0.003, v, 0.32); o.connect(g); o2.connect(g2).connect(g); g.connect(out); o.start(t); o2.start(t); o.stop(t + 0.5); o2.stop(t + 0.5); },
+  dhol(when, bass, out = N.fx) { const t = ctx.currentTime + when, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(bass ? 105 : 290, t); o.frequency.exponentialRampToValueAtTime(bass ? 52 : 210, t + 0.12); env(g, t, 0.002, bass ? 0.5 : 0.16, bass ? 0.28 : 0.07); o.connect(g).connect(out); o.start(t); o.stop(t + 0.5); },
   thunder(delay) { this.hit(90, 0.5, 0.9, 2.6, delay, 'lowpass'); this.hit(220, 0.4, 0.5, 1.1, delay + 0.12, 'lowpass'); this.hit(60, 0.5, 0.7, 2.8, delay + 0.7, 'lowpass'); },
   /*  Musica originale a ritmo di bhangra, suonata da un sequencer: tumbi, dhol, basso, algoza. Si sente solo da telefono, mezzi e festa. */
   songs: [

@@ -8,7 +8,7 @@ export const KHAAL = { x0: 88.2, x1: 121, z: 26.6 };           // canaletta tra 
 export const PLACES = {
   haveli: { x: 57, z: 40, rot: 1 },                          // rot in quarti di giro: il cancello guarda a est, verso la phirni
   tubewell: { x: 85.4, z: 26.6, rot: 0 }, motor: { x: 85.5, z: 19.2, rot: 1 },
-  gurdwara: { x: -25, z: -31, rot: 0 }, nishan: { x: -14.2, z: -20.5 },
+  gurdwara: { x: -25, z: -31, rot: 0 }, nishan: { x: -14.2, z: -20.5 }, langar: { x: -37.1, z: -34, rot: 1 },
   mandi: { x: 32, z: 176, rot: 3 }, sath: { x: 0, z: 0 }, shop: { x: 8.6, z: 17.5, rot: 3 },
   tower: { x: -62, z: 52, rot: 0 }, tractorStart: { x: 69.5, z: 33, heading: 0 },
   shamiana: { x: 24, z: -114, rot: 0 },
