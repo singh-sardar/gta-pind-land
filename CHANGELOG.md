@@ -2,6 +2,16 @@
 
 What changed in each release of Gta Pind Land. Newest first.
 
+## Unreleased
+
+### New
+- Traffic: vehicles drive on their own, keep left, slow down, stop for people and animals and honk. Light in the pind, busier between the fields and on the main road; busy in the morning and evening, almost nothing at night.
+- Sugarcane trolleys, state buses that stop at the pind, painted trucks, tempu, auto, rikshaw, scooters, motorcycles and cycles, each with a driver and engine sound. More cane in winter, more grain trolleys at Vaisakhi.
+- Folder for your own path recordings (development version).
+
+### Better
+- The trolley and the straw stack no longer stand on the road.
+
 ## 0.4.0 · 2026-12-28
 
 ### New

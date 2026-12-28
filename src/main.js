@@ -21,6 +21,7 @@ import { BANI } from './path.js';
 import { Spar } from './spar.js';
 import { Gatka } from './gatka.js';
 import { Langar } from './langar.js';
+import { TrafficView } from './traffic.js';
 import { Farm, FIELD, cropHealth } from './farm.js';
 import { toWorld, PLACES, POND, fieldAt, plots, props, spots } from './layout.js';
 import { Quests, CHATTER, NAMES, steps } from './quests.js';
@@ -535,7 +536,7 @@ function tick(dt) {
       if (ui.talking || quests.busy || still > 0) ui.prompt(''); else if (sitting) ui.prompt('E', t(['Stand up', 'ਉੱਠੋ'])); else if (g.spar.on) ui.prompt(''); else if (held) ui.prompt('F', t(['Put down (click to throw)', 'ਰੱਖੋ (ਸੁੱਟਣ ਲਈ ਕਲਿੱਕ)'])); else if (grab && !inField) ui.prompt('F', t(['Pick up', 'ਚੁੱਕੋ'])); else ui.prompt('E', target ? (typeof target.label === 'function' ? target.label() : t(target.label)) : inField ? t(save.season === 2 ? ['Hold to reap with the daati', 'ਦਾਤੀ ਨਾਲ ਵੱਢਣ ਲਈ ਦੱਬੀ ਰੱਖੋ'] : ['Hold to dig with the kahi and sow by hand', 'ਕਹੀ ਨਾਲ ਪੁੱਟਣ ਤੇ ਛੱਟਾ ਦੇਣ ਲਈ ਦੱਬੀ ਰੱਖੋ']) : '');
       if (target && !sitting && still <= 0 && pressed.has('KeyE')) target.act();
     } else { ui.prompt(''); if (mode === 'drive') drive(dt); else g.tractor.update(dt, { x: 0, y: 0 }); if (onBike()) riding(dt); else g.bike.update(dt, { x: 0, y: 0 }); }
-    g.spar.update(dt, g.blocking); g.gatka.update(dt, camera.position, pressed); g.langar.update(dt, camera.position, () => inFist(fist('r'), 0.012)); g.things.update(dt); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.solid ??= person(n); n.solid.x = n.pos.x; n.solid.z = n.pos.z; }
+    g.spar.update(dt, g.blocking); g.gatka.update(dt, camera.position, pressed); g.traffic.update(dt, player.pos, camera, save.clock, save.season); g.langar.update(dt, camera.position, () => inFist(fist('r'), 0.012)); g.things.update(dt); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.solid ??= person(n); n.solid.x = n.pos.x; n.solid.z = n.pos.z; }
     runLater(dt); g.explore.update(dt, player.pos, g.tractor); if (pressed.has('KeyJ') && !ui.talking && !quests.busy) g.explore.journal();
     if (mode === 'bath') { bathing -= dt; if (Math.random() < dt * 1.4) audio.splash(); if (bathing <= 0) { bathing = 0; mode = 'walk'; showBody(!firstPerson); player.pos.copy(g.before); player.play('idle'); ui.toast(t(['Fresh as a morning field.', 'ਤਾਜ਼ਾ-ਤਾਜ਼ਾ!'])); } }
     if (g.pump && g.farm.fraction('sow') > 0.5 && save.season === 0) { g.front += dt * 0.62; if (g.farm.flood(g.front)) ground.updateField(); }
@@ -599,7 +600,7 @@ const person = n => { const b = { x: n.pos.x, z: n.pos.z, r: 0.3, h: 1.7, ref: {
 async function init() {
   manager.onProgress = (_, n, tot) => { $('load').firstElementChild.style.width = `${n / tot * 100}%`; if (!g.titleShot) $('b-play').textContent = t(['Loading', 'ਲੋਡ ਹੋ ਰਿਹਾ']) + ` ${Math.round(n / tot * 100)}%`; };
   const TIPS = [['Doaba is the land between the Beas and the Sutlej.', 'ਦੁਆਬਾ ਬਿਆਸ ਤੇ ਸਤਲੁਜ ਦੇ ਵਿਚਕਾਰਲੀ ਧਰਤੀ ਹੈ।'], ['Winter rain helps the wheat. April storms flatten it.', 'ਸਿਆਲ ਦਾ ਮੀਂਹ ਕਣਕ ਲਈ ਚੰਗਾ, ਵਿਸਾਖ ਦਾ ਝੱਖੜ ਮਾੜਾ।'], ['Music plays only from your phone or a vehicle. The rest is nature.', 'ਗਾਣੇ ਸਿਰਫ਼ ਫ਼ੋਨ ਜਾਂ ਗੱਡੀ ’ਤੇ। ਬਾਕੀ ਸਭ ਕੁਦਰਤ।'], ['Press J to see which places you still have to discover.', 'J ਦੱਬ ਕੇ ਵੇਖੋ ਕਿਹੜੀਆਂ ਥਾਂਵਾਂ ਲੱਭਣੀਆਂ ਬਾਕੀ ਨੇ।'], ['Hold E in your field to work it by hand.', 'ਹੱਥੀਂ ਵਾਹੀ ਲਈ ਆਪਣੇ ਖੇਤ ਵਿੱਚ E ਦੱਬੀ ਰੱਖੋ।']]; let tip = Math.floor(Math.random() * TIPS.length); const showTip = () => { $('tip').textContent = t(TIPS[tip++ % TIPS.length]); }; showTip(); const tips = setInterval(showTip, 4000);
-  const [clips, colliders, anims] = await Promise.all([loadModels(['buildings', 'props', 'trees', 'crops', 'vehicles', 'animals', 'people', 'places', 'dastars', 'anims']), fetch('models/buildings-colliders.json').then(r => r.json()).catch(() => ({})), fetch('models/anims.json').then(r => r.json()).catch(() => ({}))]);
+  const [clips, colliders, anims] = await Promise.all([loadModels(['buildings', 'props', 'trees', 'crops', 'vehicles', 'traffic', 'animals', 'people', 'places', 'dastars', 'anims']), fetch('models/buildings-colliders.json').then(r => r.json()).catch(() => ({})), fetch('models/anims.json').then(r => r.json()).catch(() => ({}))]);
  
   weather = new Weather(scene, audio); weather.onChange = k => { if (playing) ui.toast(t(KINDS[k].name)); g.refreshStats(); };
   ground = await createGround(g.farm); village = createVillage(scene, colliders, camera); estate = new Estate(scene, g); canopy = createCanopy(); scene.add(ground.group, canopy.mesh);
@@ -617,7 +618,7 @@ async function init() {
   npc('yaar', 'yaar', 88.6, 22.4, 2, 'talk').turns = true; npc('arhtiya', 'arhtiya', 24.6, 174.5, -1.4, 'idle').turns = true;
   npc('chacha', 'kisaan', 92.5, 29.2, 0.6, 'idle').turns = true; npc('bibi', 'chachi', 3.4, 31, -1.5, 'idle').turns = true;
   setTea({ ...hv(-7, 1.4), a: 0, price: 0 }, { ...toWorld(PLACES.shop, 2.2, 3.4), a: 0, price: 10 });
-  clipsKnown = known; crowd = new Crowd(scene, known); g.spar = new Spar(scene, g); g.gatka = new Gatka(scene, g); g.langar = new Langar(scene, g); interactions.push(...g.langar.actions(idleHands)); wedding = new Wedding(scene, g, known); village.findLamps(scene);
+  clipsKnown = known; crowd = new Crowd(scene, known); g.spar = new Spar(scene, g); g.gatka = new Gatka(scene, g); g.langar = new Langar(scene, g); g.traffic = new TrafficView(scene, { audio, lamps: o => village.findLamps?.(o) }); interactions.push(...g.langar.actions(idleHands)); wedding = new Wedding(scene, g, known); village.findLamps(scene);
   herd = new Herd(clips.animals, scene); g.herd = herd; const an = (...a) => herd.add(...a);
   g.cow = an('buffalo', g.spots.shed.x, g.spots.shed.z, 0, true);
   const cow2 = hv(6, -0.6); an('cow', cow2.x, cow2.z, g.spots.shedAngle, true);

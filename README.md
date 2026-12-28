@@ -71,11 +71,11 @@ Then open http://localhost:5180.
 ### Publish a release
 
 ```bash
-npm version minor
-git push --follow-tags
+npm run ship -- "What changed"   # tests, build, commit, push
+npm run release                    # changelog, tag, push
 ```
 
-The tag starts GitHub Actions, which builds the Mac and Windows installers and publishes the release.
+First write the changes under `## Unreleased` in `CHANGELOG.md`. The tag starts GitHub Actions, which builds the Mac and Windows installers and publishes the release.
 
 ### Folders
 

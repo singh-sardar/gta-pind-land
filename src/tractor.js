@@ -17,7 +17,7 @@ export class Tractor {
     this.speed = 0; this.steer = 0; this.heading = 0; this.attached = null; this.lowered = false; this.lift = 1; this.driven = false; this.rpm = 0;
     this.steerBase = this.steerWheel?.quaternion.clone();
     this.tools = {};
-    for (const [n, x, z, a] of [['cultivator', PLACES.implements.x, PLACES.implements.z - 3, 0], ['seed_drill', PLACES.implements.x, PLACES.implements.z + 1, 0], ['trolley', 72, 52.5, Math.PI]]) {
+    for (const [n, x, z, a] of [['cultivator', PLACES.implements.x, PLACES.implements.z - 3, 0], ['seed_drill', PLACES.implements.x, PLACES.implements.z + 1, 0], ['trolley', 69.4, 45.5, Math.PI]]) {
       const o = spawn(n), b = bottom(o); o.rotation.y = a; scene.add(o);
       this.tools[n] = { name: n, obj: o, minY: b.min.y, len: -b.min.z, heading: a, wheels: [] };
       o.traverse(c => { if (/^trolley_wheel/.test(c.name)) this.tools[n].wheels.push(c); });

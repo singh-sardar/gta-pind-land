@@ -6,7 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Vehicles and traffic (paused, first drafts exist): light in the pind, busier between the fields and on the main road; sugarcane trolleys, buses, tempu, rikshaw, trucks
+Nothing right now.
 
 ## To do
 
@@ -44,8 +44,7 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Missions tied to the time of day
 
 ### Traffic and vehicles
-- [ ] Traffic engine: vehicles of every kind driving on their own, with right of way, overtaking, stops and queues; lighter or heavier traffic by road and hour
-- [ ] Punjab Roadways style buses, tempu, rikshaw, trucks, tractors with trolleys, scooters, bicycles
+- [ ] Passengers on buses, tempu and rikshaw, and rides you can take
 - [ ] Borrow a vehicle by talking to villagers, and give it back
 - [ ] Take a vehicle without permission: the owner complains and your reputation in the pind drops
 - [ ] Bullet style motorcycle
@@ -74,6 +73,8 @@ Updated with every push. `main` only holds playable versions.
 ## Done
 
 - [x] Day and night cycle: clock and day counter, amrit vela, sunrise, midday, evening and starry night, all saved; sleep on the manji until dawn
+- [x] Traffic engine: vehicles that drive on their own, with right of way, queues, bus stops, lighter or heavier by road, hour and season
+- [x] Sugarcane trolleys, state style buses, painted trucks, tempu, auto, rikshaw, scooters, motorcycles, cycles
 - [x] Talk to anyone in the pind: 121 little scenes that follow hour, weather, season and progress, without repeats
 - [x] Weather that changes from day to day: morning fog, haze, clouds, rain, thunderstorms, dusty wind
 - [x] Saves you can overwrite and delete, with a confirmation

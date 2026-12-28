@@ -76,6 +76,12 @@ export const audio = {
   swish() { this.hit(3400, 0.7, 0.2, 0.16); this.hit(900, 0.7, 0.09, 0.2, 0.05); },
   splash() { this.hit(700, 0.4, 0.5, 0.7, 0, 'lowpass'); this.hit(2600, 0.5, 0.25, 0.9, 0.05); },
   click() { this.hit(2400, 3, 0.35, 0.03); this.hit(300, 1, 0.3, 0.08, 0.03); },
+  /** Motore del mezzo di passaggio più vicino: più grave se è un trattore, un camion o un bus. */
+  engineAt(type, d, v) {
+    if (!ctx) return; const e = N.pass ??= (() => { const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; f.type = 'lowpass'; g.gain.value = 0; o.connect(f).connect(g).connect(N.veh); o.start(); return { o, f, g }; })();
+    const big = /tractor|ganna|grain|truck|bus/.test(type), on = /^(cycle|rikshaw)$/.test(type) ? 0 : 1, t = ctx.currentTime;
+    e.o.frequency.setTargetAtTime((big ? 26 : 58) + v * (big ? 3 : 7), t, 0.25); e.f.frequency.setTargetAtTime(Math.max(120, (big ? 420 : 800) - d * 9), t, 0.2); e.g.gain.setTargetAtTime(on * 0.2 * Math.max(0, 1 / (1 + (d / 9) ** 2) - 0.02), t, 0.2);
+  },
   horn() { if (!ctx) return; const t = ctx.currentTime; for (const f of [392, 494]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; env(g, t, 0.02, 0.09, 0.5); o.connect(g).connect(N.veh); o.start(t); o.stop(t + 0.6); } },
   moo() { if (!ctx) return; const t = ctx.currentTime, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t); o.frequency.linearRampToValueAtTime(140, t + 0.5); o.frequency.linearRampToValueAtTime(88, t + 1.5); f.type = 'bandpass'; f.frequency.setValueAtTime(280, t); f.frequency.linearRampToValueAtTime(620, t + 0.6); f.Q.value = 2.5; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.4, t + 0.3); g.gain.linearRampToValueAtTime(0.0001, t + 1.6); o.connect(f).connect(g).connect(master); o.start(t); o.stop(t + 1.7); },
   pluck(f, when, v = 0.16, out = N.fx) { const t = ctx.currentTime + when, o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o2.type = 'sawtooth'; o.frequency.value = f; o2.frequency.value = f * 2.003; const g2 = ctx.createGain(); g2.gain.value = 0.25; env(g, t, 0.003, v, 0.32); o.connect(g); o2.connect(g2).connect(g); g.connect(out); o.start(t); o2.start(t); o.stop(t + 0.5); o2.stop(t + 0.5); },
