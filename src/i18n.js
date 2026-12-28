@@ -2,6 +2,8 @@
 let lang = localStorage.getItem('pind-lang') === 'pa' ? 'pa' : 'en';
 export const getLang = () => lang;
 export function setLang(l) { lang = l; localStorage.setItem('pind-lang', l); document.documentElement.lang = l; applyStatic(); }
+/** Personaggio scelto nel menu: 'm' o 'f'. */
+export const who = localStorage.getItem('pind-who') === 'f' ? 'f' : 'm';
 export const t = x => Array.isArray(x) ? x[lang === 'pa' ? 1 : 0] : x;
 
 const STATIC = {
@@ -13,5 +15,6 @@ const KEYS = [['W A S D', ['walk / drive', 'ਤੁਰੋ / ਚਲਾਓ']], [['M
 export function applyStatic() {
   for (const id in STATIC) document.getElementById(id).textContent = t(STATIC[id]);
   document.getElementById('keys').replaceChildren(...KEYS.flatMap(([k, v]) => { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = t(k); b.textContent = t(v); return [a, b]; }));
+  for (const b of document.querySelectorAll('[data-who]')) { b.setAttribute('aria-pressed', b.dataset.who === who); b.textContent = t(b.dataset.who === 'f' ? ['Woman', 'ਔਰਤ'] : ['Man', 'ਮਰਦ']); }
   for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', b.dataset.lang === lang);
 }

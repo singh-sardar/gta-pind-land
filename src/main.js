@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { manager, loadModels, loadSky, spawn } from './assets.js';
+import { manager, loadModels, loadSky, spawn, has } from './assets.js';
 import { createGround, createCanopy } from './ground.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { CropScatter, Forest } from './vegetation.js';
@@ -11,7 +11,7 @@ import { Wedding } from './wedding.js';
 import { createVillage, floorAt, toWorld } from './village.js';
 import { collide, clearDistance, inFront, movers } from './physics.js';
 import { Things, dent, undent } from './things.js';
-import { Actor, Player, registerClips, setDastar } from './actors.js';
+import { Actor, Player, registerClips, setDastar, dress } from './actors.js';
 import { Tractor } from './tractor.js';
 import { Bike } from './bike.js';
 import { Explore } from './explore.js';
@@ -20,7 +20,7 @@ import { Spar } from './spar.js';
 import { Farm, FIELD, cropHealth } from './farm.js';
 import { PLACES, POND, fieldAt, plots, props } from './layout.js';
 import { Quests, CHATTER, NAMES } from './quests.js';
-import { t, setLang, applyStatic } from './i18n.js';
+import { t, who, setLang, applyStatic } from './i18n.js';
 import { audio } from './audio.js';
 import { ui } from './ui.js';
 import { settings, drawSettings } from './settings.js';
@@ -42,7 +42,7 @@ const CANOPY = [
 
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 const saved = load();
-const save = { step: 0, season: 0, money: 12500, style: 'parna', color: '#c8431b', clean: 0, cells: null, front: 0, health: 1, house: 0, land: {}, ...saved };
+const save = { step: 0, season: 0, money: 12500, style: 'parna', color: '#c8431b', clean: 0, outfit: null, cloth: null, cells: null, front: 0, health: 1, house: 0, land: {}, ...saved };
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -150,7 +150,8 @@ const onBike = () => mode === 'ride', vehicle = () => onBike() ? g.bike : g.trac
 const talk = id => ({ at: () => g.npc[id].pos, r: 2.4, label: () => t(['Talk to ', '']) + t(NAMES[id]) + t(['', ' ਨਾਲ ਗੱਲ ਕਰੋ']), act: () => { player.face(g.npc[id].pos.x, g.npc[id].pos.z); if (!quests.emit(id)) { const l = CHATTER[id]; ui.say([l[Math.floor(Math.random() * l.length)]]); } } });
 const interactions = [
   talk('bebe'), talk('bapu'), talk('yaar'), talk('arhtiya'),
-  { at: () => g.spots.mirror, r: 1.7, label: ['Tie your dastar', 'ਦਸਤਾਰ ਸਜਾਓ'], act: mirror },
+  { at: () => g.spots.mirror, r: 1.7, label: who === 'f' ? ['Get ready', 'ਤਿਆਰ ਹੋਵੋ'] : ['Tie your dastar', 'ਦਸਤਾਰ ਸਜਾਓ'], act: mirror },
+  { at: () => g.spots.almirah, r: 1.4, label: ['Change clothes', 'ਕੱਪੜੇ ਬਦਲੋ'], act: wardrobe },
   { at: () => g.spots.starter, r: 1.7, label: () => g.pump ? t(['Switch the motor off', 'ਮੋਟਰ ਬੰਦ ਕਰੋ']) : t(['Start the motor', 'ਮੋਟਰ ਚਲਾਓ']), act() { audio.click(); if (quests.emit('starter')) return; if (g.outage > 0) return ui.toast(t(['Batti nahi haigi. No power.', 'ਬੱਤੀ ਨਹੀਂ ਹੈਗੀ।'])); if (quests.step.filling) return ui.toast(t(['Wait, the field isn’t full yet.', 'ਰੁਕ, ਖੇਤ ਹਾਲੇ ਭਰਿਆ ਨਹੀਂ।'])); g.setPump(!g.pump); } },
   { at: () => g.spots.tank, r: 2.6, label: ['Bathe at the motor', 'ਮੋਟਰ ’ਤੇ ਨਹਾਓ'], act: bathe },
   { at: () => g.spots.bed, r: 1.8, label: ['Sleep on the manji', 'ਮੰਜੀ ’ਤੇ ਸੌਂਵੋ'], when: () => quests.step.on === 'sleep', act: () => quests.emit('sleep') },
@@ -170,7 +171,15 @@ const interactions = [
 ];
 const HELLO = [['“Sat Sri Akal ji! How are the crops?”', '“ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ਜੀ! ਫ਼ਸਲ ਕਿਵੇਂ ਆ?”'], ['“Oye Bhangal! Come for tea some day.”', '“ਓਏ ਭੰਗਲਾ! ਕਦੇ ਚਾਹ ਪੀਣ ਆ।”'], ['“They say the old khuh across the nehr still turns.”', '“ਕਹਿੰਦੇ ਨਹਿਰੋਂ ਪਾਰ ਪੁਰਾਣਾ ਖੂਹ ਅਜੇ ਵੀ ਗਿੜਦਾ।”'], ['“Fresh gur is being made at the kulhari, go and try it.”', '“ਕੁਲ੍ਹਾੜੀ ’ਤੇ ਤਾਜ਼ਾ ਗੁੜ ਬਣਦਾ, ਖਾ ਕੇ ਆ।”'], ['“The pehlwan at the akhara is looking for a challenger.”', '“ਅਖਾੜੇ ਦਾ ਪਹਿਲਵਾਨ ਕਿਸੇ ਜੋੜੀਦਾਰ ਨੂੰ ਲੱਭਦਾ।”'], ['“My son in Canada wants a photo of your wheat.”', '“ਮੇਰਾ ਮੁੰਡਾ ਕੈਨੇਡਾ ਤੋਂ ਤੇਰੀ ਕਣਕ ਦੀ ਫ਼ੋਟੋ ਮੰਗਦਾ।”']];
 let target = null;
+const OUTFITS = who === 'f' ? [['outfit_suit', ['Punjabi suit', 'ਪੰਜਾਬੀ ਸੂਟ']], ['outfit_phulkari', ['Phulkari', 'ਫੁਲਕਾਰੀ']]] : [['outfit_kurta', ['Kurta pajama', 'ਕੁੜਤਾ ਪਜਾਮਾ']], ['outfit_waistcoat', ['Kurta and waistcoat', 'ਕੁੜਤਾ ਤੇ ਜਾਕਟ']], ['outfit_chadra', ['Kurta chadra', 'ਕੁੜਤਾ ਚਾਦਰਾ']], ['outfit_shirt', ['Shirt and jeans', 'ਕਮੀਜ਼ ਤੇ ਜੀਨਜ਼']]];
+const wear = (o, c) => dress(player, OUTFITS.some(([k]) => k === o) ? o : OUTFITS[0][0], c);
+async function wardrobe() {
+  mode = 'mirror'; showBody(true); const sp = g.spots.mirror; player.pos.set(sp.x, 0, sp.z); player.root.rotation.y = sp.face; player.play('idle'); document.exitPointerLock?.();
+  Object.assign(save, await ui.wardrobe({ outfit: OUTFITS.some(([k]) => k === save.outfit) ? save.outfit : OUTFITS[0][0], cloth: save.cloth }, OUTFITS, wear)); mode = 'walk'; showBody(!firstPerson); audio.ui('good');
+  if (!(who === 'f' && quests.emit('dastar'))) g.persist();
+}
 async function mirror() {
+  if (who === 'f') return wardrobe();
   mode = 'mirror'; showBody(true); const sp = g.spots.mirror; player.pos.set(sp.x, 0, sp.z); player.root.rotation.y = sp.face; player.play('idle'); document.exitPointerLock?.();
   const r = await ui.tieDastar({ style: save.style, color: save.color }, (s, c) => setDastar(player, s, c), k => audio.ui(k));
   Object.assign(save, r); mode = 'walk'; showBody(!firstPerson); audio.ui("good"); if (!quests.emit('dastar')) g.persist();
@@ -426,9 +435,9 @@ async function init() {
   g.tractor = new Tractor(scene); g.things = new Things(scene); g.bike = new Bike(scene, 69.4, 35.4, 0.3); g.explore = new Explore(scene, g, colliders);
   const known = registerClips([...clips.people, ...clips.anims]);
   const hv = (x, z) => toWorld(PLACES.haveli, x, z);
-  g.spots = { bebe: hv(-6, 4.4), mirror: { ...hv(-3.4, -1.75), face: Math.PI / 2 }, bed: hv(2.6, -1.75), shed: hv(6, 2.7), shedAngle: Math.PI, gate: hv(0, 9), starter: toWorld(PLACES.motor, -0.6, 2.1), tank: toWorld(PLACES.tubewell, 0, 0), gurdwara: toWorld(PLACES.gurdwara, 0, 3.6), shop: toWorld(PLACES.shop, 0, 2.6), mistri: hv(3.4, 10.4) };
-  player = new Player('player', scene); const st = hv(0, 2); player.pos.set(st.x, 0, st.z); player.root.rotation.y = Math.PI / 2; player.body.traverse(o => { if (o.isMesh && o.material.name === 'tex_cotton_jersey') { o.material = o.material.clone(); o.material.color.set(0x8fb0cc); } });   // kurta celeste: il beige sembrava pelle
-  setDastar(player, save.style, save.color); setFirstPerson(firstPerson);
+  g.spots = { bebe: hv(-6, 4.4), mirror: { ...hv(-3.4, -1.75), face: Math.PI / 2 }, almirah: hv(-5, -1.5), bed: hv(2.6, -1.75), shed: hv(6, 2.7), shedAngle: Math.PI, gate: hv(0, 9), starter: toWorld(PLACES.motor, -0.6, 2.1), tank: toWorld(PLACES.tubewell, 0, 0), gurdwara: toWorld(PLACES.gurdwara, 0, 3.6), shop: toWorld(PLACES.shop, 0, 2.6), mistri: hv(3.4, 10.4) };
+  player = new Player(who === 'f' && has('player_f') ? 'player_f' : 'player', scene); const st = hv(0, 2); player.pos.set(st.x, 0, st.z); player.root.rotation.y = Math.PI / 2;
+  setDastar(player, save.style, save.color); wear(save.outfit, save.cloth); setFirstPerson(firstPerson);
   hand = player.bone(/hand.*r$|r.*hand$/i);
   const npc = (k, src, x, z, a, anim) => { const n = g.npc[k] = new Actor(cast(src), scene); n.pos.set(x, floorAt(x, z), z); n.root.rotation.y = a; n.play(anim, 0); return n; };
   npc('bebe', 'bebe', g.spots.bebe.x, g.spots.bebe.z, 1.2, 'idle').turns = true;
@@ -456,6 +465,7 @@ const panel = on => { $('settings').hidden = !on; $('t-main').hidden = on; if (o
 $('b-set').onclick = () => panel(true);
 $('b-new').onclick = () => { if (confirm(t(['Erase your progress and start over?', 'ਸਾਰੀ ਤਰੱਕੀ ਮਿਟਾ ਕੇ ਮੁੜ ਸ਼ੁਰੂ ਕਰੀਏ?']))) { localStorage.removeItem(KEY); location.reload(); } };
 function playLabel() { $('b-play').textContent = t(quests?.started || saved ? ['Continue', 'ਜਾਰੀ ਰੱਖੋ'] : ['Play', 'ਖੇਡੋ']); }
+for (const b of document.querySelectorAll('[data-who]')) b.onclick = () => { if (b.dataset.who === who) return; localStorage.setItem('pind-who', b.dataset.who); if (quests?.started || saved) g.persist(); location.reload(); };
 for (const b of document.querySelectorAll('[data-lang]')) b.onclick = () => { setLang(b.dataset.lang); if (quests) { playLabel(); quests.show(); g.refreshStats(); } };
 applyStatic();
 init().catch(e => { console.error(e); $('b-play').textContent = 'Error: ' + e.message; });

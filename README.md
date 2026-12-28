@@ -30,6 +30,8 @@ The app is not signed with a paid certificate, so the system warns you the first
 - **Mac:** open the `.dmg` and drag Gta Pind Land to Applications. Open it once, close the warning, then go to System Settings → Privacy & Security → **Open Anyway**.
 - **Windows:** run the `.exe`. If SmartScreen appears: More info → **Run anyway**.
 
+Choose a man or a woman in the main menu. Change clothes at the steel almirah next to the mirror at home.
+
 If the game stutters: Settings → Graphics → Smooth.
 
 ### Controls

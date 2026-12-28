@@ -62,7 +62,10 @@ const E = new THREE.Euler(), QA = new THREE.Quaternion(), QB = new THREE.Quatern
 export class Player extends Actor {
   constructor(name, scene) {
     super(name, scene);
-    this.gaits = GAITS.filter(([k]) => clips?.[k]).map(([k, v]) => { const a = this.actions[k] ??= this.mixer.clipAction(clips[k]); a.reset().play(); a.setEffectiveWeight(k === 'idle' ? 1 : 0); return { k, v, a, w: k === 'idle' ? 1 : 0, len: a.getClip().duration }; });
+    // Materiali propri: tinte e prima persona non devono toccare gli altri abitanti, che usano gli stessi.
+    const own = new Map(), mine = m => own.get(m) ?? own.set(m, m.clone()).get(m); this.body.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(mine) : mine(o.material); });
+    this.baseY = this.body.position.y;
+    this.gaits = GAITS.map(([k, v]) => name === 'player_f' && clips?.[k + '_f'] ? [k + '_f', k === 'walk' ? 1.305 : v] : [k, v]).filter(([k]) => clips?.[k]).map(([k, v]) => { v *= this.scale; const a = this.actions[k] ??= this.mixer.clipAction(clips[k]); a.reset().play(); a.setEffectiveWeight(k === 'idle' ? 1 : 0); return { k, v, a, w: k === 'idle' ? 1 : 0, len: a.getClip().duration }; });
     this.current = null; this.blend = 1; this.phase = 0; this.lean = 0; this.pitchLean = 0; this.lookYaw = 0; this.lookPitch = 0; this.land = 0; this.v = 0; this.bored = 9;
     this.b = { pelvis: this.bone(/^pelvis$/), s1: this.bone(/^spine_01$/), s3: this.bone(/^spine_03$/), neck: this.bone(/^neck_01$/), head: this.bone(/^head$/) };
   }
@@ -97,7 +100,7 @@ export class Player extends Actor {
     this.mixer.update(dt);
     if (this.current && this.current !== 'phone') return;
     this.land = Math.max(0, this.land - dt * 3.4); const dip = Math.sin(this.land * Math.PI) * 0.09;
-    if (this.b.pelvis) { this.body.position.y = -dip * 0.4; }
+    if (this.b.pelvis) { this.body.position.y = this.baseY - dip * 0.4; }
     this.body.rotation.set(this.pitchLean * 0.6, 0, this.lean);
     // Colonna e testa: rotazioni nel mondo del personaggio, sommate alla posa.
     this.twist(this.b.s1, this.pitchLean * 0.5 + dip, this.lookYaw * 0.12); this.twist(this.b.s3, dip, this.lookYaw * 0.18); this.twist(this.b.neck, this.lookPitch * 0.35 - this.pitchLean * 0.5, this.lookYaw * 0.3); this.twist(this.b.head, this.lookPitch * 0.5 - dip, this.lookYaw * 0.4 - 0);
@@ -107,6 +110,17 @@ export class Player extends Actor {
     bone.parent.getWorldQuaternion(QA); this.root.getWorldQuaternion(QB); QA.premultiply(QB.invert());        // orientamento del genitore rispetto al personaggio
     QC.setFromEuler(E.set(x, y, 0, 'YXZ')); bone.quaternion.premultiply(QB.copy(QA).invert().multiply(QC).multiply(QA));
   }
+}
+
+/** Vestito del giocatore: ne mostra uno solo e ne tinge il capo principale. */
+export function dress(actor, outfit, color) {
+  const cloth = { outfit_kurta: 'cloth_kurta', outfit_waistcoat: 'cloth_waistcoat', outfit_shirt: 'cloth_shirt', outfit_chadra: 'cloth_chadra', outfit_suit: 'cloth_suit', outfit_phulkari: 'cloth_suit_festive' }[outfit];
+  const part = n => /^(outfit_[a-z]+|braid|chunni)/.exec(n ?? '')?.[1];
+  actor.body.traverse(o => {
+    const p = o.isMesh && (part(o.name) ?? part(o.parent?.name)); if (!p) return;
+    const on = p.startsWith('outfit_') ? p === outfit : outfit === 'outfit_suit'; o.userData.off = !on; o.visible = on && !actor.far;
+    if (color && o.material.name === cloth) o.material.color.set(color);
+  });
 }
 
 /** Dastar del giocatore: stile e colore. */

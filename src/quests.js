@@ -2,7 +2,7 @@ import { FIELD, MSP } from './farm.js';
 import { PLACES } from './layout.js';
 import { audio } from './audio.js';
 import { ui } from './ui.js';
-import { t } from './i18n.js';
+import { t, who } from './i18n.js';
 
 const mid = { x: FIELD.x + FIELD.w / 2, z: FIELD.z + FIELD.h / 2 };
 const CORNER = { x: FIELD.x + 4, z: FIELD.z + FIELD.h - 4 };
@@ -10,7 +10,8 @@ const FIRST_FARM_STEP = 3, NEED = 0.85, CORNER_CELLS = 45, OUTAGE = 25;
 export const NAMES = { me: ['You', 'ਤੂੰ'], bebe: ['Bebe', 'ਬੇਬੇ'], bapu: ['Bapu ji', 'ਬਾਪੂ ਜੀ'], yaar: ['Jeeta', 'ਜੀਤਾ'], arhtiya: ['Lala ji', 'ਲਾਲਾ ਜੀ'], rani: ['Rani', 'ਰਾਣੀ'] };
 
 /** Battuta: chi, punjabi traslitterato, inglese, gurmukhi, scelte facoltative. */
-export const line = (who, roman, en, gur, choices) => ({ who: NAMES[who], roman, en, gur, choices });
+export const line = (who, roman, en, gur, choices) => ({ who: NAMES[who], roman, en: girl && who !== 'me' ? toHer(en) : en, gur, choices });
+const girl = who === 'f', toHer = s => s.replace(/\bmy boy\b/g, 'my girl').replace(/\bson\b/g, 'dear').replace(/\bbrother\b/g, 'sister').replace(/\bhandsome\b/g, 'lovely').replace(/\bproper sardar\b/g, 'proper sardarni').replace(/\bmy lion\b/g, 'my lioness');
 const C1 = ['Getting up', 'ਪਿੰਡ ਦੀ ਸਵੇਰ'], C2 = ['Sowing', 'ਬਿਜਾਈ'], C3 = ['The motor', 'ਮੋਟਰ'], C4 = ['The missing buffalo', 'ਮੱਝ ਗਵਾਚ ਗਈ'], C5 = ['Vaisakhi', 'ਵਿਸਾਖੀ'], C6 = ['Pind', 'ਪਿੰਡ'], C7 = ['Jeeta’s wedding', 'ਜੀਤੇ ਦਾ ਵਿਆਹ'];
 
 /*  Ogni passo: ch, title, text, at (dove), on (evento che lo completa) oppure tick (vero = finito), progress, enter, done. */
@@ -87,6 +88,9 @@ export const CHATTER = {
   yaar: [line('yaar', 'Veere, motor te nahaun da apna hi nazaara.', 'Brother, nothing beats a bath at the motor.', 'ਵੀਰੇ, ਮੋਟਰ ’ਤੇ ਨਹਾਉਣ ਦਾ ਆਪਣਾ ਹੀ ਨਜ਼ਾਰਾ।'), line('yaar', 'IELTS chhad ditti. Khet ch hi set aan.', 'I quit IELTS. I’m settled right here in the fields.', 'IELTS ਛੱਡ ਦਿੱਤੀ। ਖੇਤ ’ਚ ਹੀ ਸੈੱਟ ਆਂ।')],
   arhtiya: [line('arhtiya', 'Aao ji, cha peeyoge?', 'Come ji, will you have tea?', 'ਆਓ ਜੀ, ਚਾਹ ਪੀਓਗੇ?')],
 };
+
+// shortcut: al femminile cambiano l'inglese e le tappe della dastar; il punjabi resta al maschile finché non lo rilegge un madrelingua.
+if (girl) for (const s of steps) if (s.on === 'dastar') Object.assign(s, { title: ['Tiyaar ho ja', 'ਤਿਆਰ ਹੋ ਜਾ'], text: ['Go to the mirror on the veranda and choose what to wear.', 'ਵਰਾਂਡੇ ਵਿੱਚ ਸ਼ੀਸ਼ੇ ਕੋਲ ਜਾ ਕੇ ਕੱਪੜੇ ਚੁਣ।'], done: s.ch === C1 ? () => ui.say([line('bebe', 'Waah! Kinni sohni lagdi ae. Nazar na lagge.', 'Look at you, how lovely! May no evil eye touch you.', 'ਵਾਹ! ਕਿੰਨੀ ਸੋਹਣੀ ਲੱਗਦੀ ਏਂ। ਨਜ਼ਰ ਨਾ ਲੱਗੇ।'), line('bebe', 'Aah lassi Bapu nu de aa, sath te baitha. Te bhajji na, dulh jaugi!', 'Take this lassi to Bapu, he’s at the sath. And don’t run, you’ll spill it!', 'ਆਹ ਲੱਸੀ ਬਾਪੂ ਨੂੰ ਦੇ ਆ, ਸੱਥ ’ਤੇ ਬੈਠਾ। ਤੇ ਭੱਜੀਂ ਨਾ, ਡੁੱਲ੍ਹ ਜਾਊਗੀ!')]) : () => ui.say([line('bebe', 'Waah! Nazar na lagge meri dhee nu.', 'Waah! May no evil eye touch my daughter.', 'ਵਾਹ! ਨਜ਼ਰ ਨਾ ਲੱਗੇ ਮੇਰੀ ਧੀ ਨੂੰ।')]) });
 
 export class Quests {
   constructor(g, start = 0) { this.g = g; this.i = Math.min(Math.max(0, start | 0), steps.length - 1); this.busy = false; }

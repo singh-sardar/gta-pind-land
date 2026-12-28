@@ -71,6 +71,18 @@ export const ui = {
     return { style, color, clean };
   },
 
+  /** Armadio: scegli il vestito e il colore, l'anteprima è sul personaggio. */
+  async wardrobe(current, list, preview) {
+    const COLORS = ['#8fb0cc', '#f1ede2', '#7a1022', '#16264f', '#0f5a3c', '#d9a521', '#c4517a', '#2b2b2e']; let { outfit, cloth } = current;
+    const root = $('dastar'), go = $('d-go'), title = $('d-title').textContent; root.hidden = false; this.talking = true; $('d-title').textContent = tr(['Change clothes', 'ਕੱਪੜੇ ਬਦਲੋ']); $('d-track').hidden = true; $('d-step').textContent = ''; go.textContent = tr(['Wear it', 'ਪਾ ਲਵੋ']);
+    const draw = () => {
+      $('d-style').replaceChildren(...list.map(([k, n]) => { const b = document.createElement('button'); b.textContent = tr(n); b.className = k === outfit ? 'sel' : ''; b.onclick = () => { outfit = k; draw(); }; return b; }));
+      $('d-color').replaceChildren(...COLORS.map((c, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', `${tr(['Colour', 'ਰੰਗ'])} ${i + 1}`); b.style.background = c; b.className = c === cloth ? 'sel' : ''; b.onclick = () => { cloth = c; draw(); }; return b; }));
+      preview(outfit, cloth);
+    };
+    draw(); go.focus(); await new Promise(r => { go.onclick = r; }); $('d-style').replaceChildren(); $('d-color').replaceChildren(); root.hidden = true; $('d-title').textContent = title; await wait(60); this.talking = false; return { outfit, cloth };
+  },
+
   /** Ballo a ritmo: premi la freccia giusta quando il cerchio si chiude. `beat()` = battito attuale della musica. Ritorna 0-1. */
   async dance(beat, onHit) {
     const root = $('dance'), KEYS = [['ArrowUp', 'KeyW', '↑'], ['ArrowLeft', 'KeyA', '←'], ['ArrowDown', 'KeyS', '↓'], ['ArrowRight', 'KeyD', '→']], ring = root.querySelector('i'), sym = root.querySelector('b'), msg = root.querySelector('p');

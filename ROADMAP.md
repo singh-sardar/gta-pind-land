@@ -11,10 +11,7 @@ Updated with every push. `main` only holds playable versions.
   - [ ] picking up and putting down a glass and tools
   - [ ] getting on and off the tractor, motorcycle and other vehicles
   - [ ] tying the dastar, layer by layer
-- [ ] Faces: hair and eyebrows for the women, warm bright skin, more natural expressions
 - [ ] New dastars in real cloth: Patiala Shahi, Morni, Vattan, Amritsari and dumalla
-- [ ] Better classic Punjabi clothes: kurta pajama, kurta chadra, waistcoat, jutti; suit, phulkari and chunni for women
-- [ ] Choice of character, man or woman
 
 ## To do
 
@@ -43,13 +40,14 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Navigation: pick a point and follow the route along the roads
 
 ### World
-- [ ] Changing clothes: wardrobe at home and a clothes shop, western wear included (jeans, shirt, jacket)
+- [ ] Clothes shop with more classic and western wear (jackets, sweaters, shawls)
 - [ ] Manja in the house, courtyards and at the motor: sit and sleep
 - [ ] Repair damaged walls and vehicles
 - [ ] More of Punjab to explore beyond the nehr
 
 ### Polish
 - [ ] Bhangra and gidha with more steps
+- [ ] Punjabi dialogue written for the woman character
 - [ ] Punjabi text and Sikh details reviewed by a native speaker
 - [ ] Full test on a Windows PC
 
@@ -64,4 +62,7 @@ Updated with every push. `main` only holds playable versions.
 - [x] Weather that affects crops, volumetric light, reflections, cascaded shadows
 - [x] Nature sounds; music only from the phone, vehicles and the wedding
 - [x] English and Punjabi, settings, loading screen
+- [x] Choice of character, man or woman
+- [x] Steel almirah at home to change clothes and colours: kurta pajama, waistcoat, kurta chadra, shirt and jeans; Punjabi suit and phulkari
+- [x] New faces and skin for every villager
 - [x] Installable app for Mac and Windows

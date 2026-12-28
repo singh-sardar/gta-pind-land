@@ -88,6 +88,11 @@ export function createVillage(scene, colliders, camera) {
   const glassPane = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.62), new THREE.MeshStandardMaterial({ color: 0xdfe6ea, metalness: 1, roughness: 0.04 })); glassPane.position.z = 0.017; mirror.add(glassPane);
   const mp = toWorld(PLACES.haveli, -3.4, -2.56); mirror.position.set(mp.x, 1.75, mp.z); mirror.rotation.y = Math.PI / 2; scene.add(mirror);
 
+  /* Almirah d'acciaio per i vestiti, accanto allo specchio */
+  const steel = new THREE.MeshStandardMaterial({ color: 0x5f7a72, metalness: 0.35, roughness: 0.5 }), chrome = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, metalness: 1, roughness: 0.25 }), alm = new THREE.Group(), slab = (w, h, d, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; alm.add(b); };
+  slab(0.95, 1.86, 0.44, 0, 0.99, 0, steel); for (const k of [-1, 1]) { slab(0.455, 1.76, 0.02, k * 0.235, 1, 0.225, steel); slab(0.02, 0.16, 0.03, k * 0.05, 1.02, 0.25, chrome); }
+  const al = toWorld(PLACES.haveli, -5, -2.3); alm.position.set(al.x, 0, al.z); alm.rotation.y = Math.PI / 2; scene.add(alm); addBox(al.x, al.z, 0.46, 0.95, 1.9);
+
   /* Pali e cavi */
   const wire = [], v = new THREE.Vector3();
   for (const line of poleLines) {
