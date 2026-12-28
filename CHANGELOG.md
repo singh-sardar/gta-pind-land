@@ -4,6 +4,8 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+## 0.5.1 · 2026-12-28
+
 ### Better
 - The installers include the gurdwara path recordings again (Japji Sahib, Rehras Sahib, Sohila).
 
