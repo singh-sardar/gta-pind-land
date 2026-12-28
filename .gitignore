@@ -10,4 +10,5 @@ assets-src/anims/*
 !assets-src/anims/LICENSES.txt
 .claude/
 # Registrazioni personali del path: mai nel repo
-public/audio/local/
+public/audio/local/*
+!public/audio/local/README.md
