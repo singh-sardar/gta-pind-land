@@ -29,6 +29,7 @@
     },
     "files": [
       "dist",
+      "!dist/audio/local/*.{mp3,ogg,m4a}",
       "desktop"
     ],
     "artifactName": "GtaPindLand-${version}-${os}-${arch}.${ext}",
