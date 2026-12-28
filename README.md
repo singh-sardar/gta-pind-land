@@ -44,7 +44,8 @@ If the game stutters: Settings → Graphics → Smooth.
 | Click | strike, throw | Q | block |
 | X | squat | Space | jump, brake |
 | V | first or third person | G | hitch the implement |
-| P | phone | M | vehicle music |
+| P | phone | M | map and navigator |
+| N | vehicle music | J | places journal |
 | H | horn | J | places discovered |
 | T | change the weather | Esc | pause and settings |
 

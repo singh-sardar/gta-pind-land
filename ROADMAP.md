@@ -6,18 +6,14 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] M opens the full map of the pind and its surroundings (vehicle music moves to another key)
-- [ ] Navigation: pick a point and follow the route along the roads
-- [ ] Save progress in several slots, and load any saved game from the menu (today there is one automatic save)
-- [ ] Reputation with the villagers, which opens dialogue, missions and votes
-- [ ] Mission destinations always marked on the map and minimap
-- [ ] First chapter of the sarpanch story: help families, settle a dispute at the sath
+- [ ] Movement review by an independent critic: lifting with two hands, jump landing, raised kahi, crouch walk, idle stance, namaste, clothes that do not clip
 
 ## To do
 
 ### Main story: become the sarpanch
 - [ ] A backstory for the main character and a full story mode, told through gameplay
 - [ ] Main goal: earn the trust of the pind, stand in the panchayat election and become its sarpanch
+- [ ] Reputation also opens new dialogue and votes
 - [ ] Long chain of story missions, from farmer to candidate to sarpanch: help families, settle disputes at the sath, improve the pind
 - [ ] Many more dialogues and interactions with every NPC, with choices that matter
 
@@ -45,8 +41,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Old Punjabi bicycle to ride
 - [ ] Other new vehicles
 
-### Map and navigation
-
 ### World
 - [ ] Better sowing and watering movements, pedals that turn on the cycle
 - [ ] Clothes shop with more classic and western wear (jackets, sweaters, shawls)
@@ -62,6 +56,12 @@ Updated with every push. `main` only holds playable versions.
 
 ## Done
 
+- [x] Glass, kahi and daati held in the palm with closed fingers; steadier kahi stroke
+- [x] M opens the full map; vehicle music moved to N
+- [x] Navigator: pick a place, a point or the mission and follow the route along the roads, also on the minimap
+- [x] Three save slots plus the automatic save, loaded from the menu
+- [x] Trust of the pind, earned by helping people
+- [x] First chapter of the sarpanch story: Chacha's dry wheat, Bibi's lassi, the water dispute at the sath
 - [x] Explorable Doaba pind with 16 places to discover
 - [x] Story in 29 steps: dastar, motor, sowing, harvest, mandi, Rani, tractors, wedding
 - [x] Farming by hand (kahi, daati) and by tractor; land to buy, a Bhangal house that grows

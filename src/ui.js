@@ -124,10 +124,32 @@ export const ui = {
     g.fillStyle = '#7b4d26'; g.fillRect(FIELD.x, FIELD.z, FIELD.w, FIELD.h); g.strokeStyle = '#f2b705'; g.lineWidth = 1; g.strokeRect(FIELD.x, FIELD.z, FIELD.w, FIELD.h);
     this._map = c;
   },
-  map(x, z, heading, target) {
+  /** Mappa intera: clic o elenco scelgono la meta; `pick(meta|null)` restituisce il percorso. */
+  async fullMap({ x, z, heading, target, places, path, pick }) {
+    const d = $('bigmap'), el = (k, text) => { const e = document.createElement(k); if (text) e.textContent = text; return e; }; this.talking = true; d.hidden = false; document.exitPointerLock?.();
+    const c = el('canvas'), S = c.width = c.height = 1280, k = S / WORLD, g = c.getContext('2d'), px = v => (v + WORLD / 2) * k, info = el('p'), side = el('aside'), ul = el('ul'); let route = path, goal = null; info.setAttribute('role', 'status'); c.setAttribute('aria-label', tr(['Map', 'ਨਕਸ਼ਾ']));
+    const dot = (p, col, r = 9) => { g.fillStyle = col; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(px(p.x), px(p.z), r, 0, 7); g.fill(); g.stroke(); };
+    const draw = () => {
+      g.drawImage(this._map, 0, 0, S, S); if (route) { g.save(); g.scale(k, k); g.translate(WORLD / 2, WORLD / 2); this.trail(g, route.pts, 4); g.restore(); }
+      g.font = '600 19px "Avenir Next","Segoe UI","Gurmukhi MN",sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round';
+      for (const p of places) { dot(p, p.open ? '#fbf3e2' : '#8c8371', 6); g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.75)'; g.fillStyle = '#fff'; g.strokeText(p.name, px(p.x), px(p.z) - 12); g.fillText(p.name, px(p.x), px(p.z) - 12); }
+      if (goal) dot(goal, '#38b6ff'); if (target) dot(target, '#f2b705', 12);
+      g.save(); g.translate(px(x), px(z)); g.scale(1.9, 1.9); this.arrow(g, heading); g.restore();
+      info.textContent = route ? `${tr(['Follow the blue line', 'ਨੀਲੀ ਲਕੀਰ ਨਾਲ ਤੁਰੋ'])}: ${Math.round(route.length)} m` : tr(['Click the map or choose a place.', 'ਨਕਸ਼ੇ ’ਤੇ ਕਲਿੱਕ ਕਰੋ ਜਾਂ ਥਾਂ ਚੁਣੋ।']);
+    };
+    const go = p => { goal = p; route = pick(p); draw(); }, item = (text, f) => { const li = el('li'), b = el('button', text); b.onclick = f; li.append(b); ul.append(li); return b; };
+    if (target) item('★ ' + tr(['Mission', 'ਮਿਸ਼ਨ']), () => go({ x: target.x, z: target.z, mission: true })); for (const p of places) item(p.name, () => go(p)); item(tr(['Clear the route', 'ਰਾਹ ਮਿਟਾਓ']), () => go(null));
+    c.onclick = e => { const r = c.getBoundingClientRect(), f = v => (v - 0.5) * WORLD; go({ x: f((e.clientX - r.left - 2) / (r.width - 4)), z: f((e.clientY - r.top - 2) / (r.height - 4)) }); };
+    const close = el('button', tr(['Close (M)', 'ਬੰਦ ਕਰੋ (M)'])); side.append(el('h2', tr(['Map', 'ਨਕਸ਼ਾ'])), info, ul, close); d.replaceChildren(c, side); draw(); ul.querySelector('button').focus();
+    await new Promise(r => { const key = e => { if (['KeyM', 'Escape'].includes(e.code) && !e.repeat) { e.preventDefault(); end(); } }, end = () => { removeEventListener('keydown', key); r(); }; addEventListener('keydown', key); close.onclick = end; });
+    d.hidden = true; await wait(60); this.talking = false;
+  },
+  trail(g, pts, w) { g.lineCap = g.lineJoin = 'round'; for (const [c, b] of [['#0b3a57', w + 2], ['#38b6ff', w]]) { g.strokeStyle = c; g.lineWidth = b; g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...p)); g.stroke(); } },
+  arrow(g, heading) { g.rotate(Math.PI - heading); g.lineWidth = 1; g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.beginPath(); g.moveTo(0, -8); g.lineTo(5.5, 6); g.lineTo(0, 3); g.lineTo(-5.5, 6); g.closePath(); g.fill(); g.stroke(); },
+  map(x, z, heading, target, path) {
     const g = $('map').getContext('2d'), k = 1.05; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 190, 190); g.setTransform(k, 0, 0, k, 95 - x * k, 95 - z * k);
-    g.drawImage(this._map, -WORLD / 2, -WORLD / 2, WORLD, WORLD); g.setTransform(1, 0, 0, 1, 95, 95);
+    g.drawImage(this._map, -WORLD / 2, -WORLD / 2, WORLD, WORLD); if (path) this.trail(g, path.pts, 3.4); g.setTransform(1, 0, 0, 1, 95, 95);
     if (target) { let dx = (target.x - x) * k, dz = (target.z - z) * k; const d = Math.hypot(dx, dz); if (d > 82) { dx *= 82 / d; dz *= 82 / d; } g.fillStyle = '#f2b705'; g.strokeStyle = '#000'; g.beginPath(); g.arc(dx, dz, 5.5, 0, 7); g.fill(); g.stroke(); }
-    g.rotate(Math.PI - heading); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.beginPath(); g.moveTo(0, -8); g.lineTo(5.5, 6); g.lineTo(0, 3); g.lineTo(-5.5, 6); g.closePath(); g.fill(); g.stroke();
+    this.arrow(g, heading);
   },
 };

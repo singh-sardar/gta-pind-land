@@ -18,12 +18,14 @@ import { Explore } from './explore.js';
 import { Herd } from './herd.js';
 import { Spar } from './spar.js';
 import { Farm, FIELD, cropHealth } from './farm.js';
-import { PLACES, POND, fieldAt, plots, props } from './layout.js';
+import { PLACES, POND, fieldAt, plots, props, spots } from './layout.js';
 import { Quests, CHATTER, NAMES } from './quests.js';
 import { t, who, setLang, applyStatic } from './i18n.js';
 import { audio } from './audio.js';
 import { ui } from './ui.js';
 import { settings, drawSettings } from './settings.js';
+import { drawSaves } from './saves.js';
+import { route } from './nav.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'pind-save-1';
@@ -42,7 +44,7 @@ const CANOPY = [
 
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 const saved = load();
-const save = { step: 0, season: 0, money: 12500, style: 'parna', color: '#c8431b', clean: 0, outfit: null, cloth: null, cells: null, front: 0, health: 1, house: 0, land: {}, ...saved };
+const save = { step: 0, season: 0, money: 12500, style: 'parna', color: '#c8431b', clean: 0, outfit: null, cloth: null, cells: null, front: 0, health: 1, house: 0, land: {}, trust: 0, ...saved };
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -95,14 +97,19 @@ const axis = (a, b, c, d) => (keys.has(a) || keys.has(b) ? 1 : 0) - (keys.has(c)
 const g = {
   save, dt: 0, farm: new Farm(save.cells), front: save.front, npc: {}, outage: 0, lassi: 1,
   fieldChanged() { ground.updateField(); crops.dirty = true; },
-  persist() { Object.assign(save, { step: quests.i, cells: [...g.farm.cells], front: g.front, health: g.health }); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { ui.toast(t(['Could not save: browser storage is full', 'ਸੇਵ ਨਹੀਂ ਹੋਇਆ: ਬ੍ਰਾਊਜ਼ਰ ਦੀ ਥਾਂ ਭਰ ਗਈ'])); } },
+  persist() { Object.assign(save, { step: quests.i, cells: [...g.farm.cells], front: g.front, health: g.health, at: mode === 'walk' ? [player.pos.x, player.pos.z] : save.at }); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { ui.toast(t(['Could not save: browser storage is full', 'ਸੇਵ ਨਹੀਂ ਹੋਇਆ: ਬ੍ਰਾਊਜ਼ਰ ਦੀ ਥਾਂ ਭਰ ਗਈ'])); } },
   cropsChanged(f) { canopy.recrop(f); crops.dirty = true; },
   health: save.health, evening: 0,
-  refreshStats() { ui.stats(`${t(SEASONS[save.season])} · ${t(KINDS[weather.kind].name)}`, save.money); },
+  refreshStats() { ui.stats(`${t(SEASONS[save.season])} · ${t(KINDS[weather.kind].name)}` + (save.trust ? ` · ${t(['Trust', 'ਭਰੋਸਾ'])} ${save.trust}` : ''), save.money); },
+  /** Fiducia del pind, da 0 a 100: apre la strada da sarpanch. */
+  trust(n) { save.trust = Math.min(100, save.trust + n); g.refreshStats(); ui.toast(t(['The pind trusts you more', 'ਪਿੰਡ ਦਾ ਭਰੋਸਾ ਵਧਿਆ']) + ` (+${n})`); },
+  /** Sposta un abitante per una scena; senza coordinate torna al suo posto. */
+  place(id, x, z, a) { const n = g.npc[id]; n.home ??= [n.pos.x, n.pos.z, n.root.rotation.y]; [x, z, a] = x == null ? n.home : [x, z, a]; n.pos.set(x, 0, z); n.root.rotation.y = a; },
+  quiet: text => ui.fade(t(text), null, 3200),
   setSeason(s) { save.season = s; crops.season = s; crops.dirty = true; canopy.set(...CANOPY[s]); weather.setSeason(s); sky.uLodge.value = 0; g.refreshStats(); return applyMood(s); },
   async sleepTo(s, text) { await ui.fade(t(text), async () => { await g.setSeason(s); if (s === 0) g.health = 1; if (s === 1) g.farm.clear('water'), g.farm.fillAll('water'); g.fieldChanged(); }, 2600); },
   setPump(v) { g.pump = v; village.setPump(v); village.setKhaal(v || g.front > 0); },
-  carryLassi(v) { g.carrying = v; g.lassi = 1; glass.visible = v; ui.spill(v ? 1 : null); },
+  carryLassi(v) { g.carrying = v; player.holdArm(v); g.lassi = 1; glass.visible = v; ui.spill(v ? 1 : null); },
   async dance() { const p = PLACES.shamiana; player.pos.set(p.x, 0, p.z + 2.2); player.root.rotation.y = 0; yaw = Math.PI; pitch = 0.12; vel = 0; mode = 'dance'; showBody(true); player.play('bhangra'); let n = 0; const k = await ui.dance(() => audio.beat, hit => { if (hit) audio.ui('good'); n++; const s = ['bhangra', 'bhangra_b', 'bhangra_c', 'bhangra_d', 'bhangra_e'].filter(x => x in clipsKnown); player.play(s[(n >> 1) % s.length], 0.3); }); mode = 'walk'; player.play(null); showBody(!firstPerson); return k; },
   loadTrolley(v) { if (g.tractor.grain) g.tractor.grain.visible = v; },
   rani(mode) { g.cow.mode = mode; const p = mode === 'field' ? PLACES.mustard : mode === 'home' ? g.spots.shed : null; if (p) { g.cow.pos.set(p.x, 0, p.z); g.cow.obj.rotation.y = mode === 'home' ? g.spots.shedAngle : 1; } rope.visible = mode === 'lead'; },
@@ -149,7 +156,7 @@ let bathing = 0;
 const onBike = () => mode === 'ride', vehicle = () => onBike() ? g.bike : g.tractor;
 const talk = id => ({ at: () => g.npc[id].pos, r: 2.4, label: () => t(['Talk to ', '']) + t(NAMES[id]) + t(['', ' ਨਾਲ ਗੱਲ ਕਰੋ']), act: () => { player.face(g.npc[id].pos.x, g.npc[id].pos.z); if (!quests.emit(id)) { const l = CHATTER[id]; ui.say([l[Math.floor(Math.random() * l.length)]]); } } });
 const interactions = [
-  talk('bebe'), talk('bapu'), talk('yaar'), talk('arhtiya'),
+  talk('bebe'), talk('bapu'), talk('yaar'), talk('arhtiya'), talk('taya'), talk('chacha'), talk('bibi'),
   { at: () => g.spots.mirror, r: 1.7, label: who === 'f' ? ['Get ready', 'ਤਿਆਰ ਹੋਵੋ'] : ['Tie your dastar', 'ਦਸਤਾਰ ਸਜਾਓ'], act: mirror },
   { at: () => g.spots.almirah, r: 1.4, label: ['Change clothes', 'ਕੱਪੜੇ ਬਦਲੋ'], act: wardrobe },
   { at: () => g.spots.starter, r: 1.7, label: () => g.pump ? t(['Switch the motor off', 'ਮੋਟਰ ਬੰਦ ਕਰੋ']) : t(['Start the motor', 'ਮੋਟਰ ਚਲਾਓ']), act() { audio.click(); if (quests.emit('starter')) return; if (g.outage > 0) return ui.toast(t(['Batti nahi haigi. No power.', 'ਬੱਤੀ ਨਹੀਂ ਹੈਗੀ।'])); if (quests.step.filling) return ui.toast(t(['Wait, the field isn’t full yet.', 'ਰੁਕ, ਖੇਤ ਹਾਲੇ ਭਰਿਆ ਨਹੀਂ।'])); g.setPump(!g.pump); } },
@@ -219,14 +226,14 @@ const runLater = dt => { for (const x of later.splice(0)) (x.s -= dt) <= 0 ? x.f
 /** Salita e discesa: la clip parte e finisce accanto al mezzo, con la radice ferma sul sedile. */
 let boarding = false;
 function board(name, done) { const c = clipsKnown[name]; if (!c) return done(); boarding = true; player.play(name, 0); player.speed(1.25); after(c.duration / 1.25, () => { player.speed(1); boarding = false; done(); }); }
-function ride() { mode = 'ride'; g.bike.driven = true; board('mount_bike', () => player.play(clip('ride_bike', 'drive'), 0)); lookIdle = 9; ui.toast(t(['W/S ride, A/D steer, Space brake, H horn, M music, E get off', 'W/S ਚਲਾਓ, A/D ਮੋੜੋ, ਸਪੇਸ ਬ੍ਰੇਕ, H ਹਾਰਨ, M ਗਾਣਾ, E ਉੱਤਰੋ'])); }
+function ride() { mode = 'ride'; g.bike.driven = true; board('mount_bike', () => player.play(clip('ride_bike', 'drive'), 0)); lookIdle = 9; ui.toast(t(['W/S ride, A/D steer, Space brake, H horn, N music, E get off', 'W/S ਚਲਾਓ, A/D ਮੋੜੋ, ਸਪੇਸ ਬ੍ਰੇਕ, H ਹਾਰਨ, N ਗਾਣਾ, E ਉੱਤਰੋ'])); }
 /** Scende di lato, dove c'è posto. */
 function stepOff(v, side, ahead = 0, turn = 0) { mode = 'walk'; v.driven = false; ui.drive(''); const f = v.fwd; player.root.rotation.set(0, v.heading, 0); for (const k of [side, -side]) { player.pos.set(v.pos.x + f.z * k + f.x * ahead, 0, v.pos.z - f.x * k + f.z * ahead); const x = player.pos.x, z = player.pos.z; collide(player.pos, 0.32, 0, me); if (Math.hypot(player.pos.x - x, player.pos.z - z) < 0.6) break; } vel = 0; stance = player.root.rotation.y = v.heading + turn; player.play(null, turn ? 0 : 0.15); if (source === 'tractor' && v === g.bike) stereo(-1); }
 function riding(dt) {
   const b = g.bike, busy = boarding || ui.talking || quests.busy; b.update(dt, busy ? { x: 0, y: 0, brake: true } : { x: axis('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'), y: axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), brake: keys.has('Space') });
   if (b.hit) crash(b.hit, 160);
   (b.seat ?? b.obj).getWorldPosition(seatPos); player.pos.copy(seatPos); player.pos.y -= SEAT_DROP; player.root.quaternion.copy(b.obj.quaternion); if (boarding && player.current?.startsWith('mount')) b.speed = 0;
-  if (!busy) { if (pressed.has('KeyE')) { if (Math.abs(b.speed) > 1) ui.toast(t(['Stop first.', 'ਪਹਿਲਾਂ ਰੁਕੋ।'])); else { const o = b.obj.worldToLocal(seatPos.clone()); return board('dismount_bike', () => stepOff(b, 0.5, o.z + 0.06)); } } if (pressed.has('KeyH')) audio.horn(); if (pressed.has('KeyM')) stereo(); }
+  if (!busy) { if (pressed.has('KeyE')) { if (Math.abs(b.speed) > 1) ui.toast(t(['Stop first.', 'ਪਹਿਲਾਂ ਰੁਕੋ।'])); else { const o = b.obj.worldToLocal(seatPos.clone()); return board('dismount_bike', () => stepOff(b, 0.5, o.z + 0.06)); } } if (pressed.has('KeyH')) audio.horn(); if (pressed.has('KeyN')) stereo(); }
   ui.drive(`<b>${Math.round(Math.abs(b.speed) * 3.6)}</b> km/h`);
 }
 /** Urto di un mezzo: spinge gli oggetti, crepa o abbatte i muretti, ammacca la carrozzeria. */
@@ -243,7 +250,7 @@ const me = { me: true }; let held = null, crouch = false, act = 0, blow = null;
 const clip = (...n) => n.find(k => k in clipsKnown);
 function hands(dt, busy) {
   act = Math.max(0, act - dt); const p = player.pos, r = player.root.rotation.y, fx = Math.sin(r), fz = Math.cos(r);
-  if (held) { (hand ?? player.root).getWorldPosition(v3); held.rise = Math.min(1, (held.rise ?? 1) + dt / 0.6); const low = lifting ? (held.rise = Math.max(0, held.rise - dt * 3)) : held.rise; held.pos.set(p.x + fx * 0.52, p.y + 0.12 + 0.8 * low * low * (3 - 2 * low), p.z + fz * 0.52); held.obj.rotation.y = r; }
+  if (held) { (hand ?? player.root).getWorldPosition(v3); held.rise = Math.min(1, (held.rise ?? 1) + dt / 0.6); const low = lifting ? (held.rise = Math.max(0, held.rise - dt * 3)) : held.rise; const z = held.size ??= new THREE.Box3().setFromObject(held.obj).getSize(new THREE.Vector3()), far = Math.max(0.4, Math.min(z.x, z.z) / 2 + 0.2); held.pos.set(p.x + fx * far, p.y + 0.12 + Math.max(0.3, 0.86 - z.y * 0.5) * low * low * (3 - 2 * low), p.z + fz * far); held.obj.rotation.y = r; }
   if (busy || g.carrying || g.leading || sitting) return;
   if (g.spar.on && keys.has('KeyQ') && act <= 0) { player.play(clip('block', 'idle')); act = 0.05; g.blocking = true; } else g.blocking = keys.has('KeyQ') && g.blocking;
   if (pressed.has('KeyX') && act <= 0) { crouch = !crouch; const n = clip(crouch ? 'squat_down' : 'squat_up'); if (n && vel < 0.3) { const c = crouch; g.hold(1.2 / 1.5, n); player.speed(1.5); crouch = c; } }
@@ -339,15 +346,26 @@ function tool(name) {
   for (const k of ['kahi', 'daati']) { const o = kit[k] ??= (o => { scene.add(o); return o; })(spawn(k)); o.visible = k === name; }
   g.tool = name;
 }
-function gripTool() {
-  if (!g.tool || !hand) return; const o = kit[g.tool], b = g.hands ??= { l: player.bone(/^hand_l$/), r: player.bone(/^hand_r$/), e: player.bone(/^lowerarm_r$/) };
-  b.r.getWorldPosition(hA); (g.tool === 'kahi' ? b.l : b.e).getWorldPosition(hB); GRIP[g.tool](o, hA, hB);
-}
-const gX = new THREE.Vector3(), gY = new THREE.Vector3(), gZ = new THREE.Vector3(), gM = new THREE.Matrix4();
-const GRIP = {
-  kahi(o, r, l) { const a = player.root.rotation.y; gZ.set(-Math.sin(a), 0, -Math.cos(a)); const low = l, top = r; gY.subVectors(top, low).normalize(); gX.crossVectors(gY, gZ).normalize(); gZ.crossVectors(gX, gY); o.quaternion.setFromRotationMatrix(gM.makeBasis(gX, gY, gZ)); o.position.copy(top).addScaledVector(gY, -0.88); },
-  daati(o, r, e) { const a = player.root.rotation.y; gY.subVectors(r, e).normalize(); gX.set(Math.cos(a), 0, -Math.sin(a)); gZ.crossVectors(gX, gY).normalize(); gX.crossVectors(gY, gZ); o.quaternion.setFromRotationMatrix(gM.makeBasis(gX, gY, gZ)); o.position.copy(r).addScaledVector(gY, 0.03); },
+/** Presa vera: centro del pugno, asse del manico (verso il pollice) e normale del palmo, fissi nello spazio dell'osso della mano. */
+const HOLD = { l: [[0.05, 0.994, -0.099], [0.592, 0.05, 0.804], -1], r: [[-0.05, 0.994, -0.099], [-0.592, 0.05, 0.804], 1] };
+const fist = s => {
+  const h = (g.hands ??= { l: player.bone(/^hand_l$/), r: player.bone(/^hand_r$/) })[s], f = HOLD[s].v ??= { fd: new THREE.Vector3(...HOLD[s][0]), pn: new THREE.Vector3(...HOLD[s][1]), at: new THREE.Vector3(), ax: new THREE.Vector3(), n: new THREE.Vector3(), d: new THREE.Vector3(), q: new THREE.Quaternion() };
+  h.updateWorldMatrix(true, false); h.getWorldPosition(f.at); h.getWorldQuaternion(f.q); f.d.copy(f.fd).applyQuaternion(f.q); f.n.copy(f.pn).applyQuaternion(f.q); f.ax.crossVectors(f.d, f.n).multiplyScalar(HOLD[s][2]).normalize(); return f;
 };
+const inFist = (f, r) => v3.copy(f.at).addScaledVector(f.d, 0.083 * player.scale).addScaledVector(f.n, (0.014 + r) * player.scale);
+const gX = new THREE.Vector3(), gY = new THREE.Vector3(), gZ = new THREE.Vector3(), gM = new THREE.Matrix4();
+function gripTool() {
+  if (!g.tool || !hand) return; const o = kit[g.tool], a = player.root.rotation.y, r = fist('r');
+  if (g.tool === 'kahi') {   // il manico passa per i due pugni; la lama guarda chi zappa
+    hA.copy(inFist(r, 0.018)); hB.copy(inFist(fist('l'), 0.018)); gY.subVectors(hA, hB).normalize(); gZ.set(-Math.sin(a), 0, -Math.cos(a)); gX.crossVectors(gY, gZ).normalize(); gZ.crossVectors(gX, gY);
+    o.quaternion.setFromRotationMatrix(gM.makeBasis(gX, gY, gZ)); o.position.copy(hA).addScaledVector(gY, -0.88);
+  } else {                   // daati: manico nel pugno destro, la lama esce dalla parte del pollice
+    gY.copy(r.ax); gX.copy(r.d); gX.addScaledVector(gY, -gX.dot(gY)).normalize(); gZ.crossVectors(gX, gY); o.quaternion.setFromRotationMatrix(gM.makeBasis(gX, gY, gZ)); o.position.copy(inFist(r, 0.016)).addScaledVector(gY, -0.055);
+  }
+}
+/** Bicchiere nella destra: dritto finché sta in basso, poi segue il polso e si inclina alla bocca. */
+const UP = new THREE.Vector3(0, 1, 0), gQ = new THREE.Quaternion();
+function gripCup(o, follow) { const f = fist('r'); o.position.copy(inFist(f, 0.036)); gQ.setFromUnitVectors(UP, f.ax); o.quaternion.identity().slerp(gQ, follow); gY.copy(UP).applyQuaternion(o.quaternion); o.position.addScaledVector(gY, -0.075); }
 function shoveAside(c, dt) { const o = c?.ref; if (o?.thing && o.k.m < 30 && vel > 0.6) { const k = o.k.m * Math.min(1, dt * 12) * vel * 0.9; o.shove(Math.sin(stance) * k, 0, Math.cos(stance) * k); } }
 const seatPos = new THREE.Vector3();
 function drive(dt) {
@@ -358,7 +376,7 @@ function drive(dt) {
   const tool = tr.attached, near = !tool && tr.nearestTool(), kmh = Math.abs(tr.speed) * 3.6;
   if (!busy) {
     if (pressed.has('KeyE')) return dismount();
-    if (pressed.has('KeyH')) audio.horn(); if (pressed.has('KeyM')) stereo();
+    if (pressed.has('KeyH')) audio.horn(); if (pressed.has('KeyN')) stereo();
     if (pressed.has('KeyG')) { if (tool) { if (Math.abs(tr.speed) < 0.6) { tr.detach(); audio.click(); } } else if (near) { tr.attach(near); audio.click(); quests.emit(`attach:${near.name}`); } else ui.toast(t(['Reverse up to an implement first.', 'ਪਹਿਲਾਂ ਸੰਦ ਕੋਲ ਪਿੱਛੇ ਕਰੋ।'])); }
     if (pressed.has('KeyF') && tool && tool.name !== 'trolley') { tr.lowered = !tr.lowered; audio.click(); }
   }
@@ -433,6 +451,7 @@ function tick(dt) {
   const w = weather.update(dt, renderer.domElement.height), day = atmosphere(w);
   if (playing) {
     if (pressed.has('KeyT') && !ui.talking) weather.cycle();
+    if (pressed.has('KeyM') && !ui.talking && !quests.busy) openMap();
     if (pressed.has('KeyP') && !ui.talking && !quests.busy && mode === 'walk' && !g.carrying && !g.party) phone();
     if (save.season && g.farm.fraction('cut') < 0.5) { g.health = cropHealth(g.health, save.season, w, dt); if (save.season === 2) sky.uLodge.value = THREE.MathUtils.damp(sky.uLodge.value, THREE.MathUtils.clamp((1.05 - g.health) * 2.2, 0, 1), 0.5, dt); }
     if (pressed.has('KeyV') && !ui.talking && mode !== 'mirror') setFirstPerson(!firstPerson);
@@ -455,8 +474,8 @@ function tick(dt) {
   player.update(dt); if (mode !== 'walk') tool(null); gripTool(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.face(player.pos.x, player.pos.z, Math.min(1, dt * 3)); } n.root.visible = d < 130; }
   crowd.update(dt, player.pos, camera, w.rain); wedding.animate(dt, camera);
   herd.update(dt, playing ? player.pos : null, camera, w);
-  for (const q of TEA) if (q.hand && hand) { hand.getWorldPosition(q.cup.position); const a = player.root.rotation.y; const up = THREE.MathUtils.smoothstep(q.cup.position.y - player.pos.y, 1.3, 1.5), k = 0.07 - up * 0.02; q.cup.position.x += Math.sin(a) * k; q.cup.position.z += Math.cos(a) * k; q.cup.position.y -= 0.05; q.cup.rotation.set(-up * 0.9, a, 0, 'YXZ'); }   // alla bocca si inclina verso chi beve
-  if (g.carrying) { hand ? hand.getWorldPosition(glass.position) : glass.position.copy(player.pos).setY(1.1); const r = player.root.rotation.y; glass.position.x += Math.sin(r) * 0.07; glass.position.z += Math.cos(r) * 0.07; glass.position.y -= 0.03; }
+  for (const q of TEA) if (q.hand && hand) gripCup(q.cup, THREE.MathUtils.smoothstep(hand.getWorldPosition(v3).y - player.pos.y, 1.05, 1.35));
+  if (g.carrying && hand) gripCup(glass, 0);
   if (playing) moveCamera(dt); else titleCamera(dt);
   haze.position.copy(camera.position); village.update(dt, time, w.rain, day); forest.update(camera); crops.update(camera);
   if (playing) { hud(dt); audio.frame({ rpm: onBike() ? g.bike.rpm : g.tractor.rpm, bike: onBike(), tractorDist: vehicle().pos.distanceTo(camera.position), pumpOn: g.pump, pumpDist: village.tankCenter.distanceTo(camera.position), crop: fieldAt(player.pos.x, player.pos.z) ? 1 : 0.2, rain: w.rain, wind: w.wind, season: save.season, pond: Math.max(0, 1 - Math.hypot(player.pos.x - POND.x, player.pos.z - POND.z) / 45), evening: g.evening, music: musicLevel(), speaker: source === 'phone' && !g.party ? 'phone' : 'big' }); }
@@ -464,14 +483,27 @@ function tick(dt) {
   pressed.clear();
   fx.nearBlur = mode === 'drive' || onBike() ? 12 : camDist + 2.5; fx.blur = settings.blur && playing && g.stats.ms < 40 ? 0.55 : 0; post.render(fx, time);
 }
+let nav = null, path = null, navT = 0;
+const heading = () => mode === 'drive' || onBike() ? vehicle().heading : player.root.rotation.y, here = () => mode === 'drive' || onBike() ? vehicle().pos : player.pos;
+const plan = () => { const to = nav?.mission ? !quests.busy && quests.step.at(g) : nav; path = to ? route(here(), to) : null; return path; };
+async function openMap() {
+  keys.clear(); const p = here();
+  await ui.fullMap({ x: p.x, z: p.z, heading: heading(), target: quests.step.at(g), path, places: spots.map(s => ({ x: s.x, z: s.z, open: g.explore.found(s.id), name: g.explore.found(s.id) ? t(s.name) : '???' })), pick(to) { nav = to; return plan(); } });
+  if (playing) lock();
+}
+function navigate(dt) {
+  if (!nav || (navT -= dt) > 0) return; navT = 0.5; plan();
+  if (path && Math.hypot(path.pts.at(-1)[0] - here().x, path.pts.at(-1)[1] - here().z) < 6) { nav = path = null; ui.toast(t(['You have arrived.', 'ਪਹੁੰਚ ਗਏ।'])); }
+}
 function hud(dt) {
+  navigate(dt);
   const at = quests.busy ? null : quests.step.at(g), p = player.pos;
   if (at) {
     const d = Math.hypot(at.x - p.x, at.z - p.z); v3.set(at.x, 2.35, at.z).project(camera); const behind = v3.z > 1;
     let x = (v3.x * 0.5 + 0.5) * innerWidth, y = (-v3.y * 0.5 + 0.5) * innerHeight; if (behind) { x = innerWidth - x; y = innerHeight - 90; }
     ui.marker(...(d < 2.6 ? [null] : [THREE.MathUtils.clamp(x, 40, innerWidth - 40), THREE.MathUtils.clamp(y, 150, innerHeight - 90), d]));
   } else ui.marker(null);
-  if ((mapT -= dt) < 0) { mapT = 0.05; ui.map(p.x, p.z, mode === 'drive' || onBike() ? vehicle().heading : player.root.rotation.y, at); }
+  if ((mapT -= dt) < 0) { mapT = 0.05; ui.map(p.x, p.z, heading(), at, path); }
 }
 let titleT = 0;
 function titleCamera(dt) { titleT += dt; const a = 0.4 + Math.sin(titleT * 0.05) * 0.12; camera.position.set(96 + Math.sin(titleT * 0.04) * 1.5, 1.75, 57); camera.lookAt(80 + a * 4, 2.6, 24); }
@@ -491,13 +523,14 @@ async function init() {
   const known = registerClips([...clips.people, ...clips.anims]); for (const k in anims) if (known[k]) known[k].root = anims[k].root, known[k].marks = anims[k].marks;   // curve di avanzamento e contatti
   const hv = (x, z) => toWorld(PLACES.haveli, x, z);
   g.spots = { bebe: hv(-6, 4.4), mirror: { ...hv(-3.4, -1.75), face: Math.PI / 2 }, almirah: hv(-5, -1.5), bed: hv(2.6, -1.75), shed: hv(6, 2.7), shedAngle: Math.PI, gate: hv(0, 9), starter: toWorld(PLACES.motor, -0.6, 2.1), tank: toWorld(PLACES.tubewell, 0, 0), gurdwara: toWorld(PLACES.gurdwara, 0, 3.6), shop: toWorld(PLACES.shop, 0, 2.6), mistri: hv(3.4, 10.4) };
-  player = new Player(who === 'f' && has('player_f') ? 'player_f' : 'player', scene); const st = hv(0, 2); player.pos.set(st.x, 0, st.z); player.root.rotation.y = Math.PI / 2;
+  player = new Player(who === 'f' && has('player_f') ? 'player_f' : 'player', scene); const st = hv(0, 2); player.pos.set(save.at?.[0] ?? st.x, 0, save.at?.[1] ?? st.z); player.root.rotation.y = Math.PI / 2;
   setDastar(player, save.style, save.color); wear(save.outfit, save.cloth); setFirstPerson(firstPerson);
   hand = player.bone(/hand.*r$|r.*hand$/i);
   const npc = (k, src, x, z, a, anim) => { const n = g.npc[k] = new Actor(cast(src), scene); n.pos.set(x, floorAt(x, z), z); n.root.rotation.y = a; n.play(anim, 0); return n; };
   npc('bebe', 'bebe', g.spots.bebe.x, g.spots.bebe.z, 1.2, 'idle').turns = true;
   npc('bapu', 'bapu', 4.9, -3.6, 0.5, 'sit'); npc('taya', 'bapu', -4.9, 3.4, 2.4, 'sit');
   npc('yaar', 'yaar', 88.6, 22.4, 2, 'talk').turns = true; npc('arhtiya', 'arhtiya', 24.6, 174.5, -1.4, 'idle').turns = true;
+  npc('chacha', 'kisaan', 92.5, 29.2, 0.6, 'idle').turns = true; npc('bibi', 'chachi', 3.4, 31, -1.5, 'idle').turns = true;
   setTea({ ...hv(-7, 1.4), a: 0, price: 0 }, { ...toWorld(PLACES.shop, 2.2, 3.4), a: 0, price: 10 });
   clipsKnown = known; crowd = new Crowd(scene, known); g.spar = new Spar(scene, g); wedding = new Wedding(scene, g, known); village.findLamps(scene);
   herd = new Herd(clips.animals, scene); g.herd = herd; const an = (...a) => herd.add(...a);
@@ -519,6 +552,11 @@ function pause() { if (!playing) return; playing = false; keys.clear(); $('title
 $('b-play').onclick = play;
 const panel = on => { $('settings').hidden = !on; $('t-main').hidden = on; if (on) drawSettings($('settings'), applySetting, () => panel(false)); (on ? $('settings').querySelector('button') : $('b-set')).focus(); };
 $('b-set').onclick = () => panel(true);
+$('b-saves').onclick = () => {
+  const r = $('settings'), current = () => { if (!quests || !(quests.started || saved)) return null; g.persist(); return { save, who, title: quests.step.title }; };
+  drawSaves(r, current, s => { localStorage.setItem(KEY, JSON.stringify(s.save)); localStorage.setItem('pind-who', s.who); location.reload(); }, () => { panel(false); $('b-saves').focus(); });
+  r.hidden = false; $('t-main').hidden = true; r.querySelector('button:not(:disabled)').focus();
+};
 $('b-new').onclick = () => { if (confirm(t(['Erase your progress and start over?', 'ਸਾਰੀ ਤਰੱਕੀ ਮਿਟਾ ਕੇ ਮੁੜ ਸ਼ੁਰੂ ਕਰੀਏ?']))) { localStorage.removeItem(KEY); location.reload(); } };
 function playLabel() { $('b-play').textContent = t(quests?.started || saved ? ['Continue', 'ਜਾਰੀ ਰੱਖੋ'] : ['Play', 'ਖੇਡੋ']); }
 for (const b of document.querySelectorAll('[data-who]')) b.onclick = () => { if (b.dataset.who === who) return; localStorage.setItem('pind-who', b.dataset.who); if (quests?.started || saved) g.persist(); location.reload(); };

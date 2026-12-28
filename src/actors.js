@@ -78,6 +78,11 @@ export class Player extends Actor {
     if (name) { const a = this.actions[name] ??= this.mixer.clipAction(clips[name]); a.reset().setEffectiveWeight(1).setLoop(ONCE.test(name) ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = true; a.fadeIn(fade).play(); }
     this.current = name; this.fade = fade;
   }
+  /** Braccio destro fermo col bicchiere davanti al petto (ultima posa di pickup_table), sopra qualunque andatura. */
+  holdArm(on) {
+    this.holding = on && !!clips?.pickup_table; if (!this.holding || this.armPose) return;
+    this.armPose = clips.pickup_table.tracks.flatMap(t => { const n = t.name.split('.')[0]; if (!t.name.endsWith('.quaternion') || !/^(clavicle|upperarm|lowerarm|hand|index|middle|ring|pinky|thumb)\w*_r$/.test(n)) return []; let b = null; this.body.traverse(o => { if (o.name === n) b ??= o; }); return b ? [[b, new THREE.Quaternion().fromArray(t.values, t.values.length - 4)]] : []; });
+  }
   /** v = velocità reale, turn = velocità di rotazione (rad/s), look = angolo dello sguardo rispetto al corpo. */
   locomote(v, turn, accel, lookYaw, lookPitch, dt) {
     this.v = v;
@@ -97,7 +102,8 @@ export class Player extends Actor {
     // Lunghezza del passo miscelata → frequenza esatta: i piedi non scivolano a nessuna velocità.
     const stride = sum > 0.01 ? cycle / sum : 1.5; this.phase = (this.phase + this.v * dt / stride) % 1; this.stride = stride;
     for (const x of g) { x.a.setEffectiveWeight(x.w * this.blend); if (x.k !== 'idle') { x.a.timeScale = 0; x.a.time = this.phase * x.len; } }
-    this.mixer.update(dt);
+    this.mixer.update(dt); this.arm = Math.max(0, Math.min(1, (this.arm ?? 0) + (this.holding ? dt : -dt) * 4));
+    if (this.arm > 0) for (const [b, q] of this.armPose) b.quaternion.slerp(q, this.arm);
     if (this.current && !/^(phone|walk_st|turn_)/.test(this.current)) return;
     this.land = Math.max(0, this.land - dt * 3.4); const dip = Math.sin(this.land * Math.PI) * 0.09;
     if (this.b.pelvis) { this.body.position.y = this.baseY - dip * 0.4; }

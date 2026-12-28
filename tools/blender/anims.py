@@ -718,13 +718,14 @@ def dig():
     """kahi: colpo registrato (CMU 80_05); tronco e mani veri, il manico gira da dietro la testa a terra"""
     c = cycle(take('80_05', 5.6, 9.), 1.3, 1.9, start=3, vmin=0, path=False, over=8); c = c.resize(2.); n = c.n; P = (palmof(c, 'l')[0]+palmof(c, 'r')[0])/2; u = gauss(P[:, 1], 1.5, True); u = np.clip((u-u.min())/(u.max()-u.min()), 0, 1); k = int(np.argmin(u)); c = c.at((np.arange(n)+k) % (n-1)); c.loop = True; c.q[-1], c.p[-1] = c.q[0], c.p[0]; u = np.append(np.roll(u[:-1], -k), u[k]); d = 1-u
     plant(c, {'l': (.14, .20, 8), 'r': (-.16, -.14, -20)}); body(c, y=-.09*d*d, z=-.05*d, lean=16*d, feet={'l': (.14, .20, 8), 'r': (-.16, -.14, -20)}); P = (palmof(c, 'l')[0]+palmof(c, 'r')[0])/2; P[:, 0] = P[:, 0]*.4-.10*u; w = smooth(d, .45, 1); P[:, 1] = np.minimum(P[:, 1], 1.42)*(1-w)+.60*w; P[:, 2] = np.maximum(P[:, 2], .30)*(1-w)+.42*w; a = np.radians(np.interp(gauss(u, 1, True), [0, .5, 1], [-57, 20, 98])); D = np.stack([a*0-.05, np.sin(a), np.cos(a)], -1)
-    return gaze(tool(c, P-.19*D, P+.19*D, lead='l'), 38, d)
+    P[:, 2] = np.maximum(P[:, 2], gauss(.17+.19*D[:, 2]+.10*d, 2, True)); P[:, 0] = np.maximum(P[:, 0], -.06)      # la mano dietro resta davanti al corpo: mai staccata dal manico
+    return gaze(tool(c, P-.17*D, P+.17*D, lead='l'), 38, d)
 @clip
 def reap():
     """daati: due ciuffi per giro. La sinistra afferra, la lama tira verso di se', poi il mazzo va a sinistra"""
     n = 97; K = lambda *k: gauss(kf(n, k, True), 1.6, True); c = squatting(3.2, 1, True, {'l': (.18, .16, 22), 'r': (-.18, -.02, -26)}, K((0, 46), (.14, 55), (.32, 49), (.46, 57), (.64, 49), (.82, 42)), False, .04); t = K((0, 6), (.14, -10), (.32, 8), (.46, -14), (.64, 12), (.82, 24)); c.turn('spine_01', eul(y=t*.45)); c.turn('spine_03', eul(y=t*.55)); c.p[:, 0] += .0009*t
     arm(c, 'l', K((0, (.16, .34, .60)), (.10, (.06, .27, .70)), (.30, (.07, .33, .60)), (.40, (-.04, .28, .72)), (.62, (.02, .36, .58)), (.80, (.42, .20, .42)), (.88, (.40, .26, .44))), K((0, (-.55, -.2, .8)), (.62, (-.55, -.2, .8)), (.80, (.1, -.4, .9))), [-.6, 0, -.6], pole=[1, .2, -.2], curl=K((0, .4), (.07, .3), (.14, 1.5), (.76, 1.5), (.82, .3)))
-    arm(c, 'r', K((0, (-.24, .24, .52)), (.14, (-.28, .15, .68)), (.22, (-.04, .13, .62)), (.29, (.00, .18, .44)), (.36, (-.20, .24, .50)), (.46, (-.34, .15, .70)), (.55, (-.10, .13, .62)), (.62, (-.04, .19, .44)), (.80, (-.20, .30, .46))), [.35, -.45, .8], [.75, -.2, -.4], pole=[-1, .2, -.3], curl=1.6); c.mark = {'cut_1': round(.24*(n-1)), 'cut_2': round(.57*(n-1))}; m = c.mark; c = gaze(c, 52, .7); c.q[-1], c.p[-1] = c.q[0], c.p[0]; c.mark = m; return c
+    arm(c, 'r', K((0, (-.24, .24, .52)), (.14, (-.28, .15, .68)), (.22, (-.04, .13, .62)), (.29, (.00, .18, .44)), (.36, (-.20, .24, .50)), (.46, (-.34, .15, .70)), (.55, (-.10, .13, .62)), (.62, (-.04, .19, .44)), (.80, (-.20, .30, .46))), [.45, -.30, .85], [-.15, -1, -.25], pole=[-1, .3, -.3], curl=1.7); c.mark = {'cut_1': round(.24*(n-1)), 'cut_2': round(.57*(n-1))}; m = c.mark; c = gaze(c, 52, .7); c.q[-1], c.p[-1] = c.q[0], c.p[0]; c.mark = m; return c
 @clip
 def sow_throw():
     """semina a spaglio: la mano pesca dal telo in vita e lancia ad arco"""

@@ -1,3 +1,4 @@
+import { story } from './story.js';
 import { FIELD, MSP } from './farm.js';
 import { PLACES } from './layout.js';
 import { audio } from './audio.js';
@@ -7,7 +8,7 @@ import { t, who } from './i18n.js';
 const mid = { x: FIELD.x + FIELD.w / 2, z: FIELD.z + FIELD.h / 2 };
 const CORNER = { x: FIELD.x + 4, z: FIELD.z + FIELD.h - 4 };
 const FIRST_FARM_STEP = 3, NEED = 0.85, CORNER_CELLS = 45, OUTAGE = 25;
-export const NAMES = { me: ['You', 'ਤੂੰ'], bebe: ['Bebe', 'ਬੇਬੇ'], bapu: ['Bapu ji', 'ਬਾਪੂ ਜੀ'], yaar: ['Jeeta', 'ਜੀਤਾ'], arhtiya: ['Lala ji', 'ਲਾਲਾ ਜੀ'], rani: ['Rani', 'ਰਾਣੀ'] };
+export const NAMES = { me: ['You', 'ਤੂੰ'], bebe: ['Bebe', 'ਬੇਬੇ'], bapu: ['Bapu ji', 'ਬਾਪੂ ਜੀ'], yaar: ['Jeeta', 'ਜੀਤਾ'], arhtiya: ['Lala ji', 'ਲਾਲਾ ਜੀ'], rani: ['Rani', 'ਰਾਣੀ'], taya: ['Taya Kartar', 'ਤਾਇਆ ਕਰਤਾਰ'], chacha: ['Chacha Nihala', 'ਚਾਚਾ ਨਿਹਾਲਾ'], bibi: ['Bibi Gurdev Kaur', 'ਬੀਬੀ ਗੁਰਦੇਵ ਕੌਰ'] };
 
 /** Battuta: chi, punjabi traslitterato, inglese, gurmukhi, scelte facoltative. */
 export const line = (who, roman, en, gur, choices) => ({ who: NAMES[who], roman, en: girl && who !== 'me' ? toHer(en) : en, gur, choices });
@@ -77,6 +78,7 @@ export const steps = [
     done: async g => { const k = await g.dance(); await ui.say([k > 0.75 ? line('yaar', 'Oye balle balle! Bhangal ne dharti hila ditti!', 'Balle balle! Bhangal shook the earth!', 'ਓਏ ਬੱਲੇ ਬੱਲੇ! ਭੰਗਲ ਨੇ ਧਰਤੀ ਹਿਲਾ ਦਿੱਤੀ!') : k > 0.4 ? line('yaar', 'Vadhiya veere, par gidda vi tere ton tez ae.', 'Good, brother, but even the ladies are faster than you.', 'ਵਧੀਆ ਵੀਰੇ, ਪਰ ਗਿੱਧਾ ਵੀ ਤੇਰੇ ਤੋਂ ਤੇਜ਼ ਏ।') : line('yaar', 'Veere, eh bhangra si ke makkhian uda reha si?', 'Brother, was that bhangra or were you swatting flies?', 'ਵੀਰੇ, ਇਹ ਭੰਗੜਾ ਸੀ ਕਿ ਮੱਖੀਆਂ ਉਡਾ ਰਿਹਾ ਸੀ?')]); } },
   { ch: C7, title: ['Shagun', 'ਸ਼ਗਨ'], text: ['Go up to the couple on the stage and give your shagun.', 'ਸਟੇਜ ’ਤੇ ਜੋੜੀ ਕੋਲ ਜਾ ਕੇ ਸ਼ਗਨ ਪਾ।'], at: g => g.wedding.spot('groom'), on: 'groom', enter: g => { g.wedding.open(true); g.wedding.party(true); },
     done: async g => { const n = await ui.say([line('me', 'Jug jug jiyo! Kinna shagun paaiye?', 'Long life to you both! How much shagun?', 'ਜੁਗ ਜੁਗ ਜੀਓ! ਕਿੰਨਾ ਸ਼ਗਨ ਪਾਈਏ?', [['₹501', 501], ['₹1,100', 1100], ['₹5,100', 5100]])]), pay = Math.min(n, Math.max(0, g.save.money)); g.save.money -= pay; g.refreshStats(); await ui.say([n > 5000 ? line('yaar', 'Bai ji, tusi taan NRI ho gaye!', 'Brother, you’re spending like an NRI!', 'ਬਾਈ ਜੀ, ਤੁਸੀਂ ਤਾਂ NRI ਹੋ ਗਏ!') : line('yaar', 'Tera aana hi shagun ae veere.', 'Your being here is the shagun, brother.', 'ਤੇਰਾ ਆਉਣਾ ਹੀ ਸ਼ਗਨ ਏ ਵੀਰੇ।')]); await ui.fade(t(['You dance until dawn.\nIn the morning the Anand Karaj is held at the gurdwara, and the whole pind gives its blessing.', 'ਤੜਕੇ ਤੱਕ ਨੱਚੇ।\nਸਵੇਰੇ ਗੁਰਦੁਆਰੇ ਅਨੰਦ ਕਾਰਜ ਹੋਏ ਤੇ ਸਾਰੇ ਪਿੰਡ ਨੇ ਅਸੀਸ ਦਿੱਤੀ।']), () => { g.wedding.party(false); g.wedding.open(false); g.evening = 0; g.save.wed = true; }, 4200); } },
+  ...story,
   { ch: C6, title: ['Mauj karo', 'ਮੌਜ ਕਰੋ'], text: ['The pind is yours: buy fields, build up the Bhangal house, bathe at the motor. Sleeping on the manji starts a new sowing season.', 'ਪਿੰਡ ਤੇਰਾ ਹੈ: ਖੇਤ ਖ਼ਰੀਦ, ਭੰਗਲਾਂ ਦੀ ਕੋਠੀ ਵਧਾ, ਮੋਟਰ ’ਤੇ ਨਹਾ। ਮੰਜੀ ’ਤੇ ਸੌਵੇਂਗਾ ਤਾਂ ਨਵਾਂ ਸਾਲ ਸ਼ੁਰੂ ਹੋਊ।'], at: () => null, on: 'sleep',
     done: async g => { g.farm.clear('till', 'water', 'sow', 'cut'); g.front = 0; await g.sleepTo(0, ['Kattak. A new year, the same soil.', 'ਕੱਤਕ। ਨਵਾਂ ਸਾਲ, ਉਹੀ ਮਿੱਟੀ।']); g.jump = FIRST_FARM_STEP; } },
 ];
@@ -87,6 +89,9 @@ export const CHATTER = {
   bapu: [line('bapu', 'Zameen maa hundi ae puttar.', 'The land is a mother, son.', 'ਜ਼ਮੀਨ ਮਾਂ ਹੁੰਦੀ ਏ ਪੁੱਤਰ।'), line('bapu', 'Saade vele balad si, na diesel na kisht.', 'In our day we had oxen: no diesel, no instalments.', 'ਸਾਡੇ ਵੇਲੇ ਬਲਦ ਸੀ, ਨਾ ਡੀਜ਼ਲ ਨਾ ਕਿਸ਼ਤ।')],
   yaar: [line('yaar', 'Veere, motor te nahaun da apna hi nazaara.', 'Brother, nothing beats a bath at the motor.', 'ਵੀਰੇ, ਮੋਟਰ ’ਤੇ ਨਹਾਉਣ ਦਾ ਆਪਣਾ ਹੀ ਨਜ਼ਾਰਾ।'), line('yaar', 'IELTS chhad ditti. Khet ch hi set aan.', 'I quit IELTS. I’m settled right here in the fields.', 'IELTS ਛੱਡ ਦਿੱਤੀ। ਖੇਤ ’ਚ ਹੀ ਸੈੱਟ ਆਂ।')],
   arhtiya: [line('arhtiya', 'Aao ji, cha peeyoge?', 'Come ji, will you have tea?', 'ਆਓ ਜੀ, ਚਾਹ ਪੀਓਗੇ?')],
+  taya: [line('taya', 'Taash ch Bapu tera hamesha cheating karda.', 'Your Bapu always cheats at cards.', 'ਤਾਸ਼ ’ਚ ਬਾਪੂ ਤੇਰਾ ਹਮੇਸ਼ਾ ਚੀਟਿੰਗ ਕਰਦਾ।'), line('taya', 'Baith ja, garmi bahut ae.', 'Sit down, it is hot.', 'ਬੈਠ ਜਾ, ਗਰਮੀ ਬਹੁਤ ਏ।')],
+  chacha: [line('chacha', 'Kanak vekh ke dil khush ho janda.', 'Looking at the wheat makes my heart glad.', 'ਕਣਕ ਵੇਖ ਕੇ ਦਿਲ ਖ਼ੁਸ਼ ਹੋ ਜਾਂਦਾ।'), line('chacha', 'Rabb da naa lai, te kamm kari chal.', 'Take God’s name and keep working.', 'ਰੱਬ ਦਾ ਨਾਂ ਲੈ, ਤੇ ਕੰਮ ਕਰੀ ਚੱਲ।')],
+  bibi: [line('bibi', 'Aunda janda reh puttar.', 'Keep dropping by, child.', 'ਆਉਂਦਾ ਜਾਂਦਾ ਰਹਿ ਪੁੱਤਰ।'), line('bibi', 'Video call aayi si kall. Pota vadda ho gaya.', 'They video called yesterday. My grandson has grown.', 'ਵੀਡੀਓ ਕਾਲ ਆਈ ਸੀ ਕੱਲ੍ਹ। ਪੋਤਾ ਵੱਡਾ ਹੋ ਗਿਆ।')],
 };
 
 // shortcut: al femminile cambiano l'inglese e le tappe della dastar; il punjabi resta al maschile finché non lo rilegge un madrelingua.
@@ -100,7 +105,7 @@ export class Quests {
   async finish() {
     if (this.busy) return; this.busy = true;
     try { await this.step.done?.(this.g); } finally { this.busy = false; }
-    this.i = this.g.jump ?? this.i + 1; this.g.jump = undefined; while (this.g.save.wed && steps[this.i].ch === C7) this.i++;
+    this.i = this.g.jump ?? this.i + 1; this.g.jump = undefined; while ((this.g.save.wed && steps[this.i].ch === C7) || (this.g.save.story && story.includes(steps[this.i]))) this.i++;
     audio.ui('good'); this.begin(); this.g.persist();
   }
   /** Ritorna true se l'evento serviva alla missione. */
