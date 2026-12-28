@@ -10,6 +10,9 @@ Nothing right now.
 
 ## To do
 
+### Priority
+- [ ] Meshlet drawing pipeline: split meshes into meshlets, cull and pick detail per meshlet on the GPU (WebGPU compute, since WebGL has no mesh shaders)
+
 ### Main story: become the sarpanch
 - [ ] A backstory for the main character and a full story mode, told through gameplay
 - [ ] Main goal: earn the trust of the pind, stand in the panchayat election and become its sarpanch
