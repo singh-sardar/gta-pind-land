@@ -44,6 +44,8 @@ Nothing right now.
 - [ ] Missions tied to the time of day
 
 ### Traffic and vehicles
+- [ ] Races with tractors and trolleys
+- [ ] Races with race cars
 - [ ] Passengers on buses, tempu and rikshaw, and rides you can take
 - [ ] Borrow a vehicle by talking to villagers, and give it back
 - [ ] Take a vehicle without permission: the owner complains and your reputation in the pind drops
@@ -92,10 +94,13 @@ Nothing right now.
 - [ ] All colours for the dastar, with a colour picker
 
 ### Exploring
+- [ ] Every special place is interactive
 - [ ] Your kothi can be explored inside
 - [ ] Random houses, places and shops (hattian) around the pind can be explored inside
 
 ### Kheti and the khet
+- [ ] Different kinds of kheti and different mandis depending on the season
+- [ ] At least 10 crops to grow, each with its own way of farming
 - [ ] More realistic soil when you work the fields: tilled, workable, ready to sow (ask a game dev expert agent how)
 - [ ] Dust, work and mud in the field look more realistic
 - [ ] Field map while you farm: only the field, the percent covered, robot vacuum style view of where to go and what is done, with checkpoints
@@ -107,6 +112,8 @@ Nothing right now.
 - [ ] Mission: kaddu time
 
 ### Physics and collisions
+- [ ] Vehicles get damaged and can break down when they crash into things
+- [ ] Every object follows real gravity
 - [ ] Every object has its own collision: you bump into walls, big trees stop you, grass and small things get flattened, things on the edge fall when hit (ask a game dev expert agent for techniques and tools: rigid bodies, collision layers, physics engine)
 - [ ] Vehicles and people: people jump aside or fall and get up, complain, and your reputation drops; animals dodge at the last moment; nobody is ever hurt
 
@@ -130,6 +137,8 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 - [ ] Lots of free Punjabi songs and kirtan, on the phone and in vehicles
 
 ### People and life
+- [ ] Life never repeats in a cycle: days differ from each other
+- [ ] Dialogue and missions from the same person change at random
 - [ ] Names for the main characters, and cutscenes made from gameplay
 - [ ] NPCs live their own small lives with small activities: they do not always stand in one place
 - [ ] Some NPCs give you extra missions
