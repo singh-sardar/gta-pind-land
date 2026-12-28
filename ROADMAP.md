@@ -31,6 +31,13 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Missions at the places: dairy, gur, dhaba, school
 - [ ] Playable kabaddi
 
+### Gurdwara Sahib, Nihangs and gatka
+- [ ] Gurdwara Sahib you can walk into and explore: parikrama, sarovar, langar hall and kitchen, darbar hall seen with respect (Guru Granth Sahib is not depicted; shoes off and head covered to enter)
+- [ ] Many Nihang Singhs: blue bana, tall dumalla with chakar, horses, their own chhauni near the gurdwara, with dialogue and daily routines
+- [ ] Mission "Learn gatka": lessons with a Nihang ustad, from footwork and salutation to the soti (wooden stick) drill, ending with a friendly display; gatka stays an art and a sport, nobody gets hurt
+- [ ] Hola Mohalla style gathering: gatka displays, horse riding, langar and sewa
+- [ ] Sewa missions at the gurdwara: joda ghar, washing dishes, cooking langar; never paid
+
 ### Traffic and vehicles
 - [ ] Traffic engine: vehicles of every kind driving on their own, with right of way, overtaking, stops and queues; lighter or heavier traffic by road and hour
 - [ ] Punjab Roadways style buses, tempu, rikshaw, trucks, tractors with trolleys, scooters, bicycles
