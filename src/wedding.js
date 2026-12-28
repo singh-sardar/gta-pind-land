@@ -38,7 +38,7 @@ export class Wedding {
   along(s) { let i = 0; const P = this.path; for (; i < P.length - 1; i++) { const d = Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]); if (s <= d || i === P.length - 2) { const k = Math.min(1, Math.max(0, s / d)); return { x: P[i][0] + (P[i + 1][0] - P[i][0]) * k, z: P[i][1] + (P[i + 1][1] - P[i][1]) * k, a: Math.atan2(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]), end: i === P.length - 2 && k >= 1 }; } s -= d; } }
   /** Quanto manca al corteo: aspetta il giocatore se resta indietro. */
   update(dt) {
-    this.g.evening = THREE.MathUtils.damp(this.g.evening, this.target, 0.7, dt); if (!this.target && this.g.evening < 0.004) this.g.evening = 0;
+    this.dusk = THREE.MathUtils.damp(this.dusk ?? 0, this.target ?? 0, 0.7, dt);
     if (!this.jaago[0].root.visible) return;
     const lead = this.along(this.walked), me = this.g.player.pos, near = Math.hypot(me.x - lead.x, me.z - lead.z) < 11; if (near && !lead.end) this.walked += dt * 1.35;
     this.arrived = lead.end;

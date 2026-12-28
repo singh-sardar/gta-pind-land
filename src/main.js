@@ -27,6 +27,7 @@ import { ui } from './ui.js';
 import { settings, drawSettings } from './settings.js';
 import { drawSaves } from './saves.js';
 import { route } from './nav.js';
+import { advance, darkness, lowSun, hhmm, moment } from './clock.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'pind-save-1';
@@ -45,7 +46,7 @@ const CANOPY = [
 
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 const saved = load();
-const save = { step: 0, season: 0, money: 12500, style: 'parna', color: '#c8431b', clean: 0, outfit: null, cloth: null, cells: null, front: 0, health: 1, house: 0, land: {}, trust: 0, ...saved };
+const save = { step: 0, season: 0, money: 12500, style: 'parna', color: '#c8431b', clean: 0, outfit: null, cloth: null, cells: null, front: 0, health: 1, house: 0, land: {}, trust: 0, clock: 6.6, day: 1, ...saved };
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -101,14 +102,14 @@ const g = {
   persist() { Object.assign(save, { step: quests.i, cells: [...g.farm.cells], front: g.front, health: g.health, at: mode === 'walk' ? [player.pos.x, player.pos.z] : save.at }); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { ui.toast(t(['Could not save: browser storage is full', 'ਸੇਵ ਨਹੀਂ ਹੋਇਆ: ਬ੍ਰਾਊਜ਼ਰ ਦੀ ਥਾਂ ਭਰ ਗਈ'])); } },
   cropsChanged(f) { canopy.recrop(f); crops.dirty = true; },
   health: save.health, evening: 0,
-  refreshStats() { ui.stats(`${t(SEASONS[save.season])} · ${t(KINDS[weather.kind].name)}` + (save.trust ? ` · ${t(['Trust', 'ਭਰੋਸਾ'])} ${save.trust}` : ''), save.money); },
+  refreshStats() { ui.stats(`${t(['Day', 'ਦਿਨ'])} ${save.day}, ${hhmm(save.clock)} · ${t(SEASONS[save.season])} · ${t(KINDS[weather.kind].name)}` + (save.trust ? ` · ${t(['Trust', 'ਭਰੋਸਾ'])} ${save.trust}` : ''), save.money); },
   /** Fiducia del pind, da 0 a 100: apre la strada da sarpanch. */
   trust(n) { save.trust = Math.min(100, save.trust + n); g.refreshStats(); ui.toast(t(['The pind trusts you more', 'ਪਿੰਡ ਦਾ ਭਰੋਸਾ ਵਧਿਆ']) + ` (+${n})`); },
   /** Sposta un abitante per una scena; senza coordinate torna al suo posto. */
   place(id, x, z, a) { const n = g.npc[id]; n.home ??= [n.pos.x, n.pos.z, n.root.rotation.y]; [x, z, a] = x == null ? n.home : [x, z, a]; n.pos.set(x, 0, z); n.root.rotation.y = a; },
   quiet: text => ui.fade(t(text), null, 3200),
   setSeason(s) { save.season = s; crops.season = s; crops.dirty = true; canopy.set(...CANOPY[s]); weather.setSeason(s); sky.uLodge.value = 0; g.refreshStats(); return applyMood(s); },
-  async sleepTo(s, text) { await ui.fade(t(text), async () => { await g.setSeason(s); if (s === 0) g.health = 1; if (s === 1) g.farm.clear('water'), g.farm.fillAll('water'); g.fieldChanged(); }, 2600); },
+  async sleepTo(s, text) { await ui.fade(t(text), async () => { await g.setSeason(s); save.clock = 6; save.day++; if (s === 0) g.health = 1; if (s === 1) g.farm.clear('water'), g.farm.fillAll('water'); g.fieldChanged(); }, 2600); },
   setPump(v) { g.pump = v; village.setPump(v); village.setKhaal(v || g.front > 0); },
   carryLassi(v) { g.carrying = v; player.holdArm(v); g.lassi = 1; glass.visible = v; ui.spill(v ? 1 : null); },
   async dance() { const p = PLACES.shamiana; player.pos.set(p.x, 0, p.z + 2.2); player.root.rotation.y = 0; yaw = Math.PI; pitch = 0.12; vel = 0; mode = 'dance'; showBody(true); player.play('bhangra'); let n = 0; const k = await ui.dance(() => audio.beat, hit => { if (hit) audio.ui('good'); n++; const s = ['bhangra', 'bhangra_b', 'bhangra_c', 'bhangra_d', 'bhangra_e'].filter(x => x in clipsKnown); player.play(s[(n >> 1) % s.length], 0.3); }); mode = 'walk'; player.play(null); showBody(!firstPerson); return k; },
@@ -122,8 +123,9 @@ const GREY = new THREE.Color(0.42, 0.45, 0.48), FOG_W = new THREE.Color(0.6, 0.6
 const fx = { exposure: 1, sat: 1, contrast: 1, lift: new THREE.Color(), gain: new THREE.Color(1, 1, 1), density: 0.01, sunColor: new THREE.Color(), nearBlur: 6, blur: 0.5 };
 /** Fonde stagione, meteo e sera in luce, nebbia, cielo e color grading. */
 function atmosphere(w) {
+  g.evening = Math.max(wedding?.dusk ?? 0, darkness(save.clock) * 0.8); const low = lowSun(save.clock); sunAt(low);
   const m = mood, e = g.evening, lerp = THREE.MathUtils.lerp, fl = weather.flash ** 2 * (0.6 + 0.4 * Math.sin(weather.flash * 40));
-  sun.color.set(m.tint).lerp(WARM, e * 0.8); sun.intensity = m.sun * (1 - 0.88 * w.cloud) * (1 - 0.55 * w.fog) * (1 - 0.97 * e) + fl * 1.5;
+  sun.color.set(m.tint).lerp(WARM, Math.max(e * 0.8, low * 0.45)); sun.intensity = m.sun * (1 - 0.88 * w.cloud) * (1 - 0.55 * w.fog) * (1 - 0.97 * e) + fl * 1.5;
   const day = lerp(1, 0.62, w.cloud) * lerp(1, 0.09, e); scene.environmentIntensity = m.env * day + fl * 0.8; scene.backgroundIntensity = 0.95 * day;
   scene.fog.color.copy(m.haze).multiplyScalar(0.9).lerp(GREY, w.cloud * 0.7).lerp(FOG_W, w.fog * 0.8 * (1 - w.dust)).lerp(DUST, w.dust * 0.85).lerp(NIGHT, e * 0.94);
   scene.fog.density = m.fog + w.fog * w.fog * 0.024 + w.rain * 0.006 + w.dust * 0.012;
@@ -133,10 +135,18 @@ function atmosphere(w) {
   fx.sunColor.copy(sun.color).multiplyScalar(sun.intensity * 0.55);
   return day;
 }
+/** Il sole gira intorno alla posizione della foto del cielo e si abbassa all'alba e al tramonto. */
+const sunAt = low => { const s = mood.sun3, r = Math.hypot(s.x, s.z), a = Math.atan2(s.x, s.z) + THREE.MathUtils.clamp((save.clock - 12.5) / 6, -1, 1) * 0.5, up = THREE.MathUtils.lerp(s.y / r, 0.16, low * 0.85); sun.position.set(Math.sin(a) * r, up * r, Math.cos(a) * r); sun.updateMatrixWorld(); };
+/** Passa il tempo solo mentre si gioca, non durante i dialoghi. */
+let shown = '';
+function passTime(dt) {
+  if (ui.talking || quests.busy) return; const was = save.clock; if (advance(save, dt)) g.persist();
+  const m = moment(was, save.clock); if (m) ui.toast(t(m), 4500); if (shown !== hhmm(save.clock)) { shown = hhmm(save.clock); g.refreshStats(); }
+}
 async function applyMood(i) {
   const m = MOODS[i], my = ++moodId, s = skies[m.sky] ??= await loadSky(m.sky, renderer);
   if (my !== moodId) return;
-  scene.background = s.background; scene.environment = s.env; mood = { ...m, haze: s.fog }; sun.position.copy(s.sun); sun.updateMatrixWorld();
+  scene.background = s.background; scene.environment = s.env; mood = { ...m, haze: s.fog, sun3: s.sun.clone() };
   ground.uniforms.uGreen.value = m.green; ground.uniforms.uDry.value = m.dry;
 }
 
@@ -156,13 +166,15 @@ const dist = p => Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
 let bathing = 0;
 const onBike = () => mode === 'ride', vehicle = () => onBike() ? g.bike : g.tractor;
 const talk = id => ({ at: () => g.npc[id].pos, r: 2.4, label: () => t(['Talk to ', '']) + t(NAMES[id]) + t(['', ' ਨਾਲ ਗੱਲ ਕਰੋ']), act: () => { player.face(g.npc[id].pos.x, g.npc[id].pos.z); if (!quests.emit(id)) { const l = CHATTER[id]; ui.say([l[Math.floor(Math.random() * l.length)]]); } } });
+const night = () => save.clock > 19.5 || save.clock < 5;
 const interactions = [
   talk('bebe'), talk('bapu'), talk('yaar'), talk('arhtiya'), talk('taya'), talk('chacha'), talk('bibi'),
   { at: () => g.spots.mirror, r: 1.7, label: who === 'f' ? ['Get ready', 'ਤਿਆਰ ਹੋਵੋ'] : ['Tie your dastar', 'ਦਸਤਾਰ ਸਜਾਓ'], act: mirror },
   { at: () => g.spots.almirah, r: 1.4, label: ['Change clothes', 'ਕੱਪੜੇ ਬਦਲੋ'], act: wardrobe },
   { at: () => g.spots.starter, r: 1.7, label: () => g.pump ? t(['Switch the motor off', 'ਮੋਟਰ ਬੰਦ ਕਰੋ']) : t(['Start the motor', 'ਮੋਟਰ ਚਲਾਓ']), act() { audio.click(); if (quests.emit('starter')) return; if (g.outage > 0) return ui.toast(t(['Batti nahi haigi. No power.', 'ਬੱਤੀ ਨਹੀਂ ਹੈਗੀ।'])); if (quests.step.filling) return ui.toast(t(['Wait, the field isn’t full yet.', 'ਰੁਕ, ਖੇਤ ਹਾਲੇ ਭਰਿਆ ਨਹੀਂ।'])); g.setPump(!g.pump); } },
   { at: () => g.spots.tank, r: 2.6, label: ['Bathe at the motor', 'ਮੋਟਰ ’ਤੇ ਨਹਾਓ'], act: bathe },
-  { at: () => g.spots.bed, r: 1.8, label: ['Sleep on the manji', 'ਮੰਜੀ ’ਤੇ ਸੌਂਵੋ'], when: () => quests.step.on === 'sleep', act: () => quests.emit('sleep') },
+  { at: () => g.spots.bed, r: 1.8, label: ['Sleep on the manji', 'ਮੰਜੀ ’ਤੇ ਸੌਂਵੋ'], when: () => quests.step.on === 'sleep' && !night(), act: () => quests.emit('sleep') },
+  { at: () => g.spots.bed, r: 1.8, label: ['Sleep until dawn', 'ਸਵੇਰ ਤੱਕ ਸੌਂਵੋ'], when: night, act: () => ui.fade(t(['The crickets sing you to sleep.', 'ਬੀਂਡਿਆਂ ਦੀ ਲੋਰੀ ’ਚ ਨੀਂਦ ਆ ਗਈ।']), () => { if (save.clock > 12) save.day++; save.clock = 5.6; g.refreshStats(); g.persist(); }, 2400) },
   { at: () => g.spots.gurdwara, r: 3, label: ['Matha tek (pay respects)', 'ਮੱਥਾ ਟੇਕੋ'], act: async () => { if (!quests.emit('gurdwara')) await ui.fade(t(['You leave your jutti at the door, wash your hands and bow.', 'ਜੁੱਤੀ ਬਾਹਰ ਲਾਹ ਕੇ, ਹੱਥ ਧੋ ਕੇ ਮੱਥਾ ਟੇਕਿਆ।']), null, 2200); } },
   { at: () => g.spots.shop, r: 2.2, label: ['Buy a pinni (₹20)', 'ਪਿੰਨੀ ਲਓ (₹20)'], act() { if (save.money < 20) return ui.toast(t(['No money, no pinni.', 'ਪੈਸੇ ਨਹੀਂ, ਪਿੰਨੀ ਨਹੀਂ।'])); save.money -= 20; g.refreshStats(); audio.ui('good'); ui.toast([t(['Desi ghee. Worth every rupee.', 'ਦੇਸੀ ਘਿਓ। ਪੈਸੇ ਵਸੂਲ।']), t(['One pinni and all worries are gone.', 'ਇੱਕ ਪਿੰਨੀ ਤੇ ਸਭ ਫ਼ਿਕਰ ਖ਼ਤਮ।']), t(['Shopkeeper: “No credit today, brother.”', 'ਦੁਕਾਨਦਾਰ: “ਅੱਜ ਉਧਾਰ ਬੰਦ ਹੈ ਵੀਰੇ।”'])][Math.floor(Math.random() * 3)]); } },
   { at: () => g.spots.mistri, r: 2, label: ['Improve the Bhangal house', 'ਭੰਗਲਾਂ ਦੀ ਕੋਠੀ ਵਧਾਓ'], act: () => estate.build() },
@@ -461,7 +473,7 @@ function frame() {
   if (playing && document.visibilityState === 'visible') { if (g.stats.ms > 21) { slow += dt; fast = 0; } else { fast += dt; slow = 0; } if (slow > 1.5 && ratio > 0.8) { ratio = Math.max(0.8, ratio - 0.15); slow = 0; resize(); } if (fast > 12 && g.stats.ms < 17.4 && ratio < top()) { ratio = Math.min(top(), ratio + 0.1); fast = 0; resize(); } }
 }
 function tick(dt) {
-  time += dt; g.dt = dt; if (!mood) return;
+  time += dt; g.dt = dt; if (!mood) return; if (playing) passTime(dt);
   const w = weather.update(dt, renderer.domElement.height), day = atmosphere(w);
   if (playing) {
     if (pressed.has('KeyT') && !ui.talking) weather.cycle();
