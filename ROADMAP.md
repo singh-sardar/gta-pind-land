@@ -6,8 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Saves: overwrite and delete, with a confirmation
-- [ ] Progress page in the menu, with the completion percentage
+- [ ] Vehicles and traffic: light in the pind, busier between the fields and on the main road; sugarcane trolleys, buses, tempu, rikshaw, trucks
 - [ ] Talk to anyone in the pind: a large set of dialogues and little scenes, different every time
 
 ## To do
@@ -76,6 +75,8 @@ Updated with every push. `main` only holds playable versions.
 ## Done
 
 - [x] Day and night cycle: clock and day counter, amrit vela, sunrise, midday, evening and starry night, all saved; sleep on the manji until dawn
+- [x] Saves you can overwrite and delete, with a confirmation
+- [x] Progress page in the menu, with the completion percentage
 - [x] Walk, jog and run without the limp: left and right steps are now equal
 - [x] Marks above the characters a mission needs
 - [x] The woman no longer wears a pagg: at the mirror she chooses the suit and sets her chunni

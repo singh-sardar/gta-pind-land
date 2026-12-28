@@ -7,7 +7,7 @@ export const who = localStorage.getItem('pind-who') === 'f' ? 'f' : 'm';
 export const t = x => Array.isArray(x) ? x[lang === 'pa' ? 1 : 0] : x;
 
 const STATIC = {
-  'b-set': ['Settings', 'ਸੈਟਿੰਗਾਂ'], 'b-saves': ['Saved games', 'ਸੇਵ ਕੀਤੀਆਂ ਖੇਡਾਂ'],
+  'b-set': ['Settings', 'ਸੈਟਿੰਗਾਂ'], 'b-saves': ['Saved games', 'ਸੇਵ ਕੀਤੀਆਂ ਖੇਡਾਂ'], 'b-prog': ['Progress', 'ਤਰੱਕੀ'],
   't-sub': ['A farmer’s life in Punjab', 'ਪੰਜਾਬ ਦੇ ਕਿਸਾਨ ਦੀ ਜ਼ਿੰਦਗੀ'], 'b-new': ['Start over', 'ਮੁੜ ਤੋਂ ਸ਼ੁਰੂ ਕਰੋ'],
   'dlg-next': ['E or click to continue', 'ਅੱਗੇ ਜਾਣ ਲਈ E ਜਾਂ ਕਲਿੱਕ'], 'd-title': ['Tie your dastar', 'ਦਸਤਾਰ ਸਜਾਓ'], 'spill-label': ['Lassi', 'ਲੱਸੀ'],
 };

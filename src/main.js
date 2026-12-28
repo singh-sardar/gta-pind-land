@@ -6,7 +6,7 @@ import { SunLight } from 'three/addons/lights/SunLight.js';
 import { CropScatter, Forest } from './vegetation.js';
 import { Post } from './post.js';
 import { Weather, KINDS, sky } from './weather.js';
-import { Estate } from './estate.js';
+import { Estate, UPGRADES } from './estate.js';
 import { Crowd, cast } from './people.js';
 import { Wedding } from './wedding.js';
 import { createVillage, floorAt } from './village.js';
@@ -23,7 +23,9 @@ import { Gatka } from './gatka.js';
 import { Langar } from './langar.js';
 import { Farm, FIELD, cropHealth } from './farm.js';
 import { toWorld, PLACES, POND, fieldAt, plots, props, spots } from './layout.js';
-import { Quests, CHATTER, NAMES } from './quests.js';
+import { Quests, CHATTER, NAMES, steps } from './quests.js';
+import { story } from './story.js';
+import { progress, drawProgress } from './progress.js';
 import { t, who, setLang, applyStatic } from './i18n.js';
 import { audio } from './audio.js';
 import { ui } from './ui.js';
@@ -634,6 +636,11 @@ $('b-saves').onclick = () => {
   const r = $('settings'), current = () => { if (!quests || !(quests.started || saved)) return null; g.persist(); return { save, who, title: quests.step.title }; };
   drawSaves(r, current, s => { localStorage.setItem(KEY, JSON.stringify(s.save)); localStorage.setItem('pind-who', s.who); location.reload(); }, () => { panel(false); $('b-saves').focus(); });
   r.hidden = false; $('t-main').hidden = true; r.querySelector('button:not(:disabled)').focus();
+};
+$('b-prog').onclick = () => {
+  const r = $('settings'); if (quests && (quests.started || saved)) g.persist();
+  drawProgress(r, progress(save, { steps, story, spots, plots, upgrades: UPGRADES }), () => { panel(false); $('b-prog').focus(); });
+  r.hidden = false; $('t-main').hidden = true; r.querySelector('button').focus();
 };
 $('b-new').onclick = () => { if (confirm(t(['Erase your progress and start over?', 'ਸਾਰੀ ਤਰੱਕੀ ਮਿਟਾ ਕੇ ਮੁੜ ਸ਼ੁਰੂ ਕਰੀਏ?']))) { localStorage.removeItem(KEY); location.reload(); } };
 function playLabel() { $('b-play').textContent = t(quests?.started || saved ? ['Continue', 'ਜਾਰੀ ਰੱਖੋ'] : ['Play', 'ਖੇਡੋ']); }
