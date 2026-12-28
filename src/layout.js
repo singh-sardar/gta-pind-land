@@ -66,6 +66,7 @@ export function fieldAt(x, z) {
 export const spots = [
   { id: 'sath', x: 0, z: 0, r: 12, name: ['The Sath', 'ਸੱਥ'], note: ['Elders meet under the bohar to play cards and settle the whole world’s problems.', 'ਬੋਹੜ ਹੇਠ ਬਜ਼ੁਰਗ ਤਾਸ਼ ਖੇਡਦੇ ਤੇ ਸਾਰੀ ਦੁਨੀਆ ਦੇ ਮਸਲੇ ਨਿਬੇੜਦੇ ਨੇ।'] },
   { id: 'gurdwara', x: -25, z: -22, r: 14, name: ['Gurdwara Sahib', 'ਗੁਰਦੁਆਰਾ ਸਾਹਿਬ'], note: ['Langar is open to everyone. Cover your head and leave your shoes outside.', 'ਲੰਗਰ ਸਭ ਲਈ ਖੁੱਲ੍ਹਾ ਹੈ। ਸਿਰ ਢਕੋ ਤੇ ਜੁੱਤੀ ਬਾਹਰ ਲਾਹੋ।'] },
+  { id: 'chhauni', x: -67, z: -43, r: 9, name: ['The Nihang chhauni', 'ਨਿਹੰਗ ਸਿੰਘਾਂ ਦੀ ਛਾਉਣੀ'], note: ['The Nihang Singhs in blue bana keep gatka alive. It is taught for calm, never for anger.', 'ਨੀਲੇ ਬਾਣੇ ਵਾਲੇ ਨਿਹੰਗ ਸਿੰਘ ਗਤਕੇ ਨੂੰ ਜਿਉਂਦਾ ਰੱਖਦੇ ਨੇ। ਇਹ ਸਹਿਜ ਲਈ ਸਿਖਾਇਆ ਜਾਂਦਾ ਹੈ, ਗੁੱਸੇ ਲਈ ਨਹੀਂ।'] },
   { id: 'motor', x: 85.5, z: 22, r: 9, name: ['The Bhangal motor', 'ਭੰਗਲਾਂ ਦੀ ਮੋਟਰ'], note: ['In summer the tubewell tank is the best swimming pool in the pind.', 'ਗਰਮੀਆਂ ਵਿੱਚ ਮੋਟਰ ਦੀ ਹੌਦੀ ਪਿੰਡ ਦਾ ਸਭ ਤੋਂ ਵਧੀਆ ਸਵਿਮਿੰਗ ਪੂਲ ਹੈ।'] },
   { id: 'chhappar', x: 58, z: -104, r: 28, name: ['The Chhappar', 'ਛੱਪੜ'], note: ['The village pond: lotus, herons and buffaloes cooling off.', 'ਪਿੰਡ ਦਾ ਛੱਪੜ: ਕਮਲ, ਬਗਲੇ ਤੇ ਠੰਢੀਆਂ ਹੁੰਦੀਆਂ ਮੱਝਾਂ।'] },
   { id: 'mandi', x: 24, z: 176, r: 18, name: ['Dana Mandi', 'ਦਾਣਾ ਮੰਡੀ'], note: ['At Vaisakhi the whole yard disappears under golden wheat.', 'ਵਿਸਾਖੀ ਵੇਲੇ ਸਾਰੀ ਮੰਡੀ ਸੁਨਹਿਰੀ ਕਣਕ ਹੇਠ ਲੁਕ ਜਾਂਦੀ ਹੈ।'] },
@@ -156,7 +157,7 @@ const toSeg = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, 
 const offRoad = (x, z, m) => roads.every(r => r.pts.every((p, i) => !i || toSeg(x, z, r.pts[i - 1], p) > r.w / 2 + m));
 const offBuildings = (x, z, m) => houses.every(h => { const [w, d] = DIM[h.kind], odd = h.rot & 1; return Math.abs(x - h.x) > (odd ? d : w) / 2 + m || Math.abs(z - h.z) > (odd ? w : d) / 2 + m; })
   && [[PLACES.haveli, 12, 11], [PLACES.gurdwara, 13, 13], [PLACES.nishan, 2, 2], [PLACES.motor, 4, 4], [PLACES.tubewell, 4, 4], [PLACES.shop, 5, 5], [PLACES.tower, 5, 5], [PLACES.sath, 9, 9], [PLACES.mandi, 20, 24], [PLACES.shamiana, 11, 11], ...spots.filter(s => s.model).map(s => [s, 13, 13])].every(([p, a, b]) => Math.abs(x - p.x) > a || Math.abs(z - p.z) > b);
-const plant = (kind, x, z, a = rnd() * 6.28, s = 0.8 + rnd() * 0.4, r = 0, y = 0) => trees.push({ kind, x, z, a, s, r, y });
+const plant = (kind, x, z, a = rnd() * 6.28, s = 0.8 + rnd() * 0.4, r = 0, y = 0) => { if (kind !== 'shrub' || Math.hypot(x + 67, z + 43) > 7.5) trees.push({ kind, x, z, a, s, r, y }); };   // niente cespugli nella chhauni
 for (let i = 0, n = 0; i < 1600 && n < 130; i++) {
   const x = (rnd() - 0.5) * 146, z = (rnd() - 0.5) * 128;
   if (!offRoad(x, z, 1.6) || !offBuildings(x, z, 1.7) || trees.some(t => t.r && Math.hypot(t.x - x, t.z - z) < 4.2)) continue;
@@ -187,7 +188,7 @@ export const plots = [[106, 60, 106, 54.7], [106, 4, 106, 12.9], [134, 30, 122.6
 export const props = [
   ['manji', 55.25, 37.4, 0],
   ['manji', 4.9, -3.6, 0.5], ['manji', -4.9, 3.4, 2.4], ['nalka', -8.4, 7.6, 2.2],
-  ['manji', 82.6, 30.2, 0.2], ['kahi', 87.2, 17.6, 1], ['transformer', 80.4, 11.5, 1.57],
+  ['manji', 82.6, 30.2, 0.2], ['manji', -61.6, -45.2, 1.2], ['kahi', 87.2, 17.6, 1], ['transformer', 80.4, 11.5, 1.57],
   ['gohara', 30, -84, 0], ['gohara', 34.5, -86, 1], ['gohara', 27, -88, 2], ['tuuri_kup', 20, -92, 0], ['tuuri_kup', 26, -98, 1], ['tuuri_kup', 69.5, 58.5, 0],
   ['bricks_pile', -46, -62, 0.3], ['bricks_pile', 82.5, 60, 1.2], ['toka', 66.4, 47.4, -1.6],
   ['signboard', 5.4, 72, 0], ['sack_pile', 27, 168, 0], ['sack_pile', 27, 184, 1.57], ['sack_pile', 38, 187, 0.4], ['grain_heap', 33, 170, 0], ['grain_heap', 37, 178, 1], ['grain_heap', 30, 179, 2],

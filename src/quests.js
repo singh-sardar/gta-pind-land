@@ -8,7 +8,7 @@ import { t, who } from './i18n.js';
 const mid = { x: FIELD.x + FIELD.w / 2, z: FIELD.z + FIELD.h / 2 };
 const CORNER = { x: FIELD.x + 4, z: FIELD.z + FIELD.h - 4 };
 const FIRST_FARM_STEP = 3, NEED = 0.85, CORNER_CELLS = 45, OUTAGE = 25;
-export const NAMES = { me: ['You', 'ਤੂੰ'], bebe: ['Bebe', 'ਬੇਬੇ'], bapu: ['Bapu ji', 'ਬਾਪੂ ਜੀ'], yaar: ['Jeeta', 'ਜੀਤਾ'], arhtiya: ['Lala ji', 'ਲਾਲਾ ਜੀ'], rani: ['Rani', 'ਰਾਣੀ'], taya: ['Taya Kartar', 'ਤਾਇਆ ਕਰਤਾਰ'], chacha: ['Chacha Nihala', 'ਚਾਚਾ ਨਿਹਾਲਾ'], bibi: ['Bibi Gurdev Kaur', 'ਬੀਬੀ ਗੁਰਦੇਵ ਕੌਰ'] };
+export const NAMES = { me: ['You', 'ਤੂੰ'], bebe: ['Bebe', 'ਬੇਬੇ'], bapu: ['Bapu ji', 'ਬਾਪੂ ਜੀ'], yaar: ['Jeeta', 'ਜੀਤਾ'], arhtiya: ['Lala ji', 'ਲਾਲਾ ਜੀ'], rani: ['Rani', 'ਰਾਣੀ'], taya: ['Taya Kartar', 'ਤਾਇਆ ਕਰਤਾਰ'], chacha: ['Chacha Nihala', 'ਚਾਚਾ ਨਿਹਾਲਾ'], ustad: ['Nihang ustad', 'ਨਿਹੰਗ ਉਸਤਾਦ'], bibi: ['Bibi Gurdev Kaur', 'ਬੀਬੀ ਗੁਰਦੇਵ ਕੌਰ'] };
 
 /** Battuta: chi, punjabi traslitterato, inglese, gurmukhi, scelte facoltative. */
 export const line = (who, roman, en, gur, choices) => ({ who: NAMES[who], roman, en: girl && who !== 'me' ? toHer(en) : en, gur, choices });
@@ -110,5 +110,5 @@ export class Quests {
   }
   /** Ritorna true se l'evento serviva alla missione. */
   emit(ev) { if (this.busy || this.step.on !== ev) return false; this.finish(); return true; }
-  update() { if (this.busy) return; const s = this.step; if (s.progress && !this.g.save.job) ui.progress(s.progress(this.g)); if (s.tick?.(this.g)) this.finish(); }
+  update() { if (this.busy) return; const s = this.step; if (s.progress && !this.g.side()) ui.progress(s.progress(this.g)); if (s.tick?.(this.g)) this.finish(); }
 }

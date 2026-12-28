@@ -12,12 +12,13 @@ import { Wedding } from './wedding.js';
 import { createVillage, floorAt } from './village.js';
 import { addBox, collide, clearDistance, inFront, movers } from './physics.js';
 import { Things, dent, undent } from './things.js';
-import { Actor, Player, registerClips, setDastar, dress } from './actors.js';
+import { Actor, HOLD, Player, registerClips, setDastar, dress } from './actors.js';
 import { Tractor } from './tractor.js';
 import { Bike } from './bike.js';
 import { Explore } from './explore.js';
 import { Herd } from './herd.js';
 import { Spar } from './spar.js';
+import { Gatka } from './gatka.js';
 import { Farm, FIELD, cropHealth } from './farm.js';
 import { toWorld, PLACES, POND, fieldAt, plots, props, spots } from './layout.js';
 import { Quests, CHATTER, NAMES } from './quests.js';
@@ -170,7 +171,7 @@ const talk = id => ({ at: () => g.npc[id].pos, r: 2.4, label: () => t(['Talk to 
 const night = () => save.clock > 19.5 || save.clock < 5;
 /* ---- Lavori pagati ---- */
 const JOBS = { milk: { model: 'milk_can', ch: ['Milk round', 'ਦੁੱਧ ਦਾ ਗੇੜਾ'], title: ['Take the milk to the door', 'ਦੁੱਧ ਦਰਵਾਜ਼ੇ ’ਤੇ ਪਹੁੰਚਾ'], act: ['Leave the milk', 'ਦੁੱਧ ਫੜਾਓ'] }, parcel: { model: 'mithai_box', ch: ['Delivery', 'ਸਮਾਨ ਪਹੁੰਚਾਉਣਾ'], title: ['Take the box from the shop', 'ਦੁਕਾਨ ਦਾ ਡੱਬਾ ਪਹੁੰਚਾ'], act: ['Hand over the box', 'ਡੱਬਾ ਫੜਾਓ'] } };
-const goal = () => jobStop(save.job) ?? (quests.busy ? null : quests.step.at(g)), idleHands = () => !save.job && !held && !g.carrying && !g.leading;
+const goal = () => g.gatka?.on ? null : jobStop(save.job) ?? (quests.busy ? null : quests.step.at(g)), idleHands = () => !save.job && !held && !g.carrying && !g.leading;
 function startJob(j) { save.job = j; audio.ui('good'); ui.toast(t(['Destination marked on the map (M)', 'ਥਾਂ ਨਕਸ਼ੇ ’ਤੇ ਲੱਗ ਗਈ (M)'])); nav = { mission: true }; navT = 0; g.persist(); }
 function handOver() {
   const j = save.job, d = deliver(j); g.hold(1.1, clip('namaste', 'idle'), 0.3); save.money += d.money; audio.ui('good');
@@ -182,7 +183,7 @@ let jobT = 0;
 /** Tempo rimasto nel riquadro della missione e oggetto nella mano destra. */
 function working(dt) {
   const j = save.job, name = j && JOBS[j.kind].model; for (const k in JOBS) { const o = kit[JOBS[k].model]; if (o) o.visible = false; }
-  if (!j) return; if (!ui.talking && !quests.busy) j.left = Math.max(0, j.left - dt);
+  if (!j || g.gatka.on) return; if (!ui.talking && !quests.busy) j.left = Math.max(0, j.left - dt);
   if ((jobT -= dt) < 0) { jobT = 0.5; const s = Math.ceil(j.left); ui.progress(null); ui.quest(t(JOBS[j.kind].ch), t(JOBS[j.kind].title), `${j.n + 1}/${j.stops.length} · ₹${j.pay} · ` + (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : t(['late', 'ਲੇਟ']))); }
   if (mode !== 'walk' || held || !hand || g.tool) return;
   const o = kit[name] ??= (() => { const o = spawn(name); o.userData.h = new THREE.Box3().setFromObject(o).max.y; scene.add(o); return o; })(); o.visible = true; o.position.copy(inFist(fist('r'), 0.012)); o.position.y -= o.userData.h - 0.02; o.rotation.y = player.root.rotation.y;
@@ -206,6 +207,7 @@ const interactions = [
   { at: () => g.cow.pos, r: 2.8, label: () => g.cow.mode === 'lead' ? t(['Chal Rani! (coax her)', 'ਚੱਲ ਰਾਣੀ!']) : g.cow.mode === 'field' ? t(['Take Rani’s rope', 'ਰਾਣੀ ਦਾ ਰੱਸਾ ਫੜੋ']) : t(['Pat Rani', 'ਰਾਣੀ ਨੂੰ ਪਲੋਸੋ']), when: () => g.cow.mode !== 'lead' || g.cow.stubborn <= 0, act() { if (quests.emit('rani')) return; if (g.cow.mode === 'lead') { g.cow.stubborn = 16 + Math.random() * 22; ui.toast(t(['Chal meri Rani, chal!', 'ਚੱਲ ਮੇਰੀ ਰਾਣੀ, ਚੱਲ!'])); } else audio.moo(); } },
   { at: () => g.tractor.pos, r: 2.9, label: ['Climb on the tractor', 'ਟਰੈਕਟਰ ’ਤੇ ਚੜ੍ਹੋ'], when: () => !g.carrying && !g.leading, act: mount },
   { at: () => g.explore.ladder ?? { x: 1e4, z: 0 }, r: 1.4, label: ['Climb up', 'ਉੱਪਰ ਚੜ੍ਹੋ'], when: () => player.pos.y < 1, act() { player.pos.set(g.explore.top.x, 2.62, g.explore.top.z); vel = 0; snap = true; } },
+  { at: () => g.gatka.at(), r: 2.4, label: () => t(save.gatka ? ['Gatka display with the ustad', 'ਉਸਤਾਦ ਨਾਲ ਗਤਕਾ ਖੇਡੋ'] : ['Learn gatka', 'ਗਤਕਾ ਸਿੱਖੋ']), when: () => !g.gatka.on && idleHands() && !g.spar.on, act: () => g.gatka.start() },
   { at: () => g.spar.pos, r: 2.2, label: ['Friendly bout with the pehlwan', 'ਪਹਿਲਵਾਨ ਨਾਲ ਦੋਸਤਾਨਾ ਮੁਕਾਬਲਾ'], when: () => !g.spar.on && !g.spar.over && !held && !g.carrying, act: () => g.spar.start() },
   { at: () => { const m = nearest(manjis, p => ({ x: p[1], z: p[2] })); return { x: m[1], z: m[2], m }; }, r: 1.6, label: ['Sit on the manji', 'ਮੰਜੀ ’ਤੇ ਬੈਠੋ'], when: () => !g.carrying && !g.leading && !held, act() { const [, x, z, a] = this.at().m, p = player.pos, sx = Math.sin(a + Math.PI / 2), sz = Math.cos(a + Math.PI / 2), k = Math.sign((p.x - x) * sx + (p.z - z) * sz) || 1; sitting = { x: p.x, z: p.z }; p.set(x + sx * k * 0.22, 0, z + sz * k * 0.22); player.root.rotation.y = stance = a + Math.PI / 2 * k; vel = 0; player.play(clip('sit_down', 'sit'), 0.15); after(1.65, () => { if (sitting) player.play('sit', 0.25); }); } },
   { at: () => nearest(herd.list.filter(a => a !== g.cow && !a.air), a => a.pos).pos, r: 2, label: ['Stroke the animal', 'ਪਲੋਸੋ'], when: () => !held && !g.carrying, act() { const a = nearest(herd.list.filter(a => a !== g.cow), a => a.pos); a.to = null; a.tame = 4; gesture(a.pos.x, a.pos.z, 2.2, a.body.h > 1 ? 'pet' : clip('squat', 'pet')); if (a.body.h > 1) audio.moo(); } },
@@ -312,6 +314,7 @@ function hands(dt, busy) {
 }
 let clipsKnown = {}, sitting = false, lifting = false;
 /** Blocca il corpo in un gesto per s secondi. */
+g.side = () => save.job || g.gatka?.on; g.restore = () => { jobT = 0; quests.show(); };   // missione secondaria in corso: il riquadro è suo
 g.hold = (s, name, fade = 0.2) => { act = s; still = s; vel = 0; crouch = false; player.play(name, fade); };
 let still = 0;
 const gesture = (x, z, s, name) => { player.face(x, z); stance = player.root.rotation.y; g.hold(s, name, 0.35); };
@@ -388,8 +391,6 @@ function tool(name) {
   for (const k of ['kahi', 'daati']) { const o = kit[k] ??= (o => { scene.add(o); return o; })(spawn(k)); o.visible = k === name; }
   g.tool = name;
 }
-/** Presa vera: centro del pugno, asse del manico (verso il pollice) e normale del palmo, fissi nello spazio dell'osso della mano. */
-const HOLD = { l: [[0.05, 0.994, -0.099], [0.592, 0.05, 0.804], -1], r: [[-0.05, 0.994, -0.099], [-0.592, 0.05, 0.804], 1] };
 const fist = s => {
   const h = (g.hands ??= { l: player.bone(/^hand_l$/), r: player.bone(/^hand_r$/) })[s], f = HOLD[s].v ??= { fd: new THREE.Vector3(...HOLD[s][0]), pn: new THREE.Vector3(...HOLD[s][1]), at: new THREE.Vector3(), ax: new THREE.Vector3(), n: new THREE.Vector3(), d: new THREE.Vector3(), q: new THREE.Quaternion() };
   h.updateWorldMatrix(true, false); h.getWorldPosition(f.at); h.getWorldQuaternion(f.q); f.d.copy(f.fd).applyQuaternion(f.q); f.n.copy(f.pn).applyQuaternion(f.q); f.ax.crossVectors(f.d, f.n).multiplyScalar(HOLD[s][2]).normalize(); return f;
@@ -515,7 +516,7 @@ function tick(dt) {
       if (ui.talking || quests.busy || still > 0) ui.prompt(''); else if (sitting) ui.prompt('E', t(['Stand up', 'ਉੱਠੋ'])); else if (g.spar.on) ui.prompt(''); else if (held) ui.prompt('F', t(['Put down (click to throw)', 'ਰੱਖੋ (ਸੁੱਟਣ ਲਈ ਕਲਿੱਕ)'])); else if (grab && !inField) ui.prompt('F', t(['Pick up', 'ਚੁੱਕੋ'])); else ui.prompt('E', target ? (typeof target.label === 'function' ? target.label() : t(target.label)) : inField ? t(save.season === 2 ? ['Hold to reap with the daati', 'ਦਾਤੀ ਨਾਲ ਵੱਢਣ ਲਈ ਦੱਬੀ ਰੱਖੋ'] : ['Hold to dig with the kahi and sow by hand', 'ਕਹੀ ਨਾਲ ਪੁੱਟਣ ਤੇ ਛੱਟਾ ਦੇਣ ਲਈ ਦੱਬੀ ਰੱਖੋ']) : '');
       if (target && !sitting && still <= 0 && pressed.has('KeyE')) target.act();
     } else { ui.prompt(''); if (mode === 'drive') drive(dt); else g.tractor.update(dt, { x: 0, y: 0 }); if (onBike()) riding(dt); else g.bike.update(dt, { x: 0, y: 0 }); }
-    g.spar.update(dt, g.blocking); g.things.update(dt); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.body ??= person(n); n.body.x = n.pos.x; n.body.z = n.pos.z; }
+    g.spar.update(dt, g.blocking); g.gatka.update(dt, camera.position, pressed); g.things.update(dt); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.body ??= person(n); n.body.x = n.pos.x; n.body.z = n.pos.z; }
     runLater(dt); g.explore.update(dt, player.pos, g.tractor); if (pressed.has('KeyJ') && !ui.talking && !quests.busy) g.explore.journal();
     if (mode === 'bath') { bathing -= dt; if (Math.random() < dt * 1.4) audio.splash(); if (bathing <= 0) { bathing = 0; mode = 'walk'; showBody(!firstPerson); player.pos.copy(g.before); player.play('idle'); ui.toast(t(['Fresh as a morning field.', 'ਤਾਜ਼ਾ-ਤਾਜ਼ਾ!'])); } }
     if (g.pump && g.farm.fraction('sow') > 0.5 && save.season === 0) { g.front += dt * 0.62; if (g.farm.flood(g.front)) ground.updateField(); }
@@ -583,7 +584,7 @@ async function init() {
   npc('yaar', 'yaar', 88.6, 22.4, 2, 'talk').turns = true; npc('arhtiya', 'arhtiya', 24.6, 174.5, -1.4, 'idle').turns = true;
   npc('chacha', 'kisaan', 92.5, 29.2, 0.6, 'idle').turns = true; npc('bibi', 'chachi', 3.4, 31, -1.5, 'idle').turns = true;
   setTea({ ...hv(-7, 1.4), a: 0, price: 0 }, { ...toWorld(PLACES.shop, 2.2, 3.4), a: 0, price: 10 });
-  clipsKnown = known; crowd = new Crowd(scene, known); g.spar = new Spar(scene, g); wedding = new Wedding(scene, g, known); village.findLamps(scene);
+  clipsKnown = known; crowd = new Crowd(scene, known); g.spar = new Spar(scene, g); g.gatka = new Gatka(scene, g); wedding = new Wedding(scene, g, known); village.findLamps(scene);
   herd = new Herd(clips.animals, scene); g.herd = herd; const an = (...a) => herd.add(...a);
   g.cow = an('buffalo', g.spots.shed.x, g.spots.shed.z, 0, true);
   const cow2 = hv(6, -0.6); an('cow', cow2.x, cow2.z, g.spots.shedAngle, true);

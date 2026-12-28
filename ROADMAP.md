@@ -6,7 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Nihang Singhs at the gurdwara and the "learn gatka" mission (wooden sticks, a sport)
+Nothing right now.
 
 ## To do
 
@@ -33,8 +33,7 @@ Updated with every push. `main` only holds playable versions.
 
 ### Gurdwara Sahib, Nihangs and gatka
 - [ ] Gurdwara Sahib you can walk into and explore: parikrama, sarovar, langar hall and kitchen, darbar hall seen with respect (Guru Granth Sahib is not depicted; shoes off and head covered to enter)
-- [ ] Many Nihang Singhs: blue bana, tall dumalla with chakar, horses, their own chhauni near the gurdwara, with dialogue and daily routines
-- [ ] Mission "Learn gatka": lessons with a Nihang ustad, from footwork and salutation to the soti (wooden stick) drill, ending with a friendly display; gatka stays an art and a sport, nobody gets hurt
+- [ ] More Nihang life: horses, a proper chhauni building, dialogue with each Singh and daily routines
 - [ ] Hola Mohalla style gathering: gatka displays, horse riding, langar and sewa
 - [ ] Sewa missions at the gurdwara: joda ghar, washing dishes, cooking langar; never paid
 
@@ -70,6 +69,8 @@ Updated with every push. `main` only holds playable versions.
 ## Done
 
 - [x] Day and night cycle: clock and day counter, amrit vela, sunrise, midday, evening and starry night, all saved; sleep on the manji until dawn
+- [x] Nihang chhauni north-west of the gurdwara: eight Singhs in bana and dumalla, two always training
+- [x] Mission "Learn gatka": footwork, soti drill to the beat, friendly display with the ustad; can be replayed
 - [x] Paid jobs you can repeat: morning milk round (4 doors) and shop deliveries, with a timer, tips and the destination on the map
 - [x] Trousers never show through the kurta or suit; tractor mirrors moved out of the driver's way; seeds fly when sowing
 - [x] Two-hand lifting, jump landing, kahi stroke, sowing while walking, a sheaf in hand when reaping, straighter idle, Sat Sri Akal

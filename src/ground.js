@@ -29,6 +29,7 @@ function paintMasks() {
   a.fillStyle = '#c00'; a.beginPath(); a.ellipse(POND.x, POND.z, POND.rx + 4, POND.rz + 4, 0, 0, 7); a.fill();
   a.beginPath(); a.arc(0, 0, 11, 0, 7); a.fill();
   a.beginPath(); a.arc(27, -90, 14, 0, 7); a.fill();
+  a.beginPath(); a.arc(-67, -43, 6.8, 0, 7); a.fill();   // chhauni: terra battuta
   rect(a, '#c00', CANAL.x, 0, CANAL.w + 6, WORLD);
   for (const s of spots) if (s.model) { const [w, d] = { akhara: [11, 11], bhatta: [30, 22], kabaddi: [14, 11], dhaba: [16, 15], school: [20, 13], gur: [15, 13], dairy: [20, 11], bus: [8, 7], khuh: [7, 7] }[s.id] ?? [4, 4]; rect(a, s.id === 'akhara' || s.id === 'bhatta' ? '#d00' : '#900', s.x, s.z, s.rot & 1 ? d : w, s.rot & 1 ? w : d); }
   for (const r of roads) {

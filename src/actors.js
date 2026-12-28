@@ -56,6 +56,9 @@ export class Actor {
   }
 }
 
+/** Presa vera: centro del pugno, asse del manico (verso il pollice) e normale del palmo, fissi nello spazio dell'osso della mano. */
+export const HOLD = { l: [[0.05, 0.994, -0.099], [0.592, 0.05, 0.804], -1], r: [[-0.05, 0.994, -0.099], [-0.592, 0.05, 0.804], 1] };
+
 /*  Controller del giocatore: idle, camminata, trotto e corsa sono un'unica miscela guidata dalla velocità,
     con i passi in fase, più correzioni procedurali sulle ossa (inclinazione, sguardo, atterraggio). */
 const GAITS = [['idle', 0], ['walk', 1.386], ['jog', 3.365], ['run', 4.254]];   // m/s a cui i piedi non scivolano (anims.json)
