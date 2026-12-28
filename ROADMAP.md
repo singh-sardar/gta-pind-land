@@ -62,6 +62,8 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Manja in the house, courtyards and at the motor: sit and sleep
 - [ ] Repair damaged walls and vehicles
 - [ ] Bigger pind: at least 3 times larger, with more mohallas, lanes, houses, fields and people, still smooth
+- [ ] Garage for tractor modifications: paint, lights, horn, music system, tyres, seat, decorations, engine tuning
+- [ ] Your kothi: extend it, customise it and improve it, room by room (colours, gate, furniture, garden, chaubara)
 - [ ] Nanke da pind (mother's village): a second village to visit, unlocked after a special mission to go to the nanke
 - [ ] More of Punjab to explore beyond the nehr
 
