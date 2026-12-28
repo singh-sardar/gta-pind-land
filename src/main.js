@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import { manager, loadModels, loadSky, spawn, has } from './assets.js';
 import { createGround, createCanopy } from './ground.js';
@@ -248,16 +249,22 @@ function crash({ c, x, z, dx, dz, speed }, mass) {
 /** Le mani: colpisci, raccogli, lancia, accovacciati. */
 const me = { me: true }; let held = null, crouch = false, act = 0, blow = null;
 const clip = (...n) => n.find(k => k in clipsKnown);
+/** L'oggetto segue i due palmi: parte da dov'era, poi resta fra le mani. */
+function carryPose(o, dt, r) {
+  const z = o.size ??= new THREE.Box3().setFromObject(o.obj).getSize(new THREE.Vector3()), fwd = Math.min(0.15, Math.sqrt(Math.max(0, z.x * z.x / 4 - 0.0625)));
+  hA.copy(inFist(fist('l'), 0)); hB.copy(inFist(fist('r'), 0)).add(hA).multiplyScalar(0.5); hB.x += Math.sin(r) * fwd; hB.z += Math.cos(r) * fwd; hB.y = Math.max(player.pos.y, hB.y - Math.min(0.26, z.y * 0.55));
+  o.rise = Math.min(1, o.rise + dt / 0.3); if (o.rise < 1) o.pos.lerp(hB, 1 - Math.pow(1 - o.rise, 2)); else o.pos.copy(hB); o.obj.rotation.y = r;
+}
 function hands(dt, busy) {
   act = Math.max(0, act - dt); const p = player.pos, r = player.root.rotation.y, fx = Math.sin(r), fz = Math.cos(r);
-  if (held) { (hand ?? player.root).getWorldPosition(v3); held.rise = Math.min(1, (held.rise ?? 1) + dt / 0.6); const low = lifting ? (held.rise = Math.max(0, held.rise - dt * 3)) : held.rise; const z = held.size ??= new THREE.Box3().setFromObject(held.obj).getSize(new THREE.Vector3()), far = Math.max(0.4, Math.min(z.x, z.z) / 2 + 0.2); held.pos.set(p.x + fx * far, p.y + 0.12 + Math.max(0.3, 0.86 - z.y * 0.5) * low * low * (3 - 2 * low), p.z + fz * far); held.obj.rotation.y = r; }
+  if (held) carryPose(held, dt, r);
   if (busy || g.carrying || g.leading || sitting) return;
   if (g.spar.on && keys.has('KeyQ') && act <= 0) { player.play(clip('block', 'idle')); act = 0.05; g.blocking = true; } else g.blocking = keys.has('KeyQ') && g.blocking;
-  if (pressed.has('KeyX') && act <= 0) { crouch = !crouch; const n = clip(crouch ? 'squat_down' : 'squat_up'); if (n && vel < 0.3) { const c = crouch; g.hold(1.2 / 1.5, n); player.speed(1.5); crouch = c; } }
+  if (pressed.has('KeyX') && act <= 0 && !held) { crouch = !crouch; const n = clip(crouch ? 'squat_down' : 'squat_up'); if (n && vel < 0.3) { const c = crouch; g.hold(1.2 / 1.5, n); player.speed(1.5); crouch = c; } }
   if (pressed.has('KeyF')) {
     if (lifting) return;
-    if (held) { g.hold(1.15, clip('put_down', 'pickup')); player.speed(1.6); lifting = true; after(0.8, () => { lifting = false; if (!held) return; held.held = false; held.body.x = held.pos.x; held.body.z = held.pos.z; movers.add(held.body); held.shove(fx * held.k.m * 0.4, 0, fz * held.k.m * 0.4); held = null; }); }
-    else { const o = g.things.reach(p.x + fx * 0.5, p.z + fz * 0.5); if (o) { player.face(o.pos.x, o.pos.z); stance = player.root.rotation.y; g.hold(1.5, clip('pickup', 'work')); player.speed(1.9); lifting = true; after(0.8, () => { lifting = false; if (o.gone || o.held) return; held = o; o.held = true; o.rise = 0; movers.delete(o.body); o.fallen = false; o.tip = 0; o.obj.rotation.set(0, player.root.rotation.y, 0); }); } }
+    if (held) { g.hold(1.25, clip('set_down', 'pickup')); player.speed(1.2); lifting = true; after(0.72, () => { lifting = false; if (!held) return; held.held = false; held.body.x = held.pos.x; held.body.z = held.pos.z; movers.add(held.body); held.shove(fx * held.k.m * 0.4, 0, fz * held.k.m * 0.4); held = null; }); }
+    else { const o = g.things.reach(p.x + fx * 0.5, p.z + fz * 0.5); if (o) { player.face(o.pos.x, o.pos.z); stance = player.root.rotation.y; g.hold(1.25, clip('lift', 'pickup')); player.speed(1.2); lifting = true; after(0.53, () => { lifting = false; if (o.gone || o.held) return; held = o; o.held = true; o.rise = 0; movers.delete(o.body); o.fallen = false; o.tip = 0; o.obj.rotation.set(0, player.root.rotation.y, 0); }); } }
   }
   if (pressed.has('Hit') && act <= 0 && !lifting) {
     if (held) { held.held = false; movers.add(held.body); held.body.x = held.pos.x; held.body.z = held.pos.z; const k = Math.min(held.k.m * 6.5, 95); held.shove(fx * k, k * 0.35, fz * k); held = null; act = 0.4; audio.swish(); return; }
@@ -270,9 +277,9 @@ function hands(dt, busy) {
 }
 let clipsKnown = {}, sitting = false, lifting = false;
 /** Blocca il corpo in un gesto per s secondi. */
-g.hold = (s, name) => { act = s; still = s; vel = 0; crouch = false; player.play(name, 0.12); };
+g.hold = (s, name, fade = 0.2) => { act = s; still = s; vel = 0; crouch = false; player.play(name, fade); };
 let still = 0;
-const gesture = (x, z, s, name) => { player.face(x, z); stance = player.root.rotation.y; g.hold(s, name); };
+const gesture = (x, z, s, name) => { player.face(x, z); stance = player.root.rotation.y; g.hold(s, name, 0.35); };
 const manjis = props.filter(p => p[0] === 'manji');
 const nearest = (list, at) => list.reduce((b, o) => { const d = dist(at(o)); return d < b[1] ? [o, d] : b; }, [null, 1e9])[0];
 function mount() { mode = 'drive'; g.tractor.driven = true; board('mount_tractor', () => player.play('drive', 0)); lookIdle = 9; ui.toast(t(['W/S drive, A/D steer, G hitch, F lower, E get off', 'W/S ਅੱਗੇ-ਪਿੱਛੇ, A/D ਮੋੜੋ, G ਜੋੜੋ, F ਹੇਠਾਂ, E ਉੱਤਰੋ'])); }
@@ -302,9 +309,9 @@ function walk(dt) {
   if (pressed.has('KeyC')) { slowWalk = !slowWalk; ui.toast(slowWalk ? t(['Walking', 'ਤੁਰ ਰਿਹਾ']) : t(['Jogging', 'ਤੇਜ਼ ਤੁਰ ਰਿਹਾ']), 1200); }
   const f = busy ? 0 : axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), s = busy ? 0 : axis('KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft');
   const ahead = [p.x + Math.sin(rot.y) * 0.8, p.z + Math.cos(rot.y) * 0.8], job = save.season === 2 ? 'cut' : save.season === 0 ? handJob : null;
-  const cutting = job && keys.has('KeyE') && !busy && !target && !held && g.farm.index(p.x, p.z) >= 0, calm = slowWalk || g.carrying || g.leading || held?.k.m > 12 || crouch || dist(g.spots.gurdwara) < 12;
+  const cutting = job && keys.has('KeyE') && !busy && !target && !held && g.farm.index(p.x, p.z) >= 0 && (job === 'sow' || !(f || s)), calm = slowWalk || (job && keys.has('KeyE')) || g.carrying || g.leading || held?.k.m > 12 || crouch || dist(g.spots.gurdwara) < 12;
   const sprint = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && !cutting && !held && !crouch && dist(g.spots.gurdwara) >= 12;
-  let off = 0, goal = f || s ? (cutting ? 0.8 : act > 0.1 && !held ? 0.5 : crouch ? 1 : sprint ? 5 : calm ? 1.4 : 3) : 0, turn = 0;
+  let off = 0, goal = f || s ? (cutting ? 1.25 : act > 0.1 && !held ? 0.5 : crouch ? 0.72 : sprint ? 5 : calm ? 1.4 : 3) : 0, turn = 0;
   const before = vel, r0 = rot.y;
   if (firstPerson) rot.y += Math.atan2(Math.sin(yaw - rot.y), Math.cos(yaw - rot.y)) * Math.min(1, dt * 16);
   if (goal) {
@@ -328,13 +335,13 @@ function walk(dt) {
   let hit = false;
   if (vel > 0) { const x = p.x, z = p.z; p.x += Math.sin(stance) * vel * dt; p.z += Math.cos(stance) * vel * dt; hit = collide(p, 0.32, p.y, me); shoveAside(hit, dt); if (hit) vel = Math.min(vel, Math.hypot(p.x - x, p.z - z) / dt + 0.25); }   // contro un muro si ferma, non corre sul posto
   const fl = floorAt(p.x, p.z, p.y);
-  if (!air && !busy && !g.carrying && !cutting && !crouch && !held && pressed.has('Space')) { vy = 3.7; air = true; player.play('jump', 0.08); }
-  if (air || p.y > fl + 0.45) { air = true; vy -= 11.5 * dt; p.y += vy * dt; if (p.y <= fl) { p.y = fl; player.land = Math.min(1, -vy / 5); air = false; vy = 0; player.play(null, 0.16); audio.step(true, ground.surfaceAt(p.x, p.z)); } } else p.y = THREE.MathUtils.damp(p.y, fl, 13, dt);
+  if (!air && !busy && !g.carrying && !cutting && !crouch && !held && pressed.has('Space')) { vy = 3.7; air = true; player.play('jump', 0.08); player.speed(0.68); }
+  if (air || p.y > fl + 0.45) { air = true; vy -= 11.5 * dt; p.y += vy * dt; if (p.y <= fl) { p.y = fl; player.land = Math.min(1, -vy / 5); air = false; vy = 0; if (vel < 1 && 'jump_land' in clipsKnown) { act = 0.35; player.play('jump_land', 0.08); } else player.play(null, 0.16); audio.step(true, ground.surfaceAt(p.x, p.z)); } } else p.y = THREE.MathUtils.damp(p.y, fl, 13, dt);
   tool(cutting && job !== 'sow' ? { cut: 'daati', till: 'kahi' }[job] : null);
   if (cutting) {
-    player.play(clip(...{ cut: ['reap', 'work'], sow: ['sow_throw', 'work'], till: ['dig', 'hoe', 'work'] }[job])); player.speed(job === 'till' ? 1.45 : job === 'cut' ? 1.5 : 1.3); cutT -= dt;
-    if (job === 'sow' ? cutT <= 0 : struck(player.current, job === 'till' ? [0] : [clipsKnown.reap?.marks?.cut_1 ?? 0, clipsKnown.reap?.marks?.cut_2 ?? 0.75])) { cutT = 0.55; if (g.farm.work(job, ...ahead, job === 'till' ? 1.1 : job === 'cut' ? 1.7 : 1.35)) { job === 'till' ? audio.hit(210, 0.8, 0.3, 0.14) : audio.swish(); g.fieldChanged(); } else if (save.season === 0) handJob = job === 'till' ? 'sow' : 'till'; }
-  } else if (!air && act <= 0) player.play(pace ? pace.name : turning ? (turning > 0 ? 'turn_l' : 'turn_r') : phoneOut && vel < 0.3 ? 'phone' : crouch ? clip(vel > 0.2 ? 'crouch_walk' : 'squat', 'crouch_idle') ?? null : held ? clip(vel > 0.2 ? 'carry_walk' : 'carry') ?? null : null); if (held && act <= 0) player.speed(vel > 0.2 ? vel / 1.386 : 1); if (turning) player.speed(3);
+    player.play(clip(...{ cut: ['reap', 'work'], sow: [vel > 0.4 ? 'sow_walk' : 'sow_throw', 'sow_throw', 'work'], till: ['dig', 'hoe', 'work'] }[job])); player.speed(job === 'till' ? 1.45 : job === 'cut' ? 1.5 : player.current === 'sow_walk' ? vel / 1.386 : 1.3); cutT -= dt;
+    if (job === 'sow' ? cutT <= 0 : struck(player.current, job === 'till' ? [clipsKnown.dig?.marks?.strike ?? 0] : [clipsKnown.reap?.marks?.cut_1 ?? 0, clipsKnown.reap?.marks?.cut_2 ?? 0.75])) { cutT = 0.55; if (g.farm.work(job, ...ahead, job === 'till' ? 1.1 : job === 'cut' ? 1.7 : 1.35)) { job === 'till' ? audio.hit(210, 0.8, 0.3, 0.14) : audio.swish(); g.fieldChanged(); } else if (save.season === 0) handJob = job === 'till' ? 'sow' : 'till'; }
+  } else if (!air && act <= 0) player.play(pace ? pace.name : turning ? (turning > 0 ? 'turn_l' : 'turn_r') : phoneOut && vel < 0.3 ? 'phone' : crouch ? clip(vel > 0.2 ? 'crouch_walk' : 'squat', 'crouch_idle') ?? null : held ? clip(vel > 0.2 ? 'carry_walk' : 'carry') ?? null : null); if (held && act <= 0) player.speed(vel > 0.2 ? vel / 1.386 : 1); if (player.current === 'crouch_walk') player.speed(vel / 0.724); if (turning) player.speed(3);
   const lookY = Math.atan2(Math.sin(yaw - rot.y), Math.cos(yaw - rot.y)); player.locomote(vel, turn, (vel - before) / Math.max(dt, 1e-3), lookY, pitch - 0.1, dt);
   const foot = Math.floor(player.phase * 2); if (foot !== footDown && vel > 0.4 && !air) audio.step(vel > 3.2, ground.surfaceAt(p.x, p.z)); footDown = foot;
   if (g.carrying && !busy) { g.lassi = Math.max(0, g.lassi - dt * ((vel > 2 ? 0.16 : 0) + (hit && vel > 1 ? 0.12 : 0))); ui.spill(g.lassi); }
@@ -354,7 +361,14 @@ const fist = s => {
 };
 const inFist = (f, r) => v3.copy(f.at).addScaledVector(f.d, 0.083 * player.scale).addScaledVector(f.n, (0.014 + r) * player.scale);
 const gX = new THREE.Vector3(), gY = new THREE.Vector3(), gZ = new THREE.Vector3(), gM = new THREE.Matrix4();
+/** Un ciuffo di grano: steli sottili che si aprono verso le spighe. */
+function bunch() {
+  const parts = []; for (let i = 0; i < 34; i++) { const a = i * 2.4, k = Math.sqrt(i / 34), h = 0.62 + (i * 7 % 10) * 0.012, m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(Math.sin(a) * k * 0.2, 0, -Math.cos(a) * k * 0.2)).setPosition(Math.cos(a) * k * 0.022, 0, Math.sin(a) * k * 0.022); for (const q of [new THREE.CylinderGeometry(0.0022, 0.0028, h, 4).translate(0, h / 2, 0), new THREE.CylinderGeometry(0.003, 0.0075, 0.09, 5).translate(0, h + 0.04, 0)]) parts.push(q.applyMatrix4(m)); }
+  const o = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ color: 0xc79a45, roughness: 0.9 })); o.castShadow = true; o.visible = false; scene.add(o); return o;
+}
 function gripTool() {
+  const t = player.current === 'reap' ? player.actions.reap.time : 0, sheaf = kit.sheaf ??= bunch();
+  if ((sheaf.visible = t > 0.45 && t < 2.45)) { sheaf.position.copy(inFist(fist('l'), 0.01)); sheaf.position.y -= 0.2; sheaf.rotation.y = player.root.rotation.y; }   // il ciuffo tagliato resta nella sinistra
   if (!g.tool || !hand) return; const o = kit[g.tool], a = player.root.rotation.y, r = fist('r');
   if (g.tool === 'kahi') {   // il manico passa per i due pugni; la lama guarda chi zappa
     hA.copy(inFist(r, 0.018)); hB.copy(inFist(fist('l'), 0.018)); gY.subVectors(hA, hB).normalize(); gZ.set(-Math.sin(a), 0, -Math.cos(a)); gX.crossVectors(gY, gZ).normalize(); gZ.crossVectors(gX, gY);

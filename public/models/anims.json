@@ -455,6 +455,22 @@
   "speed": 0,
   "loop": true
  },
+ "lift": {
+  "duration": 1.5,
+  "speed": 0,
+  "loop": false,
+  "marks": {
+   "attach": 0.633
+  }
+ },
+ "set_down": {
+  "duration": 1.5,
+  "speed": 0,
+  "loop": false,
+  "marks": {
+   "detach": 0.867
+  }
+ },
  "carry_walk": {
   "duration": 1.2,
   "speed": 1.386,
@@ -506,9 +522,12 @@
   "loop": false
  },
  "dig": {
-  "duration": 2.0,
+  "duration": 1.7,
   "speed": 0,
-  "loop": true
+  "loop": true,
+  "marks": {
+   "strike": 1.4
+  }
  },
  "reap": {
   "duration": 3.2,
@@ -522,6 +541,11 @@
  "sow_throw": {
   "duration": 1.6,
   "speed": 0,
+  "loop": true
+ },
+ "sow_walk": {
+  "duration": 2.3667,
+  "speed": 1.386,
   "loop": true
  },
  "water": {

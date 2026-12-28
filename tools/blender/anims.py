@@ -445,7 +445,7 @@ def gaze(c, pitch=0., w=1.):
     for b in ('neck_01', 'head'): W, _ = c.fk(); c.put({b: qm(axq(ax(0), a/2), W[:, I[b]])})
     return c
 @clip
-def idle(): return gaze(plant(standing('139_02', 0, 7.8, 4.5, 6.8)), 3)
+def idle(): return gaze(plant(standing('139_02', 0, 7.8, 4.5, 6.8), z=-.05, y=.01), 3)
 def sway(c, sec):
     """avanti e indietro lungo un tratto quasi fermo: ciclo sempre chiuso, senza dissolvenze"""
     r = c.at((c.n-1)*(1-np.cos(2*np.pi*np.linspace(0, 1, round(sec*FPS)+1)))/2); r.loop = True; return r
@@ -528,7 +528,9 @@ def jump(): a = jump_start(); b = jump_air(); d = jump_land(); return nofloor(ca
 @clip
 def crouch_idle(): return still(ual('Crouch_Idle_Loop'), planted=True)
 @clip
-def crouch_walk(): return gait(ual('Crouch_Fwd_Loop', wide=.5))
+def crouch_walk():
+    """passo basso, busto non orizzontale, mani sulle ginocchia"""
+    c = gait(ual('Crouch_Fwd_Loop', wide=.5)); v = c.speed; body(c, y=.10, lean=-20, pel=.4, head=.6); c = onknee(onknee(c, 'l', .85), 'r', .85); c.speed = v; return c
 SQ = {'l': (.17, .10, 24), 'r': (-.17, .10, -24)}
 def squatting(sec, w=1., loop=True, feet=SQ, lean=38., hands=True, dy=0.):
     """accovacciato a pianta piatta; w = quanto e' sceso (per fotogramma)"""
@@ -601,7 +603,7 @@ def drive():
     """mani sulla corona del volante del trattore (0, .74, .54), piedi sulle pedane"""
     c = seated().resize(3); n = c.n; c.p[:] = [0, .555, 0]; w = osc(n)*7; body(c, lean=9+.4*osc(n, 6), feet={'l': (.29, .60, 10, -.055), 'r': (-.29, .60, -10, -.055)}); C = np.array([0, .74, .54]); U = np.array([1, 0, 0]); R = np.array([0, .62, .785])
     for s, k in (('l', 1), ('r', -1)): g = np.radians(w)+(np.radians(14) if k > 0 else np.pi-np.radians(14)); rim = C+(U*np.cos(g)[:, None]+R*np.sin(g)[:, None])*.2; arm(c, s, rim+np.array([0, .012, 0]), [-k*.45, -.12, .9], [-k*.55, -.75, -.1], pole=[k*.8, -.8, -.5], curl=1.35, thumb=.9)
-    return c
+    return gaze(c, 8)
 MOTO = dict(g=-.35, y=.60, bar=(.33, .69, .60), foot=(.185, .08, 6, -.02), over=(-.40, .60))
 CYCLE = dict(g=-.45, y=.60, bar=(.271, .54, .485), foot=None, over=(-.36, .42))
 def crank(a, s):
@@ -667,7 +669,7 @@ def pickup():
 @cached
 def table():
     """prende un bicchiere dal tavolo (CMU 137_26, 'coffee mug')"""
-    c = plant(unyaw(take('137_26', 5.1, 7.6), .8)); t = np.arange(c.n); P = palmof(c, 'r')[0]; g = 8+int(np.argmax(P[8:45, 2])); grip(c, 'r', w=smooth(t, 2, g-4), to=[P[g][0], .93, max(P[g][2], .46)], wt=smooth(t, g-14, g-1)*(1-smooth(t, g+3, g+20)), **GLASS); grip(c, 'r', to=[-.17, 1.17, .34], wt=smooth(t, g+8, c.n-1), pole=[-.7, -1, -.2]); fingers(c, .5-.35*smooth(t, g-12, g-4)*(1-smooth(t, g-1, g+4))+.65*smooth(t, g-1, g+4), 'r'); r = ends(c, .15, 0); r.mark = {'attach_r': g+2}; print('   presa sul tavolo, palmo', palmof(r, 'r')[0][g].round(3)); return r
+    c = plant(unyaw(take('137_26', 5.1, 7.6), .8)); t = np.arange(c.n); P = palmof(c, 'r')[0]; g = 8+int(np.argmax(P[8:45, 2])); grip(c, 'r', w=smooth(t, 2, g-4), to=[P[g][0], .93, max(P[g][2], .46)], wt=smooth(t, g-14, g-1)*(1-smooth(t, g+3, g+20)), **GLASS); grip(c, 'r', to=[-.17, 1.17, .34], wt=smooth(t, g+8, c.n-1), pole=[-.25, -1, -.3]); fingers(c, .5-.35*smooth(t, g-12, g-4)*(1-smooth(t, g-1, g+4))+.65*smooth(t, g-1, g+4), 'r'); r = ends(c, .15, 0); r.mark = {'attach_r': g+2}; print('   presa sul tavolo, palmo', palmof(r, 'r')[0][g].round(3)); return r
 @clip
 def pickup_table(): return table()
 @clip
@@ -676,19 +678,30 @@ def put_down(): c = table(); r = c.at(np.arange(c.n)[::-1]); r.mark = {'detach_r
 def carry():
     """fermo, tiene qualcosa davanti con due mani: stesse mani di carry_walk"""
     c = idle(); _, X = c.fk(); b = X[:, I['spine_03']]-X[:, I['spine_03']].mean(0)
-    for s, k in (('l', 1), ('r', -1)): arm(c, s, V(c.n, k*.19, .98, .36)+b, [-k*.25, -.05, 1], [-k*.75, .65, 0], pole=[k*.6, -1, -.6], curl=.9)
+    for s, k in (('l', 1), ('r', -1)): arm(c, s, V(c.n, k*.235, .97, .39)+b, [-k*.22, -.12, 1], [-k*.8, .6, 0], pole=[k*.6, -1, -.6], curl=.9)
     return c
+@cached
+def heave():
+    """si accovaccia, prende un oggetto grande con due mani e lo porta davanti al petto"""
+    n = 46; t = np.linspace(0, 1, n); K = lambda *k: kf(n, k); w = K((0, 0), (.34, .74), (.48, .74), (.88, .0), (1, 0)); c = squatting(1.5, np.clip(w, 0, 1), False, lean=32, hands=False); e = carry(); e = Clip(np.repeat(e.q[:1], n, 0), np.repeat(e.p[:1], n, 0)); c = mix(c, e, smooth(t, .78, 1))
+    P = K((0, (.24, .80, .20)), (.20, (.29, .45, .36)), (.36, (.245, .24, .45)), (.48, (.235, .26, .45)), (.70, (.235, .66, .43)), (.92, (.235, .97, .39)), (1, (.235, .97, .39)))
+    for s, k in (('l', 1), ('r', -1)): arm(c, s, P*[k, 1, 1], [-k*.22, -.12-.35*0, 1], [-k*.8, .6, 0], pole=[k*.6, -1, -.6], curl=.25+.65*smooth(t, .32, .42), w=smooth(t, 0, .24))
+    c = gaze(c, 40, 1-smooth(t, .6, .95)); c = mix(c, e, smooth(t, .88, 1)); c.mark = {'attach': round(.42*(n-1))}; return c
+@clip
+def lift(): return heave()
+@clip
+def set_down(): c = heave(); m = c.mark['attach']; r = c.at(np.arange(c.n)[::-1]); r.mark = {'detach': c.n-1-m}; return r
 @clip
 def carry_walk():
     c = walk_(); n = c.n; st = c.speed; W, X = c.fk(); b = X[:, I['spine_03']]-X[:, I['spine_03']].mean(0)
-    for s, k in (('l', 1), ('r', -1)): arm(c, s, V(n, k*.19, .98, .36)+b, [-k*.25, -.05, 1], [-k*.75, .65, 0], pole=[k*.6, -1, -.6], curl=.9)
+    for s, k in (('l', 1), ('r', -1)): arm(c, s, V(n, k*.235, .97, .39)+b, [-k*.22, -.12, 1], [-k*.8, .6, 0], pole=[k*.6, -1, -.6], curl=.9)
     c.turn('spine_02', eul(x=-5)); return c
 @clip
 def push(): return gait(ual('Push_Loop', wide=.5))
 @clip
-def punch_l(): return still(ual('Punch_Jab'), planted=True)
+def punch_l(): return fingers(still(ual('Punch_Jab'), planted=True), 1.9)
 @clip
-def punch_r(): return still(ual('Punch_Cross'), planted=True)
+def punch_r(): return fingers(still(ual('Punch_Cross'), planted=True), 1.9)
 def guard(sec, loop=False): c = ual('Punch_Jab', 0, .05); n = round(sec*FPS)+1; return still(Clip(np.repeat(c.q[:1], n, 0), np.repeat(c.p[:1], n, 0), loop), planted=True)
 @clip
 def kick():
@@ -717,9 +730,9 @@ def stick_swing():
 def dig():
     """kahi: colpo registrato (CMU 80_05); tronco e mani veri, il manico gira da dietro la testa a terra"""
     c = cycle(take('80_05', 5.6, 9.), 1.3, 1.9, start=3, vmin=0, path=False, over=8); c = c.resize(2.); n = c.n; P = (palmof(c, 'l')[0]+palmof(c, 'r')[0])/2; u = gauss(P[:, 1], 1.5, True); u = np.clip((u-u.min())/(u.max()-u.min()), 0, 1); k = int(np.argmin(u)); c = c.at((np.arange(n)+k) % (n-1)); c.loop = True; c.q[-1], c.p[-1] = c.q[0], c.p[0]; u = np.append(np.roll(u[:-1], -k), u[k]); d = 1-u
-    plant(c, {'l': (.14, .20, 8), 'r': (-.16, -.14, -20)}); body(c, y=-.09*d*d, z=-.05*d, lean=16*d, feet={'l': (.14, .20, 8), 'r': (-.16, -.14, -20)}); P = (palmof(c, 'l')[0]+palmof(c, 'r')[0])/2; P[:, 0] = P[:, 0]*.4-.10*u; w = smooth(d, .45, 1); P[:, 1] = np.minimum(P[:, 1], 1.42)*(1-w)+.60*w; P[:, 2] = np.maximum(P[:, 2], .30)*(1-w)+.42*w; a = np.radians(np.interp(gauss(u, 1, True), [0, .5, 1], [-57, 20, 98])); D = np.stack([a*0-.05, np.sin(a), np.cos(a)], -1)
-    P[:, 2] = np.maximum(P[:, 2], gauss(.17+.19*D[:, 2]+.10*d, 2, True)); P[:, 0] = np.maximum(P[:, 0], -.06)      # la mano dietro resta davanti al corpo: mai staccata dal manico
-    return gaze(tool(c, P-.17*D, P+.17*D, lead='l'), 38, d)
+    plant(c, {'l': (.14, .20, 8), 'r': (-.16, -.14, -20)}); body(c, y=-.09*d*d, z=-.05*d, lean=16*d, feet={'l': (.14, .20, 8), 'r': (-.16, -.14, -20)}); P = (palmof(c, 'l')[0]+palmof(c, 'r')[0])/2; P[:, 0] = P[:, 0]*.4+.06*u; w = smooth(d, .45, 1); P[:, 1] = np.minimum(P[:, 1], 1.50)*(1-w)+.60*w; P[:, 2] = np.maximum(P[:, 2], .30)*(1-w)+.42*w; a = np.radians(np.interp(gauss(u, 1, True), [0, .5, 1], [-57, 20, 98])); D = np.stack([a*0-.05, np.sin(a), np.cos(a)], -1)
+    P[:, 2] = np.maximum(P[:, 2], gauss(.17+.19*D[:, 2]+.10*d, 2, True)); P[:, 0] = np.maximum(P[:, 0], -.01)      # la mano dietro resta davanti al corpo: mai staccata dal manico
+    c = gaze(tool(c, P-.17*D, P+.17*D, lead='l'), 38, d); r = c.at(np.interp(np.arange(52)/FPS, [0, .45, .70, 1.7], [0, .45*FPS, 1.0*FPS, c.n-1])); r.loop = True; r.mark = {'strike': 42}; return r      # attesa breve in alto
 @clip
 def reap():
     """daati: due ciuffi per giro. La sinistra afferra, la lama tira verso di se', poi il mazzo va a sinistra"""
@@ -731,6 +744,10 @@ def sow_throw():
     """semina a spaglio: la mano pesca dal telo in vita e lancia ad arco"""
     n = 49; c = rest(1.6, breath=0); K = lambda *k: kf(n, k, True); body(c, y=-.02, lean=K((0, 10), (.3, 8), (.6, 3)), twist=K((0, 14), (.3, 6), (.58, -30), (.8, -12)), feet={'l': (.12, .14, 8), 'r': (-.12, -.12, -18)}, pel=.35); arm(c, 'l', V(n, .10, 1.0, .25), [-.95, 0, .35], [0, .7, -.7], curl=.9)
     return arm(c, 'r', K((0, (.03, 1.03, .27)), (.12, (.03, 1.0, .27)), (.34, (.04, 1.12, .42)), (.55, (-.38, 1.20, .52)), (.66, (-.60, 1.15, .22)), (.84, (-.30, 1.0, .25))), K((0, (.6, -.6, .4)), (.34, (.5, .1, .9)), (.55, (-.5, .2, .9)), (.66, (-1, .1, .2)), (.84, (.1, -.6, .7))), K((0, (.2, -.3, -.9)), (.34, (.2, .9, -.3)), (.55, (.3, .9, .1)), (.66, (0, .8, .6)), (.84, (.6, .2, -.5))), curl=K((0, .5), (.12, 1.4), (.36, 1.3), (.5, .1), (.7, .1)))
+@clip
+def sow_walk():
+    """semina camminando: due passi doppi sotto un lancio"""
+    w = walk_(); v = w.speed; c = cat(Clip(w.q[:-1], w.p[:-1]), Clip(w.q, w.p), over=1); s_ = sow_throw().resize((c.n-1)/FPS); s_ = s_.at(np.linspace(0, s_.n-1, c.n)); c = mix(c, s_, 1, UPPER); c.loop = True; c.speed = v; return c
 @clip
 def water():
     """secchio a due mani: lo inclina, versa, lo raddrizza"""
@@ -746,11 +763,18 @@ def feed():
     return c
 @clip
 def wave(): return ends(plant(unyaw(take('141_16', 0, 2.1))).resize(2.8), .25, .25)
+def together(c, s='lr'):
+    """dita tese e accostate verso il medio"""
+    for x in s:
+        k = 1 if x == 'l' else -1
+        for f, a in (('index', 8), ('ring', -5), ('pinky', -11)): j = I[f'{f}_01_{x}']; c.q[:, j] = qm(axq([0, 0, 1], SPREAD*k*a), c.q[:, j])
+    return c
+SPREAD = -1.6
 @clip
 def namaste():
     c = rest(2.5); n = c.n; b = osc(n); body(c, lean=6+1.2*b, head=-.8)
-    for s, k in (('l', 1), ('r', -1)): arm(c, s, V(n, k*.002, 1.25+.003*b, .27), [0, 1, .30], [-k, 0, 0], pole=[k*1., -.8, -.1], curl=.05, thumb=.3)
-    return c
+    for s, k in (('l', 1), ('r', -1)): arm(c, s, V(n, k*.002, 1.32+.003*b, .26), [0, 1, .30], [-k, 0, 0], pole=[k*1., -.8, -.1], curl=.05, thumb=.3)
+    return together(c)
 @clip
 def talk(): return gaze(plant(unyaw(standing('18_08', 6, 17, 4.5, 7))), 1)
 @clip
@@ -762,7 +786,7 @@ def phone():
 @clip
 def drink():
     """parte e finisce col bicchiere davanti al petto (fine di pickup_table); sorso registrato (CMU 13_08)"""
-    c = plant(take('13_08', 2.5, 6.6)); n = c.n; t = c.t(); a = table(); W, X = c.fk(); h = I['head']; m = X[:, h]+qr(qm(W[:, h], qi(T.W[h])), np.array([-.05, -.085, .155])); y = palmof(c, 'r')[0][:, 1]; u = smooth(y, np.percentile(y, 15), np.percentile(y, 80)); q = palmof(a, 'r')[0][-1]
+    c = plant(take('13_08', 2.5, 6.6)); n = c.n; t = c.t(); a = table(); W, X = c.fk(); h = I['head']; m = X[:, h]+qr(qm(W[:, h], qi(T.W[h])), np.array([-.02, -.125, .165])); y = palmof(c, 'r')[0][:, 1]; u = smooth(y, np.percentile(y, 15), np.percentile(y, 80)); q = palmof(a, 'r')[0][-1]
     grip(c, 'r', to=m*u[:, None]+q*(1-u)[:, None], wt=np.ones(n), curl=1.15, fd=nrm(np.array(GLASS['fd'])+u[:, None]*[.1, .25, -.35]), pn=GLASS['pn'], pole=[-.6, -1, .1]); e = Clip(np.repeat(a.q[-1:], n, 0), np.repeat(a.p[-1:], n, 0)); return mix(mix(e, c, smooth(t, 0, .2)), e, smooth(t, .82, 1))
 BEAT = 4        # battiti in 2,4 s a 100 bpm
 @clip
