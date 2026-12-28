@@ -4,7 +4,8 @@
 
 L'obiettivo è vivere una vita pacifica: esplorare il pind e il Punjab, fare kheti bari, completare missioni. Ogni novità deve servire a questo.
 
-- Niente armi, crimini, uccisioni o violenza come obiettivo. La sfida nell'akhara resta uno sport amichevole.
+- Niente armi, uccisioni o violenza come obiettivo. La sfida nell'akhara resta uno sport amichevole.
+- I mezzi si possono chiedere in prestito o prendere senza permesso, con conseguenze leggere: proteste e reputazione, mai violenza.
 - Rispetto per la fede Sikh: la dastar non tocca mai terra, il sewa non si paga, il Guru Granth Sahib non si rappresenta.
 - Nessun volto di persone reali, nessun logo di marche.
 - Musica solo da telefono, mezzi e matrimonio. I suoni della natura vengono prima.

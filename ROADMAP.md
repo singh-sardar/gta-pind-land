@@ -27,7 +27,18 @@ Aggiornata a ogni push. Su `main` ci sono solo versioni giocabili.
 - [ ] Missioni nei luoghi: dairy, gur, dhaba, scuola
 - [ ] Kabaddi giocabile
 
-### Mondo e mezzi
+### Traffico e mezzi
+- [ ] Motore del traffico: veicoli di ogni tipo che girano da soli, con precedenze, sorpassi, fermate e code; più o meno traffico secondo strada e ora
+- [ ] Autobus in stile Punjab Roadways, tempu, rikshaw, camion, trattori con rimorchio, scooter, biciclette
+- [ ] Chiedere un mezzo in prestito parlando con gli abitanti, e restituirlo
+- [ ] Prendere un mezzo senza permesso: il proprietario protesta e la reputazione nel pind cala
+
+### Mappa e navigazione
+- [ ] M apre la mappa completa del pind e dei dintorni (la musica sul mezzo passa a un altro tasto)
+- [ ] Destinazioni delle missioni sempre segnate su mappa e minimappa
+- [ ] Navigatore: scegli un punto e segui il percorso sulle strade
+
+### Mondo
 - [ ] Cambiarsi d'abito: armadio in casa e negozio di vestiti, anche western (jeans, camicia, giacca)
 - [ ] Manja in casa, nei cortili e al motor: sedersi e dormire
 - [ ] Moto in stile Bullet

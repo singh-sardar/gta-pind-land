@@ -2,7 +2,7 @@
 
 Gioco 3D in terza o prima persona: la vita di un contadino Sikh, un Bhangal, in un pind del Doaba, in Punjab. Lingue: inglese e punjabi.
 
-**L'obiettivo è vivere una vita pacifica:** esplorare il pind e il Punjab, fare kheti bari, completare missioni. Niente armi, niente crimini.
+**L'obiettivo è vivere una vita pacifica:** esplorare il pind e il Punjab, fare kheti bari, completare missioni. Niente armi.
 
 ![Il grano maturo al tramonto](docs/img/raccolto.jpg)
 
