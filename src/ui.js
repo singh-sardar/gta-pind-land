@@ -72,9 +72,9 @@ export const ui = {
   },
 
   /** Armadio: scegli il vestito e il colore, l'anteprima è sul personaggio. */
-  async wardrobe(current, list, preview) {
+  async wardrobe(current, list, preview, heading = ['Change clothes', 'ਕੱਪੜੇ ਬਦਲੋ']) {
     const COLORS = ['#8fb0cc', '#f1ede2', '#7a1022', '#16264f', '#0f5a3c', '#d9a521', '#c4517a', '#2b2b2e']; let { outfit, cloth } = current;
-    const root = $('dastar'), go = $('d-go'), title = $('d-title').textContent; root.hidden = false; this.talking = true; $('d-title').textContent = tr(['Change clothes', 'ਕੱਪੜੇ ਬਦਲੋ']); $('d-track').hidden = true; $('d-step').textContent = ''; go.textContent = tr(['Wear it', 'ਪਾ ਲਵੋ']);
+    const root = $('dastar'), go = $('d-go'), title = $('d-title').textContent; root.hidden = false; this.talking = true; $('d-title').textContent = tr(heading); $('d-track').hidden = true; $('d-step').textContent = ''; go.textContent = tr(['Wear it', 'ਪਾ ਲਵੋ']);
     const draw = () => {
       $('d-style').replaceChildren(...list.map(([k, n]) => { const b = document.createElement('button'); b.textContent = tr(n); b.className = k === outfit ? 'sel' : ''; b.onclick = () => { outfit = k; draw(); }; return b; }));
       $('d-color').replaceChildren(...COLORS.map((c, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', `${tr(['Colour', 'ਰੰਗ'])} ${i + 1}`); b.style.background = c; b.className = c === cloth ? 'sel' : ''; b.onclick = () => { cloth = c; draw(); }; return b; }));

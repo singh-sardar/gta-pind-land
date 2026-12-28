@@ -6,7 +6,9 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Walk without the limp; marks above the characters a mission needs
+- [ ] Saves: overwrite and delete, with a confirmation
+- [ ] Progress page in the menu, with the completion percentage
+- [ ] Talk to anyone in the pind: a large set of dialogues and little scenes, different every time
 
 ## To do
 
@@ -55,9 +57,12 @@ Updated with every push. `main` only holds playable versions.
 
 ### World
 - [ ] Better watering movement, pedals that turn on the cycle
+- [ ] Loose clothes: kurta, chadra, suit and chunni hang free from the body and move with the wind, the walk and the ride
 - [ ] Clothes shop with more classic and western wear (jackets, sweaters, shawls)
 - [ ] Manja in the house, courtyards and at the motor: sit and sleep
 - [ ] Repair damaged walls and vehicles
+- [ ] Bigger pind: at least 3 times larger, with more mohallas, lanes, houses, fields and people, still smooth
+- [ ] Nanke da pind (mother's village): a second village to visit, unlocked after a special mission to go to the nanke
 - [ ] More of Punjab to explore beyond the nehr
 
 ### Polish
@@ -69,6 +74,9 @@ Updated with every push. `main` only holds playable versions.
 ## Done
 
 - [x] Day and night cycle: clock and day counter, amrit vela, sunrise, midday, evening and starry night, all saved; sleep on the manji until dawn
+- [x] Walk, jog and run without the limp: left and right steps are now equal
+- [x] Marks above the characters a mission needs
+- [x] The woman no longer wears a pagg: at the mirror she chooses the suit and sets her chunni
 - [x] Gurdwara Sahib you can walk into: parikrama, darbar hall with the sangat, langar hall; serve langar, wash dishes, eat in the pangat; sewa is never paid
 - [x] Separate volumes in the settings: nature, music, path, vehicles, steps and effects
 - [x] Gatka as a skill: after the lessons, G takes out the soti, then the talwar; click to strike, Q to guard, never against people or animals

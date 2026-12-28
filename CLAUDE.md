@@ -14,7 +14,7 @@ The goal is to live a peaceful life: explore the pind and Punjab, do kheti bari,
 ## Workflow
 
 - After every finished goal or feature: run short tests of that feature only, then push to `main`. Full checks (`npm test`, starting the game) come before a release.
-- Work in macro sessions: the main session plans, integrates, tests and pushes; independent parts run in parallel sub-sessions with subagents. Each subagent owns its own files, and only the main session uses git.
+- Work in macro sessions: development always goes to subagents in parallel sessions; the main session only plans, assigns, merges, tests and pushes. Each subagent owns its own files, and only the main session uses git.
 - `main` only holds playable versions: the game must start before every push.
 - Before starting work: put it under "In progress" in `ROADMAP.md` and push. When finished: move it to "Done" and push.
 - Release: `npm version minor`, then `git push --follow-tags`.

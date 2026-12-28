@@ -403,7 +403,10 @@ def sheets(clips, out, w=190, h=300, k=8):
 CLIPS = {}
 def clip(f): CLIPS[f.__name__] = f; return f
 def gait(c, **k): return left0(ground(c, **k))
-def mocap(f, wide=.3, lo=.55, hi=1.5, target=0., **k): c = cycle(cmu(f, wide), lo, hi, target=target, **k); return gait(fingers(c, .8) if lo < .7 else c, v=c.v)
+def even(c):
+    """passo destro = passo sinistro: media fra il ciclo e il suo specchio mezzo giro dopo (le registrazioni zoppicano: un piede appoggia piu' a lungo)"""
+    v = c.v; c.p[:, 0] -= c.p[:-1, 0].mean(); m = mirror(c); m.loop = True; r = mix(c, m.at(np.arange(c.n)+(c.n-1)/2), .5); r.loop = True; r.v = np.array([0., v[1], v[2]]); r.q[-1], r.p[-1] = r.q[0], r.p[0]; return r
+def mocap(f, wide=.3, lo=.55, hi=1.5, target=0., **k): c = cycle(cmu(f, wide), lo, hi, target=target, **k); c = c if target is None else even(c); return gait(fingers(c, .8) if lo < .7 else c, v=c.v)
 def still(c, **k): return ground(c, v=(0, 0, 0), **k)
 def cached(f):
     m = {}
@@ -482,12 +485,12 @@ def jog(): return mocap('104_04')
 def run(): return mocap('104_37')
 @clip
 def walk_f():
-    c = cycle(cmu('137_24', wide=.1), .75, 1.5); w = walk_(); w = w.at(np.linspace(0, w.n-1.0001, c.n)); c = left0(ground(c, v=c.v)); c = mix(c, w, 1, kids('clavicle_l')+kids('clavicle_r')); c.loop = True; W, X = c.fk()
+    c = even(cycle(cmu('137_24', wide=.1), .75, 1.5)); w = walk_(); w = w.at(np.linspace(0, w.n-1.0001, c.n)); c = left0(ground(c, v=c.v)); c = mix(c, w, 1, kids('clavicle_l')+kids('clavicle_r')); c.loop = True; W, X = c.fk()
     for s, k in (('l', 1), ('r', -1)): c.turn('upperarm_'+s, eul(z=3*k)); c.turn('lowerarm_'+s, eul(x=-9)); c.turn('hand_'+s, eul(z=8*k))
     c.q[-1], c.p[-1] = c.q[0], c.p[0]; st = c.resize(1.067); return gait(st)
 @clip
 def jog_f():
-    c = cycle(cmu('104_04', wide=0), .55, 1.2); c.turn('pelvis', eul(y=4*osc(c.n, 1, .1), z=2.5*osc(c.n, 1, .3))); c.turn('spine_02', eul(y=-6*osc(c.n, 1, .1), z=-3*osc(c.n, 1, .3), x=-3))
+    c = even(cycle(cmu('104_04', wide=0), .55, 1.2)); c.turn('pelvis', eul(y=4*osc(c.n, 1, .1), z=2.5*osc(c.n, 1, .3))); c.turn('spine_02', eul(y=-6*osc(c.n, 1, .1), z=-3*osc(c.n, 1, .3), x=-3))
     for s, k in (('l', 1), ('r', -1)): c.turn('upperarm_'+s, eul(z=-5*k)); c.turn('lowerarm_'+s, eul(x=-12)); c.turn('hand_'+s, eul(x=14))
     v = c.v; return gait(fingers(c, .45), v=v)
 @clip

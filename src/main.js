@@ -239,10 +239,17 @@ const HELLO = [['“Sat Sri Akal ji! How are the crops?”', '“ਸਤਿ ਸ�
 let target = null;
 const OUTFITS = who === 'f' ? [['outfit_suit', ['Punjabi suit', 'ਪੰਜਾਬੀ ਸੂਟ']], ['outfit_phulkari', ['Phulkari', 'ਫੁਲਕਾਰੀ']]] : [['outfit_kurta', ['Kurta pajama', 'ਕੁੜਤਾ ਪਜਾਮਾ']], ['outfit_waistcoat', ['Kurta and waistcoat', 'ਕੁੜਤਾ ਤੇ ਜਾਕਟ']], ['outfit_chadra', ['Kurta chadra', 'ਕੁੜਤਾ ਚਾਦਰਾ']], ['outfit_shirt', ['Shirt and jeans', 'ਕਮੀਜ਼ ਤੇ ਜੀਨਜ਼']]];
 const wear = (o, c) => dress(player, OUTFITS.some(([k]) => k === o) ? o : OUTFITS[0][0], c);
+/** Colore della chunni sul capo (col completo punjabi; la phulkari copre già la testa). */
+const drape = c => c && player.body.traverse(o => { if (o.isMesh && o.material.name === 'cloth_chunni') o.material.color.set(c); });
 async function wardrobe() {
   g.dressing = true;
   mode = 'mirror'; showBody(true); const sp = g.spots.mirror; player.pos.set(sp.x, 0, sp.z); player.root.rotation.y = sp.face; player.play('idle'); document.exitPointerLock?.();
-  Object.assign(save, await ui.wardrobe({ outfit: OUTFITS.some(([k]) => k === save.outfit) ? save.outfit : OUTFITS[0][0], cloth: save.cloth }, OUTFITS, wear)); mode = 'walk'; g.dressing = false; showBody(!firstPerson); audio.ui('good');
+  Object.assign(save, await ui.wardrobe({ outfit: OUTFITS.some(([k]) => k === save.outfit) ? save.outfit : OUTFITS[0][0], cloth: save.cloth }, OUTFITS, wear));
+  if (who === 'f' && save.outfit !== 'outfit_phulkari') {
+    save.chunni = (await ui.wardrobe({ outfit: 'chunni', cloth: save.chunni ?? '#c4517a' }, [['chunni', ['Chunni', 'ਚੁੰਨੀ']]], (o, c) => drape(c), ['Set your chunni', 'ਚੁੰਨੀ ਸੰਵਾਰੋ'])).cloth;
+    if ('tie_dastar' in clipsKnown) { player.play('tie_dastar', 0.3); await new Promise(r => setTimeout(r, 2600)); player.play('idle', 0.5); }   // le mani sistemano il velo sul capo
+  }
+  mode = 'walk'; g.dressing = false; showBody(!firstPerson); audio.ui('good');
   if (!(who === 'f' && quests.emit('dastar'))) g.persist();
 }
 /** Mentre leghi: sotto la patka, le braccia girano attorno alla testa finché non finiscono i lar; poi la dastar scelta. */
@@ -554,13 +561,24 @@ function navigate(dt) {
   if (!nav || (navT -= dt) > 0) return; navT = 0.5; plan();
   if (path && Math.hypot(path.pts.at(-1)[0] - here().x, path.pts.at(-1)[1] - here().z) < 6) { nav = path = null; ui.toast(t(['You have arrived.', 'ਪਹੁੰਚ ਗਏ।'])); }
 }
+/* Segno sopra la testa di chi serve alla missione: rombo dorato col punto esclamativo, sempre leggibile da lontano. */
+const mark = (() => {
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 128; x.translate(64, 64); x.rotate(Math.PI / 4); x.fillStyle = '#2a1c05'; x.fillRect(-42, -42, 84, 84); x.fillStyle = '#f2b52a'; x.fillRect(-36, -36, 72, 72); x.rotate(-Math.PI / 4); x.fillStyle = '#2a1c05'; x.font = 'bold 66px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('!', 0, 4);
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); m.visible = false; m.name = 'mission_mark'; scene.add(m); return m;
+})(), headAt = new THREE.Vector3();
+const wanted = () => g.gatka?.on || quests.busy || jobStop(save.job) ? null : g.npc[quests.step.on];
 function hud(dt) {
   navigate(dt); working(dt);
-  const at = goal(), p = player.pos;
+  const at = goal(), p = player.pos, who = wanted(); let marked = false; mark.visible = !!who;
+  if (who) {
+    let head = null; who.root.traverse(o => { if (o.name === 'head') head ??= o; }); if (head) head.getWorldPosition(headAt); else headAt.copy(who.pos).setY(who.pos.y + 1.7);
+    const far = headAt.distanceTo(camera.position), k = THREE.MathUtils.clamp(far * 0.065, 0.34, 2.6); mark.scale.setScalar(k); mark.position.set(headAt.x, headAt.y + 0.42 + k / 2 + Math.sin(performance.now() / 420) * 0.04, headAt.z);
+    mark.visible = far < 25; marked = mark.visible && Math.abs(v3.copy(mark.position).project(camera).x) < 0.95 && v3.z < 1;   // da vicino basta il segno: via la freccia sullo schermo
+  }
   if (at) {
     const d = Math.hypot(at.x - p.x, at.z - p.z); v3.set(at.x, 2.35, at.z).project(camera); const behind = v3.z > 1;
     let x = (v3.x * 0.5 + 0.5) * innerWidth, y = (-v3.y * 0.5 + 0.5) * innerHeight; if (behind) { x = innerWidth - x; y = innerHeight - 90; }
-    ui.marker(...(d < 2.6 ? [null] : [THREE.MathUtils.clamp(x, 40, innerWidth - 40), THREE.MathUtils.clamp(y, 150, innerHeight - 90), d]));
+    ui.marker(...(d < 2.6 || marked ? [null] : [THREE.MathUtils.clamp(x, 40, innerWidth - 40), THREE.MathUtils.clamp(y, 150, innerHeight - 90), d]));
   } else ui.marker(null);
   if ((mapT -= dt) < 0) { mapT = 0.05; ui.map(p.x, p.z, heading(), at, path); }
 }
@@ -583,7 +601,7 @@ async function init() {
   const hv = (x, z) => toWorld(PLACES.haveli, x, z);
   g.spots = { bebe: hv(-6, 4.4), mirror: { ...hv(-3.4, -1.75), face: Math.PI / 2 }, almirah: hv(-5, -1.5), bed: hv(2.6, -1.75), shed: hv(6, 2.7), shedAngle: Math.PI, gate: hv(0, 9), starter: toWorld(PLACES.motor, -0.6, 2.1), tank: toWorld(PLACES.tubewell, 0, 0), gurdwara: toWorld(PLACES.gurdwara, 0, -1.6), shop: toWorld(PLACES.shop, 0, 2.6), mistri: hv(3.4, 10.4) };
   player = new Player(who === 'f' && has('player_f') ? 'player_f' : 'player', scene); const st = hv(0, 2); player.pos.set(save.at?.[0] ?? st.x, 0, save.at?.[1] ?? st.z); player.root.rotation.y = Math.PI / 2;
-  setDastar(player, save.style, save.color); wear(save.outfit, save.cloth); setFirstPerson(firstPerson);
+  if (who === 'f') drape(save.chunni); else setDastar(player, save.style, save.color); wear(save.outfit, save.cloth); setFirstPerson(firstPerson);
   hand = player.bone(/hand.*r$|r.*hand$/i);
   const npc = (k, src, x, z, a, anim) => { const n = g.npc[k] = new Actor(cast(src), scene); n.pos.set(x, floorAt(x, z), z); n.root.rotation.y = a; n.play(anim, 0); return n; };
   npc('bebe', 'bebe', g.spots.bebe.x, g.spots.bebe.z, 1.2, 'idle').turns = true;
