@@ -64,6 +64,80 @@ Nothing right now.
 - [ ] Nanke da pind (mother's village): a second village to visit, unlocked after a special mission to go to the nanke
 - [ ] More of Punjab to explore beyond the nehr
 
+### Fixes from playing
+- [ ] The manja in your kothi sticks into the wall, and you sit in the middle of it: sit on its side, like on a real manja
+- [ ] Rename "silai" to "baaj" and hold a baaj while you use it
+- [ ] When you tie a dastar, parna and the like, the cloth is in your hands during the movements
+- [ ] Kahi: hold it in your hands while you use it in the khet; it pops in and out while you walk around the khet, and the prompt says "dig"
+- [ ] The car horn has no sound
+- [ ] NPCs change clothes when you come close: they should not
+- [ ] Trees and plants load only when you are already near: load them earlier
+- [ ] The rope of Rani and the other animals is held in your hand, not tied to your back, and has a set length
+- [ ] On the bullet the rider looks like he is flying in turns: better riding feel and lean
+- [ ] Got stuck between vehicles, walls and people: push people aside gently; they step away and complain
+
+### Controls
+- [ ] A button to stop an activity and leave it, like cancelling
+- [ ] Look behind you
+- [ ] Buttons to start and stop the music
+- [ ] Climb steps, jump over walls, climb on top of things
+- [ ] Drifting with vehicles
+- [ ] Press any vehicle into use that you find around the map (with the light consequences already planned)
+- [ ] Map markers to find your own vehicles again
+- [ ] A torch to carry and switch on at night
+- [ ] Pressing a button in the world plays the action: the arm reaches out and presses
+
+### Pagg and dastar
+- [ ] Morni, Patiala Shahi and Wattan Wali paggs: lines on one side, plain on the other, as real ones usually are; study reference photos and remake the models
+- [ ] All colours for the dastar, with a colour picker
+
+### Exploring
+- [ ] Your kothi can be explored inside
+- [ ] Random houses, places and shops (hattian) around the pind can be explored inside
+
+### Kheti and the khet
+- [ ] More realistic soil when you work the fields: tilled, workable, ready to sow (ask a game dev expert agent how)
+- [ ] Dust, work and mud in the field look more realistic
+- [ ] Field map while you farm: only the field, the percent covered, robot vacuum style view of where to go and what is done, with checkpoints
+- [ ] When the khet is sown, birds like gulls come to eat the worms
+- [ ] Sometimes the tractor gets stuck (fasna) in the khet
+- [ ] Watering: water flows in the khala from the source, along paths you shape with the kahi; build and repair the battan, a batt can break; realistic water
+- [ ] Vehicles in a khet damage the crop, and handle differently by soil and by how wet it is
+- [ ] Grass and crop eaten by cows and other animals visibly disappear
+- [ ] Mission: kaddu time
+
+### Physics and collisions
+- [ ] Every object has its own collision: you bump into walls, big trees stop you, grass and small things get flattened, things on the edge fall when hit (ask a game dev expert agent for techniques and tools: rigid bodies, collision layers, physics engine)
+- [ ] Vehicles and people: people jump aside or fall and get up, complain, and your reputation drops; animals dodge at the last moment; nobody is ever hurt
+
+### Realism, with a game dev expert agent
+Each item: ask a game dev expert agent which techniques and tools to use (Blender included), in technical terms, then follow its advice.
+- [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
+- [ ] Bodies have weight and volume, not a skeleton under empty skin
+- [ ] Realistic clothes and cloth everywhere in the game
+- [ ] Weather: more realistic
+- [ ] Water at the motor with realistic waves
+- [ ] The sun moves and the light changes through the day
+- [ ] Lightning
+- [ ] Shower at the motor done for real: movements, wet clothes, soap and other actions while you shower, real water sound
+- [ ] Render only what is visible; far things are simplified and get detailed as you come close, without the player noticing (LOD, culling)
+- [ ] Free memory from what the game no longer needs, so it stays smooth
+
+### Sound
+- [ ] Many more nature sounds with variations, more dynamic, changing with the weather
+- [ ] Realistic horns, different per vehicle, and realistic animal sounds
+- [ ] Spoken voices for the people, not just written text
+- [ ] Lots of free Punjabi songs and kirtan, on the phone and in vehicles
+
+### People and life
+- [ ] Names for the main characters, and cutscenes made from gameplay
+- [ ] NPCs live their own small lives with small activities: they do not always stand in one place
+- [ ] Some NPCs give you extra missions
+- [ ] Earn money with many different activities
+- [ ] Before the gurdwara you must take off your shoes, wash your hands and cover your head
+- [ ] Jaggo mission with men, women and children singing and dancing, walking naturally, music, and boliyan you can sing: a lively crowd, not a still scene
+- [ ] Gatka progress: keep learning new moves and new shastar; more realistic clashes and impact during learning
+
 ### Polish
 - [ ] Bhangra and gidha with more steps
 - [ ] Punjabi dialogue written for the woman character
