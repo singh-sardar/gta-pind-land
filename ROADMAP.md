@@ -7,6 +7,7 @@ Updated with every push. `main` only holds playable versions.
 ## In progress
 
 - [ ] Vehicles and traffic: light in the pind, busier between the fields and on the main road; sugarcane trolleys, buses, tempu, rikshaw, trucks
+- [ ] Weather that changes from day to day: morning fog, haze, clouds, rain, thunderstorms, dusty wind
 - [ ] Talk to anyone in the pind: a large set of dialogues and little scenes, different every time
 
 ## To do
