@@ -38,6 +38,13 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Hola Mohalla style gathering: gatka displays, horse riding, langar and sewa
 - [ ] Sewa missions at the gurdwara: joda ghar, washing dishes, cooking langar; never paid
 
+### Day and night, the rhythm of the pind
+- [ ] Day and night cycle with a calendar: amrit vela, sunrise, midday heat, evening, night with stars and lamps; the time and day are saved
+- [ ] The pind lives by the clock: milking and tea at dawn, school and fields by day, sath in the afternoon, cattle coming home, rehras and dinner in the evening, manjas on the roof in summer
+- [ ] Path from the gurdwara loudspeakers, heard louder or softer with distance: Japji Sahib at dawn, Rehras Sahib at sunset, Kirtan Sohila at night
+- [ ] Recordings for the path: the voice of Bhai Tarlochan Singh Ji is the wish, but only with permission from the rights holder; otherwise a freely licensed recording
+- [ ] Sleep and wake up at a chosen time; missions tied to the time of day
+
 ### Traffic and vehicles
 - [ ] Traffic engine: vehicles of every kind driving on their own, with right of way, overtaking, stops and queues; lighter or heavier traffic by road and hour
 - [ ] Punjab Roadways style buses, tempu, rikshaw, trucks, tractors with trolleys, scooters, bicycles
