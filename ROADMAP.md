@@ -6,7 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-Nothing right now.
+- [ ] Gurdwara loudspeakers: path at dawn, sunset and night
 
 ## To do
 
