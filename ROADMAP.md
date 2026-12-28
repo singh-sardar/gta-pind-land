@@ -6,7 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-Nothing right now.
+- [ ] Paid jobs you can repeat: morning milk round and deliveries around the pind
 
 ## To do
 
@@ -18,7 +18,7 @@ Nothing right now.
 - [ ] Many more dialogues and interactions with every NPC, with choices that matter
 
 ### Missions and dialogue
-- [ ] Missions to earn money: day work in the fields, milk round, deliveries, tractor work for neighbours, mandi trips
+- [ ] More ways to earn: day work in the fields, tractor work for neighbours, mandi trips
 - [ ] Jaikara: call "Bole So Nihal" and the crowd answers "Sat Sri Akal", at gatherings and in missions
 - [ ] Shiromani Akali Dal mission: a peaceful gathering with the jaikara, flags, langar and sewa; no real politicians shown
 - [ ] Kisan morcha mission: tractor trolley convoy, langar on the road, nights at the camp, peaceful protest
