@@ -6,7 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-Nothing right now.
+- [ ] Gurdwara Sahib you can walk into: parikrama, langar hall, darbar hall, sewa; separate volume settings
 
 ## To do
 
