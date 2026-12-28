@@ -297,7 +297,8 @@ function hands(dt, busy) {
   act = Math.max(0, act - dt); const p = player.pos, r = player.root.rotation.y, fx = Math.sin(r), fz = Math.cos(r);
   if (held) carryPose(held, dt, r);
   if (busy || g.carrying || g.leading || sitting) return;
-  if (g.spar.on && keys.has('KeyQ') && act <= 0) { player.play(clip('block', 'idle')); act = 0.05; g.blocking = true; } else g.blocking = keys.has('KeyQ') && g.blocking;
+  const G = g.gatka; if (pressed.has('KeyG') && act <= 0 && !held && !G.on && !g.spar.on) G.draw(); const armed = G.out && !held && !g.spar.on;
+  if (armed && keys.has('KeyQ') && act <= 0) { G.guard(player); act = 0.05; } else if (g.spar.on && keys.has('KeyQ') && act <= 0) { player.play(clip('block', 'idle')); act = 0.05; g.blocking = true; } else g.blocking = keys.has('KeyQ') && g.blocking;
   if (pressed.has('KeyX') && act <= 0 && !held) { crouch = !crouch; const n = clip(crouch ? 'squat_down' : 'squat_up'); if (n && vel < 0.3) { const c = crouch; g.hold(1.2 / 1.5, n); player.speed(1.5); crouch = c; } }
   if (pressed.has('KeyF')) {
     if (lifting) return;
@@ -306,10 +307,11 @@ function hands(dt, busy) {
   }
   if (pressed.has('Hit') && act <= 0 && !lifting) {
     if (held) { held.held = false; movers.add(held.body); held.body.x = held.pos.x; held.body.z = held.pos.z; const k = Math.min(held.k.m * 6.5, 95); held.shove(fx * k, k * 0.35, fz * k); held = null; act = 0.4; audio.swish(); return; }
+    if (armed) { act = 0.78; blow = G.cut(player); return; }
     act = 0.7; const n = clip(['punch_l', 'punch_r', 'kick'][(hands.n = ((hands.n ?? -1) + 1) % 3)], 'work'); player.play(n, 0.08); blow = 0.3; audio.swish();
   }
   if (blow !== null && (blow -= dt) <= 0) {
-    blow = null; const c = inFront(p.x, p.z, r, 1.05, me), o = c?.ref; if (!o) return;
+    blow = null; const c = inFront(p.x, p.z, r, armed ? 1.45 : 1.05, me), o = c?.ref; if (armed) return G.land(o, fx, fz); if (!o) return;
     if (o.thing) o.hit(fx, fz, 26); else if (o.spar) o.spar.hurt(); else if (o.person) o.person.scold = 3, audio.hit(240, 0.9, 0.3, 0.1); else if (o.wall) audio.hit(300, 1, 0.3, 0.08); else if (o.animal) audio.moo(); else audio.hit(500, 1, 0.3, 0.08);
   }
 }
@@ -517,7 +519,7 @@ function tick(dt) {
       if (ui.talking || quests.busy || still > 0) ui.prompt(''); else if (sitting) ui.prompt('E', t(['Stand up', 'ਉੱਠੋ'])); else if (g.spar.on) ui.prompt(''); else if (held) ui.prompt('F', t(['Put down (click to throw)', 'ਰੱਖੋ (ਸੁੱਟਣ ਲਈ ਕਲਿੱਕ)'])); else if (grab && !inField) ui.prompt('F', t(['Pick up', 'ਚੁੱਕੋ'])); else ui.prompt('E', target ? (typeof target.label === 'function' ? target.label() : t(target.label)) : inField ? t(save.season === 2 ? ['Hold to reap with the daati', 'ਦਾਤੀ ਨਾਲ ਵੱਢਣ ਲਈ ਦੱਬੀ ਰੱਖੋ'] : ['Hold to dig with the kahi and sow by hand', 'ਕਹੀ ਨਾਲ ਪੁੱਟਣ ਤੇ ਛੱਟਾ ਦੇਣ ਲਈ ਦੱਬੀ ਰੱਖੋ']) : '');
       if (target && !sitting && still <= 0 && pressed.has('KeyE')) target.act();
     } else { ui.prompt(''); if (mode === 'drive') drive(dt); else g.tractor.update(dt, { x: 0, y: 0 }); if (onBike()) riding(dt); else g.bike.update(dt, { x: 0, y: 0 }); }
-    g.spar.update(dt, g.blocking); g.gatka.update(dt, camera.position, pressed); g.things.update(dt); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.body ??= person(n); n.body.x = n.pos.x; n.body.z = n.pos.z; }
+    g.spar.update(dt, g.blocking); g.gatka.update(dt, camera.position, pressed); g.things.update(dt); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.solid ??= person(n); n.solid.x = n.pos.x; n.solid.z = n.pos.z; }
     runLater(dt); g.explore.update(dt, player.pos, g.tractor); if (pressed.has('KeyJ') && !ui.talking && !quests.busy) g.explore.journal();
     if (mode === 'bath') { bathing -= dt; if (Math.random() < dt * 1.4) audio.splash(); if (bathing <= 0) { bathing = 0; mode = 'walk'; showBody(!firstPerson); player.pos.copy(g.before); player.play('idle'); ui.toast(t(['Fresh as a morning field.', 'ਤਾਜ਼ਾ-ਤਾਜ਼ਾ!'])); } }
     if (g.pump && g.farm.fraction('sow') > 0.5 && save.season === 0) { g.front += dt * 0.62; if (g.farm.flood(g.front)) ground.updateField(); }
@@ -529,6 +531,7 @@ function tick(dt) {
   herd.update(dt, playing ? player.pos : null, camera, w);
   for (const q of TEA) if (q.hand && hand) gripCup(q.cup, THREE.MathUtils.smoothstep(hand.getWorldPosition(v3).y - player.pos.y, 1.05, 1.35));
   if (g.carrying && hand) gripCup(glass, 0);
+  g.gatka.hold(player, playing && mode === 'walk' && !held && !g.carrying && !g.leading && !g.tool && !sitting && !save.job && !g.spar.on && (still <= 0 || /^(gatka|stick)/.test(player.current)));
   if (playing) moveCamera(dt); else titleCamera(dt);
   haze.position.copy(camera.position); village.update(dt, time, w.rain, day); forest.update(camera); crops.update(camera);
   const bani = audio.path(save.clock, Math.hypot(camera.position.x - PLACES.gurdwara.x, camera.position.z - PLACES.gurdwara.z), playing);

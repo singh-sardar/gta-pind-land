@@ -6,7 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Gatka as a skill: after the lessons, use soti and talwar whenever you like (art, never against people)
+Nothing right now.
 
 ## To do
 
@@ -69,6 +69,8 @@ Updated with every push. `main` only holds playable versions.
 ## Done
 
 - [x] Day and night cycle: clock and day counter, amrit vela, sunrise, midday, evening and starry night, all saved; sleep on the manji until dawn
+- [x] Gatka as a skill: after the lessons, G takes out the soti, then the talwar; click to strike, Q to guard, never against people or animals
+- [x] Main characters are solid: you no longer walk through them
 - [x] Gurdwara loudspeakers: Japji Sahib at dawn (free recording), softer with distance, own volume setting
 - [x] Nihang chhauni north-west of the gurdwara: eight Singhs in bana and dumalla, two always training
 - [x] Mission "Learn gatka": footwork, soti drill to the beat, friendly display with the ustad; can be replayed

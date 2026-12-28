@@ -62,7 +62,7 @@ export const HOLD = { l: [[0.05, 0.994, -0.099], [0.592, 0.05, 0.804], -1], r: [
 /*  Controller del giocatore: idle, camminata, trotto e corsa sono un'unica miscela guidata dalla velocità,
     con i passi in fase, più correzioni procedurali sulle ossa (inclinazione, sguardo, atterraggio). */
 const GAITS = [['idle', 0], ['walk', 1.386], ['jog', 3.365], ['run', 4.254]];   // m/s a cui i piedi non scivolano (anims.json)
-const ONCE = /^(jump|punch|kick|hit|fall|get_up|pickup|stand_up|sit_down|squat_|stick|wave|drink|mount_|dismount_|put_down|lift|set_down|tie_dastar|walk_st)/;
+const ONCE = /^(jump|punch|kick|hit|fall|get_up|pickup|stand_up|sit_down|squat_|stick|gatka_|wave|drink|mount_|dismount_|put_down|lift|set_down|tie_dastar|walk_st)/;
 const E = new THREE.Euler(), QA = new THREE.Quaternion(), QB = new THREE.Quaternion(), QC = new THREE.Quaternion();
 export class Player extends Actor {
   constructor(name, scene) {

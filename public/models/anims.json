@@ -521,6 +521,22 @@
   "speed": 0,
   "loop": false
  },
+ "gatka_a": {
+  "duration": 1.1,
+  "speed": 0,
+  "loop": false,
+  "marks": {
+   "cut": 0.533
+  }
+ },
+ "gatka_b": {
+  "duration": 1.1,
+  "speed": 0,
+  "loop": false,
+  "marks": {
+   "cut": 0.533
+  }
+ },
  "dig": {
   "duration": 1.7,
   "speed": 0,

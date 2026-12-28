@@ -29,13 +29,30 @@ function carry(actor, o) {
 
 /** Fendente a due mani (k = velocità) oppure guardia: la posa iniziale del fendente, ferma col soti davanti al petto. */
 function pose(actor, k, fade = 0.12) { actor.play('stick_swing', fade); const a = actor.actions.stick_swing; if (k || a.timeScale) { a.time = 0; a.paused = false; } a.timeScale = k; }
+/** Talwar da dimostrazione: lama curva senza filo, elsa dorata. */
+function talwar(scene) {
+  const o = new THREE.Group(), s = new THREE.Shape(), P = (y, w) => 0.11 * (y / 0.76) ** 2 + w, N = 14; s.moveTo(P(0, 0.018), 0); for (let i = 1; i <= N; i++) s.lineTo(P(0.76 * i / N, i === N ? 0 : 0.018), 0.76 * i / N); for (let i = N - 1; i >= 0; i--) s.lineTo(P(0.76 * i / N, -0.018 * (1 - i / N * 0.4)), 0.76 * i / N);
+  const steel = new THREE.MeshStandardMaterial({ color: 0xd5dade, metalness: 0.95, roughness: 0.22 }), gold = new THREE.MeshStandardMaterial({ color: 0xc79a3a, metalness: 0.9, roughness: 0.35 });
+  const b = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.003, bevelEnabled: true, bevelThickness: 0.001, bevelSize: 0.001, bevelSegments: 1 }).translate(0, 0.19, -0.0015), steel), h = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.13, 10).translate(0, 0.12, 0), wrap);
+  o.add(b, h, new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.014, 0.022).translate(0, 0.187, 0), gold), new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.03, 0.01, 18).translate(0, 0.052, 0), gold), new THREE.Mesh(new THREE.SphereGeometry(0.013, 10, 8).translate(0, 0.04, 0), gold)); o.traverse(m => { m.castShadow = true; }); scene.add(o); return o;
+}
+/** Asse della mano destra, verso il pollice: da lì esce la lama. */
+function axis(actor, out) { palm(actor, 'r', A); return out.set(...HOLD.r[0]).applyQuaternion(Q).cross(D.set(...HOLD.r[1]).applyQuaternion(Q)).normalize(); }
+/** Quello che il giocatore porta con sé: a riposo il bastone poggia a terra e la spada guarda in basso. */
+function wield(p, o, sword) {
+  if (p.current === 'stick_swing') return carry(p, o);
+  if (/^gatka_/.test(p.current)) { axis(p, N); o.position.copy(A).addScaledVector(N, sword ? -0.12 : -0.2); }
+  else if (!sword && p.v < 0.4) return carry(p, o);
+  else { const a = p.root.rotation.y, f = sword ? 0.85 : 0.95, y = sword ? -0.52 : 0.22; palm(p, 'r', A); N.set(Math.sin(a) * f - Math.cos(a) * 0.12, y, Math.cos(a) * f + Math.sin(a) * 0.12).normalize(); o.position.copy(A).addScaledVector(N, sword ? -0.12 : -0.58); }
+  o.quaternion.setFromUnitVectors(UP, N); if (sword) o.rotateY(-Math.PI / 2 + p.root.rotation.y);
+}
 const swing = (n, k = 1) => pose(n, k), guard = n => pose(n, 0, 0.2);
 
 export class Gatka {
   constructor(scene, g) {
     this.g = g; this.c = spots.find(s => s.id === 'chhauni'); this.on = false; this.later = [];
     this.list = SINGHS.map(([x, z, a, anim, bana, dumalla]) => this.singh(scene, x, z, a, anim, bana, dumalla));
-    this.ustad = this.singh(scene, 0, -1.2, 0, 'idle', 'navy', 'navy'); this.mine = soti(scene); this.mine.visible = false;
+    this.ustad = this.singh(scene, 0, -1.2, 0, 'idle', 'navy', 'navy'); this.mine = soti(scene); this.mine.visible = false; this.sword = talwar(scene); this.sword.visible = false; this.out = null; this.combo = 0;
     const ring = c => { const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false })); m.visible = false; scene.add(m); return m; };
     this.ring = ring(0xffc040); this.goal = ring(0xffffff);
   }
@@ -47,12 +64,23 @@ export class Gatka {
     movers.add({ x: X, z: Z, r: 0.3, h: 1.75, ref: { person: n } }); return n;
   }
   at() { return this.ustad.pos; }
+  /** Dopo le lezioni: niente → soti → talwar → niente. */
+  draw() {
+    const g = this.g; if (!g.save.gatka) return ui.toast(t(['Learn gatka from the Nihang ustad first.', 'ਪਹਿਲਾਂ ਨਿਹੰਗ ਉਸਤਾਦ ਤੋਂ ਗਤਕਾ ਸਿੱਖ।'])); this.out = this.out === 'soti' ? 'talwar' : this.out ? null : 'soti'; audio.swish();
+    ui.toast(t(this.out === 'soti' ? ['Soti in hand. Click: strike, hold Q: guard.', 'ਹੱਥ ’ਚ ਸੋਟੀ। ਕਲਿੱਕ: ਵਾਰ, Q: ਰੋਕ।'] : this.out ? ['Talwar in hand. Click: cut, hold Q: guard.', 'ਹੱਥ ’ਚ ਤਲਵਾਰ। ਕਲਿੱਕ: ਵਾਰ, Q: ਰੋਕ।'] : ['Put away.', 'ਸਾਂਭ ਲਿਆ।']));
+  }
+  /** Un colpo della sequenza; ritorna quanti secondi mancano all'impatto. */
+  cut(p) { const list = this.out === 'soti' ? ['gatka_a', 'gatka_b', 'stick_swing'] : ['gatka_a', 'gatka_b'], n = list[this.combo++ % list.length]; p.play('idle', 0.05); p.play(n, 0.1); p.speed(1.35); audio.swish(); return 0.4; }
+  guard(p) { p.play('gatka_a', 0.15); const a = p.actions.gatka_a; a.time = 0; a.timeScale = 0; }
+  /** Cosa succede dove arriva il colpo: le cose si rompono, persone e animali no. */
+  land(o, fx, fz) { if (!o) return; if (o.person || o.spar || o.animal) return ui.toast(t(['“Gatka is never used against anyone.”', '“ਗਤਕਾ ਕਿਸੇ ’ਤੇ ਨਹੀਂ ਵਰਤੀਦਾ।”'])); if (o.thing) o.hit(fx, fz, 34); else audio.hit(this.out === 'soti' ? 620 : 2600, 5, 0.4, 0.09); }
+  hold(p, show) { this.sword.visible = show && this.out === 'talwar'; if (!this.on) this.mine.visible = show && this.out === 'soti'; if (this.sword.visible) wield(p, this.sword, true); else if (this.mine.visible && !this.on) wield(p, this.mine, false); }
   after(s, f) { this.later.push([s, f]); }
   clack(s = 0) { this.after(s, () => { audio.hit(1500, 5, 0.55, 0.06); audio.hit(620, 3, 0.4, 0.09); }); }
   title(k, text) { ui.quest(t(['Learn gatka', 'ਗਤਕਾ ਸਿੱਖ']), t(k), t(text)); }
   phase(q) { this.q = q; this.n = 0; this.good = 0; this.time = q.first ?? 1.8; return new Promise(r => { this.done = r; }); }
   async start() {
-    const g = this.g, u = this.ustad, learned = g.save.gatka; this.on = true; this.mine.visible = true; g.player.face(u.pos.x, u.pos.z); u.play('namaste'); g.hold(1.6, 'namaste');
+    const g = this.g, u = this.ustad, learned = g.save.gatka; this.on = true; this.out = null; this.mine.visible = true; g.player.face(u.pos.x, u.pos.z); u.play('namaste'); g.hold(1.6, 'namaste');
     try {
       if (!learned) {
         await ui.say([line('ustad', 'Waheguru Ji Ka Khalsa, Waheguru Ji Ki Fateh! Gatka sikhna ae?', 'Waheguru Ji Ka Khalsa, Waheguru Ji Ki Fateh! You want to learn gatka?', 'ਵਾਹਿਗੁਰੂ ਜੀ ਕਾ ਖ਼ਾਲਸਾ, ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ! ਗਤਕਾ ਸਿੱਖਣਾ ਏ?'), line('ustad', 'Pehlan pair, fer soti. Gatka gusse layi nahi, sehaj layi ae.', 'First the feet, then the stick. Gatka is not for anger, it is for calm.', 'ਪਹਿਲਾਂ ਪੈਰ, ਫਿਰ ਸੋਟੀ। ਗਤਕਾ ਗੁੱਸੇ ਲਈ ਨਹੀਂ, ਸਹਿਜ ਲਈ ਏ।')]);
@@ -64,8 +92,8 @@ export class Gatka {
       this.title(['The display', 'ਗਤਕੇ ਦਾ ਜੌਹਰ'], ['Gold ring: strike (click or E). Blue ring: guard (Q). Keep to the beat.', 'ਸੁਨਹਿਰੀ: ਵਾਰ (ਕਲਿੱਕ ਜਾਂ E)। ਨੀਲਾ: ਰੋਕ (Q)। ਤਾਲ ਨਾਲ ਚੱਲ।']); if (!await this.phase({ beats: DISPLAY, gap: 1.35 })) return;
       const s = score(this.good, DISPLAY.length); u.play('namaste'); g.hold(2, 'namaste');
       if (!s.pass) return void await ui.say([line('ustad', 'Koi gall nahi. Saah lai, te fer aa.', 'No matter. Take a breath, and come again.', 'ਕੋਈ ਗੱਲ ਨਹੀਂ। ਸਾਹ ਲੈ, ਤੇ ਫਿਰ ਆ।')]);
-      await ui.say([line('ustad', s.perfect ? 'Wah! Soti te saah ikk ho gaye.' : 'Shabaash! Hun tu vi khed sakda ain.', s.perfect ? 'Wah! Your stick and your breath became one.' : 'Well done! Now you can play too.', s.perfect ? 'ਵਾਹ! ਸੋਟੀ ਤੇ ਸਾਹ ਇੱਕ ਹੋ ਗਏ।' : 'ਸ਼ਾਬਾਸ਼! ਹੁਣ ਤੂੰ ਵੀ ਖੇਡ ਸਕਦਾ ਏਂ।'), line('ustad', 'Langar chhak ke jaayin.', 'Eat langar before you go.', 'ਲੰਗਰ ਛਕ ਕੇ ਜਾਈਂ।')]);
-      if (!learned) { g.save.gatka = 1; g.trust(5); g.persist(); }
+      await ui.say([line('ustad', s.perfect ? 'Wah! Soti te saah ikk ho gaye.' : 'Shabaash! Hun tu vi khed sakda ain.', s.perfect ? 'Wah! Your stick and your breath became one.' : 'Well done! Now you can play too.', s.perfect ? 'ਵਾਹ! ਸੋਟੀ ਤੇ ਸਾਹ ਇੱਕ ਹੋ ਗਏ।' : 'ਸ਼ਾਬਾਸ਼! ਹੁਣ ਤੂੰ ਵੀ ਖੇਡ ਸਕਦਾ ਏਂ।'), ...(learned ? [] : [line('ustad', 'Aah soti te talwar hun teri ae. Kamzor di raakhi layi, gusse layi kade nahi.', 'This soti and talwar are yours now. To protect the weak, never for anger.', 'ਆਹ ਸੋਟੀ ਤੇ ਤਲਵਾਰ ਹੁਣ ਤੇਰੀ ਏ। ਕਮਜ਼ੋਰ ਦੀ ਰਾਖੀ ਲਈ, ਗੁੱਸੇ ਲਈ ਕਦੇ ਨਹੀਂ।')]), line('ustad', 'Langar chhak ke jaayin.', 'Eat langar before you go.', 'ਲੰਗਰ ਛਕ ਕੇ ਜਾਈਂ।')]);
+      if (!learned) { g.save.gatka = 1; g.trust(5); g.persist(); ui.toast(t(['New skill: gatka. Press G for soti, again for talwar.', 'ਨਵਾਂ ਹੁਨਰ: ਗਤਕਾ। ਸੋਟੀ ਲਈ G ਦੱਬ, ਤਲਵਾਰ ਲਈ ਫਿਰ G।']), 7000); }
     } finally { this.on = false; this.q = null; this.mine.visible = this.ring.visible = this.goal.visible = false; ui.progress(null); g.restore(); }
   }
   end(ok) { const d = this.done; this.q = null; this.ring.visible = this.goal.visible = false; d(ok); }
@@ -79,7 +107,7 @@ export class Gatka {
     const u = this.ustad; u.face(p.pos.x, p.pos.z, this.on || Math.hypot(p.pos.x - u.pos.x, p.pos.z - u.pos.z) < 6 ? Math.min(1, dt * 5) : 0);
     if (this.q && !ui.talking) this.play(dt, p, u, pressed); else if (!this.q && !ui.talking && !/^namaste$/.test(u.current)) u.play('idle');
     if (!this.on && u.current === 'namaste' && !ui.talking) this.after(1.5, () => { if (!this.on) u.play('idle'); });
-    u.updateAt(dt, u.pos.distanceTo(cam)); for (const n of all) if (n.stick?.visible) carry(n, n.stick); if (this.mine.visible) carry(p, this.mine);
+    u.updateAt(dt, u.pos.distanceTo(cam)); for (const n of all) if (n.stick?.visible) carry(n, n.stick); if (this.on) carry(p, this.mine);
   }
   play(dt, p, u, pressed) {
     if (Math.hypot(p.pos.x - this.c.x, p.pos.z - this.c.z) > 12) { ui.toast(t(['You left the lesson.', 'ਤੂੰ ਪਾਠ ਛੱਡ ਗਿਆ।'])); return this.end(false); }
