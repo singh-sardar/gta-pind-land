@@ -13,7 +13,7 @@ A 3D game in third or first person: the life of a Sikh farmer, a Bhangal, in a p
 | ![A peacock fans its tail in the fog](docs/img/pavone.jpg) A peacock in the winter fog | ![The gurdwara](docs/img/gurdwara.jpg) Gurdwara Sahib |
 | ![The akhara](docs/img/akhara.jpg) The akhara | ![The old khuh](docs/img/khuh.jpg) The old khuh |
 
-What is there and what is coming: [ROADMAP.md](ROADMAP.md).
+What is there and what is coming: [ROADMAP.md](ROADMAP.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## Play
 
@@ -43,11 +43,11 @@ If the game stutters: Settings → Graphics → Smooth.
 | E | talk, use, climb on; hold in the field to work | F | pick up, put down; on the tractor, raise or lower the implement |
 | Click | strike, throw | Q | block |
 | X | squat | Space | jump, brake |
-| V | first or third person | G | hitch the implement |
+| V | first or third person | G | hitch the implement; on foot, soti and talwar once learned |
 | P | phone | M | map and navigator |
-| N | vehicle music | J | places journal |
-| H | horn | J | places discovered |
-| T | change the weather | Esc | pause and settings |
+| N | vehicle music | J | places discovered |
+| H | horn | Esc | pause and settings |
+| T | change the weather | | |
 
 ## Development version
 

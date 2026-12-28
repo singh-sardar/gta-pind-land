@@ -1,0 +1,45 @@
+# Changelog
+
+What changed in each release of Gta Pind Land. Newest first.
+
+## 0.4.0 · 2026-12-28
+
+### New
+- Gurdwara Sahib you can walk into: parikrama, darbar hall with the sangat, langar hall. Serve langar, wash dishes, eat in the pangat; sewa is never paid.
+- Gurdwara loudspeakers play Japji Sahib at dawn.
+- Nihang chhauni and the learn gatka mission. After it, gatka is your skill: G takes out the soti, then the talwar; click to strike, Q to guard. Never against people or animals.
+- Talk to anyone in the pind: 121 little scenes that follow hour, weather, season and progress.
+- First chapter of the road to sarpanch, with the trust of the pind.
+- Paid jobs: morning milk round and shop deliveries.
+- Full map (M) with navigation along the roads.
+- Marks above the characters a mission needs.
+- Day and night cycle with clock and calendar; sleep until dawn.
+- Different weather each day: morning fog, haze, clouds, rain, thunderstorms, dusty wind.
+- Three save slots you can load, overwrite and delete.
+- Progress page in the menu with the completion percentage.
+- Separate volumes for nature, music, path, vehicles, steps and effects.
+
+### Better
+- Walk, jog and run no longer limp.
+- Glass and tools are held in the hand; new movements for the kahi, sowing, reaping, lifting and jumping.
+- The woman no longer wears a pagg: at the mirror she chooses her suit and sets her chunni.
+- Main characters are solid: you no longer walk through them.
+
+### Known limits
+- Rehras Sahib and Kirtan Sohila are silent until there is a recording that can be shared.
+- Traffic is not in the game yet.
+- Not tested by hand on a Windows PC.
+
+## 0.3.0 · 2026-12-28
+
+- Realistic movement from motion capture: getting on and off vehicles, picking up, sitting on the manji, tying the dastar, bhangra.
+- Starting, stopping and turning on foot, squatting, digging, reaping, drinking chaa.
+
+## 0.2.0 · 2026-12-28
+
+- Man or woman, wardrobe with classic and western clothes, new faces.
+- Seven dastar styles in folded cloth.
+
+## 0.1.0 · 2026-12-28
+
+- First playable version: explorable pind in Doaba, farming, tractor, motorcycle, animals, weather, story up to the wedding, English and Punjabi.

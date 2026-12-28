@@ -17,4 +17,5 @@ The goal is to live a peaceful life: explore the pind and Punjab, do kheti bari,
 - Work in macro sessions: development always goes to subagents in parallel sessions; the main session only plans, assigns, merges, tests and pushes. Each subagent owns its own files, and only the main session uses git.
 - `main` only holds playable versions: the game must start before every push.
 - Before starting work: put it under "In progress" in `ROADMAP.md` and push. When finished: move it to "Done" and push.
+- Keep `CHANGELOG.md`: every release has its section there before the tag; it becomes the release notes.
 - Release: `npm version minor`, then `git push --follow-tags`.

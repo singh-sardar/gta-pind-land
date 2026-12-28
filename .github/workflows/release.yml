@@ -23,6 +23,7 @@ jobs:
       - run: npm test
       - run: npm run app
       - run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Gta Pind Land $GITHUB_REF_NAME" --notes-file ROADMAP.md || gh release view "$GITHUB_REF_NAME"
+          awk -v h="## ${GITHUB_REF_NAME#v} " '/^## /{on=index($0,h)==1;next} on' CHANGELOG.md > notes.md; test -s notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Gta Pind Land $GITHUB_REF_NAME" --notes-file notes.md || gh release view "$GITHUB_REF_NAME"
           shopt -s nullglob
           gh release upload "$GITHUB_REF_NAME" release/*.dmg release/*.exe --clobber
