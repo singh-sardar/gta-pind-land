@@ -174,8 +174,9 @@ let target = null;
 const OUTFITS = who === 'f' ? [['outfit_suit', ['Punjabi suit', 'ਪੰਜਾਬੀ ਸੂਟ']], ['outfit_phulkari', ['Phulkari', 'ਫੁਲਕਾਰੀ']]] : [['outfit_kurta', ['Kurta pajama', 'ਕੁੜਤਾ ਪਜਾਮਾ']], ['outfit_waistcoat', ['Kurta and waistcoat', 'ਕੁੜਤਾ ਤੇ ਜਾਕਟ']], ['outfit_chadra', ['Kurta chadra', 'ਕੁੜਤਾ ਚਾਦਰਾ']], ['outfit_shirt', ['Shirt and jeans', 'ਕਮੀਜ਼ ਤੇ ਜੀਨਜ਼']]];
 const wear = (o, c) => dress(player, OUTFITS.some(([k]) => k === o) ? o : OUTFITS[0][0], c);
 async function wardrobe() {
+  g.dressing = true;
   mode = 'mirror'; showBody(true); const sp = g.spots.mirror; player.pos.set(sp.x, 0, sp.z); player.root.rotation.y = sp.face; player.play('idle'); document.exitPointerLock?.();
-  Object.assign(save, await ui.wardrobe({ outfit: OUTFITS.some(([k]) => k === save.outfit) ? save.outfit : OUTFITS[0][0], cloth: save.cloth }, OUTFITS, wear)); mode = 'walk'; showBody(!firstPerson); audio.ui('good');
+  Object.assign(save, await ui.wardrobe({ outfit: OUTFITS.some(([k]) => k === save.outfit) ? save.outfit : OUTFITS[0][0], cloth: save.cloth }, OUTFITS, wear)); mode = 'walk'; g.dressing = false; showBody(!firstPerson); audio.ui('good');
   if (!(who === 'f' && quests.emit('dastar'))) g.persist();
 }
 async function mirror() {
@@ -339,7 +340,7 @@ function setFirstPerson(on) {
 function showBody(v) { player.body.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) { m.colorWrite = v; m.depthWrite = v; } }); }
 function moveCamera(dt) {
   if (mode === 'mirror') {
-    const r = player.root.rotation.y, h = 1.66; want.set(player.pos.x + Math.sin(r - 0.28) * 1.25, h + 0.06, player.pos.z + Math.cos(r - 0.28) * 1.25);
+    const r = player.root.rotation.y, full = g.dressing, h = full ? 1.02 : 1.66, d = full ? 2.7 : 1.25; want.set(player.pos.x + Math.sin(r - 0.28) * d, h + (full ? 0.25 : 0.06), player.pos.z + Math.cos(r - 0.28) * d);
     camera.position.lerp(want, Math.min(1, dt * 5)); look.lerp(new THREE.Vector3(player.pos.x - Math.cos(r) * 0.2, h, player.pos.z + Math.sin(r) * 0.2), Math.min(1, dt * 6)); camera.lookAt(look); snap = true; return;
   }
   const rideV = vehicle(), driven = mode === 'drive' || onBike();

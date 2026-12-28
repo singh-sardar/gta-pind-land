@@ -41,7 +41,7 @@ export const ui = {
 
   /** Minigioco della dastar. `preview(stile, colore)` aggiorna il modello. */
   async tieDastar(current, preview, sound) {
-    const STYLES = [['dastar_patiala', ['Patiala Shahi', 'ਪਟਿਆਲਾ ਸ਼ਾਹੀ']], ['dastar_morni', ['Morni', 'ਮੋਰਨੀ']], ['parna', ['Work parna', 'ਪਰਨਾ']]];
+    const STYLES = [['dastar_patiala', ['Patiala Shahi', 'ਪਟਿਆਲਾ ਸ਼ਾਹੀ']], ['dastar_morni', ['Morni', 'ਮੋਰਨੀ']], ['dastar_vattan', ['Vattan wali', 'ਵੱਟਾਂ ਵਾਲੀ']], ['dastar_amritsari', ['Amritsari', 'ਅੰਮ੍ਰਿਤਸਰੀ']], ['dastar_dumalla', ['Dumalla', 'ਦੁਮਾਲਾ']], ['parna', ['Work parna', 'ਪਰਨਾ']], ['patka', ['Patka', 'ਪਟਕਾ']]];
     const COLORS = [['#7a1022', ['Maroon', 'ਮੈਰੂਨ']], ['#16264f', ['Navy', 'ਨੇਵੀ']], ['#f2b705', ['Basanti', 'ਬਸੰਤੀ']], ['#c8431b', ['Orange', 'ਸੰਤਰੀ']], ['#0f5a3c', ['Bottle green', 'ਬੋਤਲੀ ਹਰਾ']], ['#d6336c', ['Rani pink', 'ਰਾਣੀ ਗੁਲਾਬੀ']], ['#1b1b1d', ['Black', 'ਕਾਲਾ']], ['#f3efe6', ['White', 'ਚਿੱਟਾ']], ['#4c8fb8', ['Sky blue', 'ਅਸਮਾਨੀ']]];
     const STEPS = [[['Pooni', 'ਪੂਣੀ'], ['Fold the cloth lengthwise, nice and tight.', 'ਕੱਪੜੇ ਦੀ ਲੰਬਾਈ ਵੱਲ ਕੱਸ ਕੇ ਤਹਿ ਲਾਓ।']], [['First larh', 'ਪਹਿਲਾ ਲੜ'], ['Start from the right and keep the tension.', 'ਸੱਜੇ ਪਾਸਿਓਂ ਸ਼ੁਰੂ ਕਰੋ, ਖਿੱਚ ਬਣਾਈ ਰੱਖੋ।']], [['Second larh', 'ਦੂਜਾ ਲੜ'], ['One finger higher than the first.', 'ਪਹਿਲੇ ਤੋਂ ਇੱਕ ਉਂਗਲ ਉੱਤੇ।']], [['Third larh', 'ਤੀਜਾ ਲੜ'], ['Keep the point centred on the forehead.', 'ਮੱਥੇ ’ਤੇ ਨੋਕ ਵਿਚਕਾਰ ਰਹੇ।']], [['Salai', 'ਸਲਾਈ'], ['Neaten the folds and cover the crown.', 'ਪੇਚ ਸੁਆਰੋ ਤੇ ਸਿਰ ਉੱਤੋਂ ਢਕੋ।']]];
     let { style, color } = current;

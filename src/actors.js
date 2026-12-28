@@ -123,16 +123,14 @@ export function dress(actor, outfit, color) {
   });
 }
 
-/** Dastar del giocatore: stile e colore. */
+/** Dastar del giocatore: stoffa modellata nello spazio dell'osso della testa, tinta con il colore scelto. */
 export function setDastar(actor, style, color) {
-  const mats = new Map(), key = n => { const m = /^(?:dastar_)?(patiala|morni|parna)/.exec(n ?? ''); return m && (m[1] === 'parna' ? 'parna' : `dastar_${m[1]}`); };
-  actor.body.traverse(o => {
-    const k = key(o.userData.name ?? o.name) ?? key(o.parent?.userData.name ?? o.parent?.name);
-    if (!k) return;
-    if (/_lod1/.test(o.name) || /_lod1/.test(o.parent?.name ?? '')) return;
-    o.visible = k === style; o.userData.off = !o.visible;
-    if (!o.isMesh) return;
-    const dye = x => { if (!x.name.startsWith('dastar_cloth')) return x; if (!mats.has(x)) { const c = x.clone(); mats.set(x, c); } const c = mats.get(x); c.color.set(color); return c; };
-    o.material = Array.isArray(o.material) ? o.material.map(dye) : dye(o.material);
-  });
+  const head = actor.bone(/^head$/); if (!head || !has(style)) return;
+  actor.body.traverse(o => { if (o.isMesh && !o.userData.worn && (/^dastar_/.test(o.name) || /^dastar_/.test(o.parent?.name ?? ''))) { o.visible = false; o.userData.off = true; } });
+  const c = new THREE.Color(color), light = c.r * 0.3 + c.g * 0.6 + c.b * 0.1 > 0.22, worn = actor.worn ??= {};
+  for (const k in worn) worn[k].visible = false;
+  for (const k of /^dastar_(?!dumalla)/.test(style) ? [style, 'fifty'] : [style]) {
+    const d = worn[k] ??= (o => { o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.userData.worn = true; m.castShadow = true; } }); head.add(o); return o; })(model(k).clone());
+    d.visible = true; d.traverse(m => { if (m.isMesh && /^dastar_/.test(m.material.name)) m.material.color.set(k !== 'fifty' ? color : light ? '#7a1022' : '#f2b705'); });   // fifty a contrasto
+  }
 }

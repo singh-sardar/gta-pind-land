@@ -11,7 +11,6 @@ Updated with every push. `main` only holds playable versions.
   - [ ] picking up and putting down a glass and tools
   - [ ] getting on and off the tractor, motorcycle and other vehicles
   - [ ] tying the dastar, layer by layer
-- [ ] New dastars in real cloth: Patiala Shahi, Morni, Vattan, Amritsari and dumalla
 
 ## To do
 
@@ -62,6 +61,7 @@ Updated with every push. `main` only holds playable versions.
 - [x] Weather that affects crops, volumetric light, reflections, cascaded shadows
 - [x] Nature sounds; music only from the phone, vehicles and the wedding
 - [x] English and Punjabi, settings, loading screen
+- [x] New dastars in folded cloth, seven styles: Patiala Shahi, Morni, Vattan, Amritsari, dumalla, parna, patka
 - [x] Choice of character, man or woman
 - [x] Steel almirah at home to change clothes and colours: kurta pajama, waistcoat, kurta chadra, shirt and jeans; Punjabi suit and phulkari
 - [x] New faces and skin for every villager

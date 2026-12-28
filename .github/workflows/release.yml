@@ -1,4 +1,4 @@
-# Un tag v* prova il gioco, crea gli installer su Mac e Windows e pubblica la release.
+# A v* tag tests the game, builds the Mac and Windows installers and adds each one to the release as soon as it is ready.
 name: Release
 on:
   push:
@@ -8,9 +8,13 @@ permissions:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run: { shell: bash }
+    env: { GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,21 +22,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run app
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.os }}
-          path: |
-            release/*.dmg
-            release/*.exe
-          if-no-files-found: error
-          compression-level: 0
-  publish:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: { sparse-checkout: ROADMAP.md, sparse-checkout-cone-mode: false }
-      - uses: actions/download-artifact@v4
-        with: { path: files, merge-multiple: true }
-      - run: gh release create "$GITHUB_REF_NAME" files/* --title "Gta Pind Land $GITHUB_REF_NAME" --notes-file ROADMAP.md
-        env: { GH_TOKEN: '${{ github.token }}' }
+      - run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Gta Pind Land $GITHUB_REF_NAME" --notes-file ROADMAP.md || gh release view "$GITHUB_REF_NAME"
+          shopt -s nullglob
+          gh release upload "$GITHUB_REF_NAME" release/*.dmg release/*.exe --clobber

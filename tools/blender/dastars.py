@@ -187,7 +187,8 @@ def mesh(name, parts, S0, hi=False, lod=0):
         if hi: x, y, w, h = p['px']; S, T = np.linspace(0, 1, max(8, w//2)), np.linspace(0, 1, max(8, h))
         elif lod: S, T = p.get('S1', p['S'][::3]), p.get('T1', p['T'][::2]); S = np.unique(np.r_[S, p['S'][-1]]); T = np.unique(np.r_[T, p['T'][-1]])
         else: S, T = p['S'], p['T']
-        P = ev(p, S, T, hi); sg = outsign(p, S0); N = gnorm(p, S, T, False, 6e-3)[0]*sg; a, b = len(T), len(S); u0, v0, uw, vh = uvrect(p); uu, vv = np.meshgrid(u0+S*uw, v0+T*vh); I = n0+np.arange(a*b).reshape(a, b); q = np.stack([I[:-1, :-1], I[:-1, 1:], I[1:, 1:], I[1:, :-1]], -1).reshape(-1, 4); q = q if sg > 0 else q[:, ::-1]
+        # lod: griglia rada, il telo va staccato dai larh
+        P = ev(p, S, T, hi); sg = outsign(p, S0); N = gnorm(p, S, T, False, 6e-3)[0]*sg; a, b = len(T), len(S); P = P+N*{'telo': .0035, 'capo': .0055}.get(p['name'], 0)*lod; u0, v0, uw, vh = uvrect(p); uu, vv = np.meshgrid(u0+S*uw, v0+T*vh); I = n0+np.arange(a*b).reshape(a, b); q = np.stack([I[:-1, :-1], I[:-1, 1:], I[1:, 1:], I[1:, :-1]], -1).reshape(-1, 4); q = q if sg > 0 else q[:, ::-1]
         V.append(P.reshape(-1, 3)); F.append(q); UV.append(np.stack([uu, vv], -1).reshape(-1, 2)); NR.append(N.reshape(-1, 3)); MI += [p.get('mat', 0)]*len(q); n0 += a*b
     V, F, UV, NR = map(np.vstack, (V, F, UV, NR)); me = bpy.data.meshes.new(name); me.from_pydata(V.tolist(), [], F.tolist()); me.uv_layers.new(name='UVMap').data.foreach_set('uv', UV[F.ravel()].ravel()); me.polygons.foreach_set('use_smooth', [True]*len(F)); me.polygons.foreach_set('material_index', MI); me.normals_split_custom_set_from_vertices(NR.tolist()); o = bpy.data.objects.new(name, me); bpy.context.collection.objects.link(o); return o
 def lerpgrid(A, S, T, s, t):
