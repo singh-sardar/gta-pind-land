@@ -6,7 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Movement review by an independent critic: lifting with two hands, jump landing, raised kahi, crouch walk, idle stance, namaste, clothes that do not clip
+Nothing right now.
 
 ## To do
 
@@ -55,7 +55,7 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Other new vehicles
 
 ### World
-- [ ] Better sowing and watering movements, pedals that turn on the cycle
+- [ ] Better watering movement, pedals that turn on the cycle
 - [ ] Clothes shop with more classic and western wear (jackets, sweaters, shawls)
 - [ ] Manja in the house, courtyards and at the motor: sit and sleep
 - [ ] Repair damaged walls and vehicles
@@ -70,6 +70,7 @@ Updated with every push. `main` only holds playable versions.
 ## Done
 
 - [x] Day and night cycle: clock and day counter, amrit vela, sunrise, midday, evening and starry night, all saved; sleep on the manji until dawn
+- [x] Trousers never show through the kurta or suit; tractor mirrors moved out of the driver's way; seeds fly when sowing
 - [x] Two-hand lifting, jump landing, kahi stroke, sowing while walking, a sheaf in hand when reaping, straighter idle, Sat Sri Akal
 - [x] Glass, kahi and daati held in the palm with closed fingers; steadier kahi stroke
 - [x] M opens the full map; vehicle music moved to N

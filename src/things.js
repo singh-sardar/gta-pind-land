@@ -51,7 +51,10 @@ class Batch {
   set(i, m) { for (const p of this.parts) { p.setMatrixAt(i, m); p.instanceMatrix.needsUpdate = true; } }
 }
 
+const GRAIN = [new THREE.SphereGeometry(0.009, 5, 4), new THREE.MeshStandardMaterial({ color: 0xd8b066, roughness: 0.8 })];
 export class Things {
+  /** Una manciata di semi lanciata a ventaglio. */
+  scatter(at, a) { for (let i = 0; i < 22; i++) { const o = new THREE.Mesh(...GRAIN), b = a + rnd(0.7), v = 1.8 + Math.random() * 1.6; o.position.copy(at); this.scene.add(o); this.chips.push({ o, v: new THREE.Vector3(Math.sin(b) * v, 0.5 + Math.random() * 0.9, Math.cos(b) * v), s: new THREE.Vector3(1, 1, 1), t: 21 }); } }
   constructor(scene) {
     this.scene = scene; this.chips = []; this.bricks = []; this.nb = 0; this.list = loose.filter(([t]) => has(t)).map(a => new Thing(this, ...a));
     this.debris = new Batch('debris_brick', 260, scene, { geometry: new THREE.BoxGeometry(0.23, 0.07, 0.11), material: new THREE.MeshStandardMaterial({ color: 0x9a4a30, roughness: 0.95 }) });

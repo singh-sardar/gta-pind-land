@@ -450,10 +450,10 @@ def make_kurta(tights, body, paj, name, c, J):
     for j in range(1, rows+1):
         z = zs[j]; sel = allp[np.abs(allp[:, 2]-z) < .025][:, :2]-[0, cy]; row = {}
         for i in range(n):
-            R[i] = max(R[i]+(.0015 if not slim else .0004), hull_r(sel, A[i])+(.010 if not slim else .007)); p = Vector((R[i]*math.cos(A[i]), cy+R[i]*math.sin(A[i]), z))
+            R[i] = max(R[i]+(.0015 if not slim else .0004), hull_r(sel, A[i])+(.018 if not slim else .011)); p = Vector((R[i]*math.cos(A[i]), cy+R[i]*math.sin(A[i]), z))
             k = 2 if (i in sl and z < zslit and c.get('slit', True)) else 1; vs = []
             for q in range(k):
-                v = bm.verts.new(p+Vector((0, (.002 if q else -.002)*(k-1), 0))); f = smooth(hipz+.10, hem+.06, z); lr = smooth(-.10, .10, p.x)
+                v = bm.verts.new(p+Vector((0, (.002 if q else -.002)*(k-1), 0))); f = smooth(hipz+.10, hipz-.12, z); lr = smooth(-.10, .10, p.x)
                 w = {'spine_01': max(0, .5*(1-smooth(zc, hipz+.05, z)))}; w['pelvis'] = (1-w['spine_01'])*(1-.86*f); r0 = (1-w['spine_01'])*.86*f
                 w['thigh_l'] = r0*lr; w['thigh_r'] = r0*(1-lr)
                 for g, x in w.items():

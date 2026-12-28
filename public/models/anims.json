@@ -541,12 +541,18 @@
  "sow_throw": {
   "duration": 1.6,
   "speed": 0,
-  "loop": true
+  "loop": true,
+  "marks": {
+   "throw": 0.833
+  }
  },
  "sow_walk": {
   "duration": 2.3667,
   "speed": 1.386,
-  "loop": true
+  "loop": true,
+  "marks": {
+   "throw": 1.233
+  }
  },
  "water": {
   "duration": 3.0,

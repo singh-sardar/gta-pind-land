@@ -15,13 +15,15 @@ export function registerClips(list) {
 }
 const LOD_AT = 13, SHADOW_AT = 26, BOUND = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.6);   // sfera fissa: basta per scartare chi è fuori vista
 
+/** I pantaloni si disegnano 6 cm più indietro: quando il ginocchio si alza non bucano la kurta. */
+const behind = m => { if (!/pajama|salwar|jeans|chadra/.test(m.name) || m.customProgramCacheKey() === 'behind') return m; m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvec4 back = projectionMatrix * vec4(mvPosition.xy, mvPosition.z - 0.06, 1.); gl_Position.z = back.z / back.w * gl_Position.w;'); }; m.customProgramCacheKey = () => 'behind'; m.needsUpdate = true; return m; };
 export class Actor {
   constructor(name, scene) {
     this.root = new THREE.Group();
     this.body = cloneSkinned(model(name)); this.body.position.set(0, 0, 0);
     // Le tracce puntano ai nomi unici del primo scheletro: costruisci la mappa osso → nome pulito.
     let skeleton = null; this.hi = []; this.lo = [];
-    this.body.traverse(o => { cleanName(o); if (o.isSkinnedMesh) { o.boundingSphere = BOUND; o.castShadow = true; skeleton ??= o.skeleton; } if (o.isMesh) { const low = /_lod1/.test(o.name) || /_lod1/.test(o.parent?.name ?? ''); (low ? this.lo : this.hi).push(o); if (low) o.visible = false; } });
+    this.body.traverse(o => { cleanName(o); if (o.isSkinnedMesh) { o.boundingSphere = BOUND; o.castShadow = true; skeleton ??= o.skeleton; } if (o.isMesh) { for (const m of [o.material].flat()) behind(m); const low = /_lod1/.test(o.name) || /_lod1/.test(o.parent?.name ?? ''); (low ? this.lo : this.hi).push(o); if (low) o.visible = false; } });
     // Versione leggera per la distanza, legata allo stesso scheletro: si anima una volta sola.
     if (skeleton && !this.lo.length && has(`${name}_lod1`)) cloneSkinned(model(`${name}_lod1`)).traverse(o => {
       if (!o.isSkinnedMesh || o.skeleton.bones.length !== skeleton.bones.length) return;
@@ -63,7 +65,7 @@ export class Player extends Actor {
   constructor(name, scene) {
     super(name, scene);
     // Materiali propri: tinte e prima persona non devono toccare gli altri abitanti, che usano gli stessi.
-    const own = new Map(), mine = m => own.get(m) ?? own.set(m, m.clone()).get(m); this.body.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(mine) : mine(o.material); });
+    const own = new Map(), mine = m => own.get(m) ?? own.set(m, behind(m.clone())).get(m); this.body.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(mine) : mine(o.material); });
     this.baseY = this.body.position.y;
     this.gaits = GAITS.map(([k, v]) => name === 'player_f' && clips?.[k + '_f'] ? [k + '_f', k === 'walk' ? 1.305 : v] : [k, v]).filter(([k]) => clips?.[k]).map(([k, v]) => { v *= this.scale; const a = this.actions[k] ??= this.mixer.clipAction(clips[k]); a.reset().play(); a.setEffectiveWeight(k === 'idle' ? 1 : 0); return { k, v, a, w: k === 'idle' ? 1 : 0, len: a.getClip().duration }; });
     this.current = null; this.blend = 1; this.phase = 0; this.lean = 0; this.pitchLean = 0; this.lookYaw = 0; this.lookPitch = 0; this.land = 0; this.v = 0; this.bored = 9;
