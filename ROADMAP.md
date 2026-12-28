@@ -6,7 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-Nothing right now.
+- [ ] Nihang Singhs at the gurdwara and the "learn gatka" mission (wooden sticks, a sport)
 
 ## To do
 
