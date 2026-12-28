@@ -2,6 +2,17 @@
 
 Gioco 3D in terza o prima persona: la vita di un contadino Sikh, un Bhangal, in un pind del Doaba, in Punjab. Lingue: inglese e punjabi.
 
+**L'obiettivo è vivere una vita pacifica:** esplorare il pind e il Punjab, fare kheti bari, completare missioni. Niente armi, niente crimini.
+
+![Il grano maturo al tramonto](docs/img/raccolto.jpg)
+
+| | |
+|---|---|
+| ![Trattore nel grano](docs/img/trattore.jpg) Kheti col trattore | ![La sath sotto il bohar](docs/img/sath.jpg) La sath sotto il bohar |
+| ![Il ponte sul nehr](docs/img/nehr.jpg) Il ponte sul nehr | ![Lo stagno del villaggio](docs/img/chhappar.jpg) Il chhappar |
+| ![Un pavone fa la ruota nella nebbia](docs/img/pavone.jpg) Un pavone nella nebbia di Poh | ![Il gurdwara](docs/img/gurdwara.jpg) Il gurdwara sahib |
+| ![L'akhara](docs/img/akhara.jpg) L'akhara | ![Il vecchio khuh](docs/img/khuh.jpg) Il vecchio khuh |
+
 Cosa c'è e cosa arriva: [ROADMAP.md](ROADMAP.md).
 
 ## Giocare

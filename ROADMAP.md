@@ -2,6 +2,8 @@
 
 Aggiornata a ogni push. Su `main` ci sono solo versioni giocabili.
 
+**Vincolo:** è un gioco per vivere una vita pacifica, esplorare il pind e il Punjab, fare kheti bari e missioni. Ogni novità deve servire a questo.
+
 ## In lavorazione
 
 - [ ] **Priorità: movimenti realistici**, partendo da animazioni già esistenti con licenza libera
