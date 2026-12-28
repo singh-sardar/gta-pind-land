@@ -14,6 +14,14 @@ Updated with every push. `main` only holds playable versions.
 
 ## To do
 
+### Main story: become the sarpanch
+- [ ] A backstory for the main character and a full story mode, told through gameplay
+- [ ] Main goal: earn the trust of the pind, stand in the panchayat election and become its sarpanch
+- [ ] Long chain of story missions, from farmer to candidate to sarpanch: help families, settle disputes at the sath, improve the pind
+- [ ] Reputation with the villagers, which opens dialogue, missions and votes
+- [ ] Many more dialogues and interactions with every NPC, with choices that matter
+- [ ] Save progress in several slots, and load any saved game from the menu (today there is one automatic save)
+
 ### Missions and dialogue
 - [ ] Many more missions and much more dialogue, in the style of the existing ones
 - [ ] Pooni mission: stretch and fold the pagg cloth with a partner
