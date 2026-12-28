@@ -1,0 +1,38 @@
+# Un tag v* prova il gioco, crea gli installer su Mac e Windows e pubblica la release.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.os }}
+          path: |
+            release/*.dmg
+            release/*.exe
+          if-no-files-found: error
+          compression-level: 0
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: ROADMAP.md, sparse-checkout-cone-mode: false }
+      - uses: actions/download-artifact@v4
+        with: { path: files, merge-multiple: true }
+      - run: gh release create "$GITHUB_REF_NAME" files/* --title "Gta Pind Land $GITHUB_REF_NAME" --notes-file ROADMAP.md
+        env: { GH_TOKEN: '${{ github.token }}' }

@@ -1,0 +1,461 @@
+import * as THREE from 'three';
+import { manager, loadModels, loadSky, spawn } from './assets.js';
+import { createGround, createCanopy } from './ground.js';
+import { SunLight } from 'three/addons/lights/SunLight.js';
+import { CropScatter, Forest } from './vegetation.js';
+import { Post } from './post.js';
+import { Weather, KINDS, sky } from './weather.js';
+import { Estate } from './estate.js';
+import { Crowd, cast } from './people.js';
+import { Wedding } from './wedding.js';
+import { createVillage, floorAt, toWorld } from './village.js';
+import { collide, clearDistance, inFront, movers } from './physics.js';
+import { Things, dent, undent } from './things.js';
+import { Actor, Player, registerClips, setDastar } from './actors.js';
+import { Tractor } from './tractor.js';
+import { Bike } from './bike.js';
+import { Explore } from './explore.js';
+import { Herd } from './herd.js';
+import { Spar } from './spar.js';
+import { Farm, FIELD, cropHealth } from './farm.js';
+import { PLACES, POND, fieldAt, plots, props } from './layout.js';
+import { Quests, CHATTER, NAMES } from './quests.js';
+import { t, setLang, applyStatic } from './i18n.js';
+import { audio } from './audio.js';
+import { ui } from './ui.js';
+import { settings, drawSettings } from './settings.js';
+
+const $ = id => document.getElementById(id);
+const KEY = 'pind-save-1';
+const SEASONS = [['Kattak, November', 'ਕੱਤਕ'], ['Poh, January', 'ਪੋਹ'], ['Vaisakh, April', 'ਵਿਸਾਖ']];
+const MOODS = [
+  { sky: 'kloofendal_48d_partly_cloudy_puresky', sun: 3.7, tint: 0xffedd0, env: 0.85, fog: 0.0026, green: 0.75, dry: 0.12, exp: 1.04, sat: 1.12, con: 1.06, lift: [-0.004, 0.006, 0.014], gain: [1.03, 1.0, 0.95] },
+  { sky: 'citrus_orchard_road_puresky', sun: 2.4, tint: 0xffe2bd, env: 0.9, fog: 0.0042, green: 0.95, dry: 0, exp: 1.2, sat: 1.05, con: 1.04, lift: [0.0, 0.008, 0.02], gain: [1.0, 1.0, 0.99] },
+  { sky: 'kloppenheim_06_puresky', sun: 4, tint: 0xffd9a0, env: 0.78, fog: 0.0026, green: 0.35, dry: 0.3, exp: 1.02, sat: 1.12, con: 1.07, lift: [0.006, 0.004, 0.004], gain: [1.05, 1.0, 0.92] },
+];
+// Colore e altezza della chioma lontana per coltura (ordine di CROPS), stagione per stagione.
+const CANOPY = [
+  [['#5c8a35', '#5a9a35', '#579a33', '#6f9a3c', '#4f8536', '#6d9a5a', '#d98a1c', '#5a8a38'], [0.07, 0.34, 0.33, 2.4, 0.38, 0.4, 0.42, 0]],
+  [['#569233', '#dcc01e', '#57a035', '#7a9a40', '#4f8a38', '#6d9e5c', '#dc8f1e', '#5a9038'], [0.5, 1.05, 0.33, 2.4, 0.38, 0.4, 0.42, 0]],
+  [['#c79a45', '#5f9a38', '#5aa036', '#77a040', '#5c9638', '#c9a820', '#e0921e', '#5e9038'], [0.84, 1.95, 0.33, 2.4, 1.95, 1.55, 0.42, 0]],
+];
+
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+const saved = load();
+const save = { step: 0, season: 0, money: 12500, style: 'parna', color: '#c8431b', clean: 0, cells: null, front: 0, health: 1, house: 0, land: {}, ...saved };
+
+const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = true;   // il tono lo decide la post-produzione
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, 0.12, 2400);
+scene.fog = new THREE.FogExp2(0xffffff, 0.003);
+camera.layers.enable(1);
+const sun = new SunLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.06; sun.shadow.radius = 1.6; sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 135; scene.add(sun);   // ombre a cascata
+const post = new Post(renderer, scene, camera, sun);
+
+// Cupola: foschia all'orizzonte e nuvole procedurali che coprono il cielo quando il tempo cambia.
+const haze = new THREE.Mesh(new THREE.SphereGeometry(1900, 48, 24), new THREE.ShaderMaterial({
+  side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, uniforms: { c: { value: scene.fog.color }, top: { value: 0.16 }, cloud: { value: 0 }, dark: { value: 1 }, flash: { value: 0 }, dusk: { value: 0 }, uTime: sky.uTime },
+  vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: /* glsl */`uniform vec3 c; uniform float top,cloud,dark,flash,dusk,uTime; varying vec3 d;
+    float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); } float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
+    float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*vn(p); p=p*2.03+17.; a*=.5; } return s; }
+    void main(){ vec3 n=normalize(d); float h=max(n.y,0.); vec3 col=c; float a=.97*pow(1.-clamp(h/top,0.,1.),2.2);
+      vec3 night=mix(vec3(.30,.13,.07),vec3(.012,.02,.055),smoothstep(0.,.45,h)); float star=step(.9985,h2(floor(n.xz/(h+.2)*260.)))*smoothstep(.15,.5,h);
+      float na=dusk*.985; col=mix(col,night+star*.8,na*(1.-a*.4)); a=max(a,na);
+      if(cloud>.02 && h>.0){ vec2 p=n.xz/(h+.14)*1.25+uTime*.006; float f=fbm(p+fbm(p*1.7)*.6), m=smoothstep(.72-cloud*.62,.98-cloud*.5,f); vec3 cc=c*mix(1.12,.55,smoothstep(.35,.85,fbm(p*1.3+3.)))*mix(1.,.62,(1.-dark))*(1.-.93*dusk); cc+=flash*vec3(.9,1.,1.3)*(.4+m); float ca=m*min(1.,cloud*1.6)*smoothstep(0.,.1,h); col=mix(col,cc,ca); a=max(a,ca); }
+      gl_FragColor=vec4(col,a); }`,
+})); haze.frustumCulled = false; haze.renderOrder = -1; scene.add(haze);
+
+const MAXR = { low: 1, medium: 1.25, high: 1.5 }, top = () => Math.min(devicePixelRatio, MAXR[settings.quality]);
+let ratio = top();
+function resize() { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); const v = renderer.getDrawingBufferSize(new THREE.Vector2()); post.resize(v.x, v.y); }
+addEventListener('resize', resize);
+function applySetting(id) {
+  if (!id || id === 'quality') { const n = settings.quality === 'low' ? 1024 : 2048; post.setQuality(settings.quality); if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); sun.shadow.map?.dispose(); sun.shadow.map = null; } ratio = top(); resize(); }
+  audio.volNature = settings.nature; audio.volMusic = settings.music;
+}
+applySetting();
+
+/* ---- Ingresso ---- */
+const keys = new Set(), pressed = new Set();
+let yaw = Math.PI / 2, pitch = 0.12, playing = false, zoom = 1;
+addEventListener('keydown', e => { if (!playing) return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (!e.repeat) pressed.add(e.code); keys.add(e.code); });
+addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+const canvas = $('view'); let dragging = false;
+const lock = () => { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* il trascinamento resta disponibile */ } };
+canvas.addEventListener('mousedown', () => { if (playing && document.pointerLockElement) pressed.add('Hit'); dragging = true; if (playing && !ui.talking) lock(); }); addEventListener('mouseup', () => { dragging = false; });
+addEventListener('mousemove', e => { if (!playing || (!document.pointerLockElement && !dragging) || Math.abs(e.movementX) > 300) return; yaw -= e.movementX * 0.0024 * settings.mouse; pitch = THREE.MathUtils.clamp(pitch + e.movementY * 0.002 * settings.mouse * settings.invert, firstPerson ? -1.2 : -0.35, 1.2); lookIdle = 0; });
+addEventListener('wheel', e => { zoom = THREE.MathUtils.clamp(zoom + Math.sign(e.deltaY) * 0.1, 0.6, 1.7); }, { passive: true });
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && playing && !ui.talking) pause(); });
+let lookIdle = 0;
+const axis = (a, b, c, d) => (keys.has(a) || keys.has(b) ? 1 : 0) - (keys.has(c) || keys.has(d) ? 1 : 0);
+
+/* ---- Stato del gioco ---- */
+const g = {
+  save, dt: 0, farm: new Farm(save.cells), front: save.front, npc: {}, outage: 0, lassi: 1,
+  fieldChanged() { ground.updateField(); crops.dirty = true; },
+  persist() { Object.assign(save, { step: quests.i, cells: [...g.farm.cells], front: g.front, health: g.health }); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { ui.toast(t(['Could not save: browser storage is full', 'ਸੇਵ ਨਹੀਂ ਹੋਇਆ: ਬ੍ਰਾਊਜ਼ਰ ਦੀ ਥਾਂ ਭਰ ਗਈ'])); } },
+  cropsChanged(f) { canopy.recrop(f); crops.dirty = true; },
+  health: save.health, evening: 0,
+  refreshStats() { ui.stats(`${t(SEASONS[save.season])} · ${t(KINDS[weather.kind].name)}`, save.money); },
+  setSeason(s) { save.season = s; crops.season = s; crops.dirty = true; canopy.set(...CANOPY[s]); weather.setSeason(s); sky.uLodge.value = 0; g.refreshStats(); return applyMood(s); },
+  async sleepTo(s, text) { await ui.fade(t(text), async () => { await g.setSeason(s); if (s === 0) g.health = 1; if (s === 1) g.farm.clear('water'), g.farm.fillAll('water'); g.fieldChanged(); }, 2600); },
+  setPump(v) { g.pump = v; village.setPump(v); village.setKhaal(v || g.front > 0); },
+  carryLassi(v) { g.carrying = v; g.lassi = 1; glass.visible = v; ui.spill(v ? 1 : null); },
+  async dance() { const p = PLACES.shamiana; player.pos.set(p.x, 0, p.z + 2.2); player.root.rotation.y = 0; yaw = Math.PI; pitch = 0.12; vel = 0; mode = 'dance'; showBody(true); player.play('bhangra'); const k = await ui.dance(() => audio.beat, hit => { if (hit) audio.ui('good'); }); mode = 'walk'; player.play(null); showBody(!firstPerson); return k; },
+  loadTrolley(v) { if (g.tractor.grain) g.tractor.grain.visible = v; },
+  rani(mode) { g.cow.mode = mode; const p = mode === 'field' ? PLACES.mustard : mode === 'home' ? g.spots.shed : null; if (p) { g.cow.pos.set(p.x, 0, p.z); g.cow.obj.rotation.y = mode === 'home' ? g.spots.shedAngle : 1; } rope.visible = mode === 'lead'; },
+};
+let weather, crowd, estate, wedding, ground, canopy, crops, forest, village, player, quests, glass, rope, mode = 'walk';
+const skies = {};
+let moodId = 0, mood = null;
+const GREY = new THREE.Color(0.42, 0.45, 0.48), FOG_W = new THREE.Color(0.6, 0.63, 0.66), DUST = new THREE.Color(0.62, 0.45, 0.27), NIGHT = new THREE.Color(0.03, 0.03, 0.055), WARM = new THREE.Color(1, 0.62, 0.35), tmpC = new THREE.Color();
+const fx = { exposure: 1, sat: 1, contrast: 1, lift: new THREE.Color(), gain: new THREE.Color(1, 1, 1), density: 0.01, sunColor: new THREE.Color(), nearBlur: 6, blur: 0.5 };
+/** Fonde stagione, meteo e sera in luce, nebbia, cielo e color grading. */
+function atmosphere(w) {
+  const m = mood, e = g.evening, lerp = THREE.MathUtils.lerp, fl = weather.flash ** 2 * (0.6 + 0.4 * Math.sin(weather.flash * 40));
+  sun.color.set(m.tint).lerp(WARM, e * 0.8); sun.intensity = m.sun * (1 - 0.88 * w.cloud) * (1 - 0.55 * w.fog) * (1 - 0.97 * e) + fl * 1.5;
+  const day = lerp(1, 0.62, w.cloud) * lerp(1, 0.09, e); scene.environmentIntensity = m.env * day + fl * 0.8; scene.backgroundIntensity = 0.95 * day;
+  scene.fog.color.copy(m.haze).multiplyScalar(0.9).lerp(GREY, w.cloud * 0.7).lerp(FOG_W, w.fog * 0.8 * (1 - w.dust)).lerp(DUST, w.dust * 0.85).lerp(NIGHT, e * 0.94);
+  scene.fog.density = m.fog + w.fog * w.fog * 0.024 + w.rain * 0.006 + w.dust * 0.012;
+  const u = haze.material.uniforms; u.top.value = 0.1 + scene.fog.density * 32; u.cloud.value = w.cloud; u.dark.value = 1 - w.rain * 0.9; u.flash.value = fl; u.dusk.value = e;
+  sky.uLamp.value = Math.max(sky.uLamp.value, e);
+  fx.exposure = m.exp * lerp(1, 1.12, w.cloud) * lerp(1, 1.5, e); fx.sat = m.sat * lerp(1, 0.86, Math.max(w.cloud * 0.6, w.fog)); fx.contrast = m.con; fx.lift.setRGB(...m.lift); fx.gain.setRGB(...m.gain).lerp(tmpC.setRGB(0.96, 0.99, 1.05), w.cloud * 0.6); fx.density = 0.0045 + w.fog * 0.016 + w.dust * 0.01 + m.fog * 0.8;
+  fx.sunColor.copy(sun.color).multiplyScalar(sun.intensity * 0.55);
+  return day;
+}
+async function applyMood(i) {
+  const m = MOODS[i], my = ++moodId, s = skies[m.sky] ??= await loadSky(m.sky, renderer);
+  if (my !== moodId) return;
+  scene.background = s.background; scene.environment = s.env; mood = { ...m, haze: s.fog }; sun.position.copy(s.sun); sun.updateMatrixWorld();
+  ground.uniforms.uGreen.value = m.green; ground.uniforms.uDry.value = m.dry;
+}
+
+/* ---- Animali ---- */
+function leadCow(dt) {
+  const c = g.cow, p = player.pos, dx = p.x - c.pos.x, dz = p.z - c.pos.z, d = Math.hypot(dx, dz);
+  let v = 0;
+  if (c.stubborn > 0 && d > 2.6 && d < 14) { v = Math.min(2.6, (d - 2.2) * 1.3); c.stubborn -= v * dt; if (c.stubborn <= 0) { audio.moo(); ui.toast(t(['Rani won’t budge. Go close and coax her (E)', 'ਰਾਣੀ ਅੜ ਗਈ। ਕੋਲ ਜਾ ਕੇ ਮਨਾ (E)'])); } }
+  if (v > 0.05) { c.pos.x += dx / d * v * dt; c.pos.z += dz / d * v * dt; collide(c.pos, 0.6, 0, c.body.ref); c.actor.face(p.x, p.z, Math.min(1, dt * 2.5)); }
+  c.actor.play(v > 0.1 ? 'walk' : 'idle'); if (c.actor.anim.walk) c.actor.anim.walk.timeScale = Math.max(0.6, v / 0.95);
+  const a = player.pos, h = c.pos.clone().add(new THREE.Vector3(Math.sin(c.obj.rotation.y), 0, Math.cos(c.obj.rotation.y)).multiplyScalar(1.25)), arr = rope.geometry.attributes.position;
+  for (let i = 0; i <= 12; i++) { const t = i / 12; arr.setXYZ(i, a.x + (h.x - a.x) * t, 0.95 + 0.15 * t - Math.max(0, 1.4 - d * 0.18) * t * (1 - t) * 2, a.z + (h.z - a.z) * t); } arr.needsUpdate = true;
+}
+
+/* ---- Interazioni (E) ---- */
+const dist = p => Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
+let bathing = 0;
+const onBike = () => mode === 'ride', vehicle = () => onBike() ? g.bike : g.tractor;
+const talk = id => ({ at: () => g.npc[id].pos, r: 2.4, label: () => t(['Talk to ', '']) + t(NAMES[id]) + t(['', ' ਨਾਲ ਗੱਲ ਕਰੋ']), act: () => { player.face(g.npc[id].pos.x, g.npc[id].pos.z); if (!quests.emit(id)) { const l = CHATTER[id]; ui.say([l[Math.floor(Math.random() * l.length)]]); } } });
+const interactions = [
+  talk('bebe'), talk('bapu'), talk('yaar'), talk('arhtiya'),
+  { at: () => g.spots.mirror, r: 1.7, label: ['Tie your dastar', 'ਦਸਤਾਰ ਸਜਾਓ'], act: mirror },
+  { at: () => g.spots.starter, r: 1.7, label: () => g.pump ? t(['Switch the motor off', 'ਮੋਟਰ ਬੰਦ ਕਰੋ']) : t(['Start the motor', 'ਮੋਟਰ ਚਲਾਓ']), act() { audio.click(); if (quests.emit('starter')) return; if (g.outage > 0) return ui.toast(t(['Batti nahi haigi. No power.', 'ਬੱਤੀ ਨਹੀਂ ਹੈਗੀ।'])); if (quests.step.filling) return ui.toast(t(['Wait, the field isn’t full yet.', 'ਰੁਕ, ਖੇਤ ਹਾਲੇ ਭਰਿਆ ਨਹੀਂ।'])); g.setPump(!g.pump); } },
+  { at: () => g.spots.tank, r: 2.6, label: ['Bathe at the motor', 'ਮੋਟਰ ’ਤੇ ਨਹਾਓ'], act: bathe },
+  { at: () => g.spots.bed, r: 1.8, label: ['Sleep on the manji', 'ਮੰਜੀ ’ਤੇ ਸੌਂਵੋ'], when: () => quests.step.on === 'sleep', act: () => quests.emit('sleep') },
+  { at: () => g.spots.gurdwara, r: 3, label: ['Matha tek (pay respects)', 'ਮੱਥਾ ਟੇਕੋ'], act: async () => { if (!quests.emit('gurdwara')) await ui.fade(t(['You leave your jutti at the door, wash your hands and bow.', 'ਜੁੱਤੀ ਬਾਹਰ ਲਾਹ ਕੇ, ਹੱਥ ਧੋ ਕੇ ਮੱਥਾ ਟੇਕਿਆ।']), null, 2200); } },
+  { at: () => g.spots.shop, r: 2.2, label: ['Buy a pinni (₹20)', 'ਪਿੰਨੀ ਲਓ (₹20)'], act() { if (save.money < 20) return ui.toast(t(['No money, no pinni.', 'ਪੈਸੇ ਨਹੀਂ, ਪਿੰਨੀ ਨਹੀਂ।'])); save.money -= 20; g.refreshStats(); audio.ui('good'); ui.toast([t(['Desi ghee. Worth every rupee.', 'ਦੇਸੀ ਘਿਓ। ਪੈਸੇ ਵਸੂਲ।']), t(['One pinni and all worries are gone.', 'ਇੱਕ ਪਿੰਨੀ ਤੇ ਸਭ ਫ਼ਿਕਰ ਖ਼ਤਮ।']), t(['Shopkeeper: “No credit today, brother.”', 'ਦੁਕਾਨਦਾਰ: “ਅੱਜ ਉਧਾਰ ਬੰਦ ਹੈ ਵੀਰੇ।”'])][Math.floor(Math.random() * 3)]); } },
+  { at: () => g.spots.mistri, r: 2, label: ['Improve the Bhangal house', 'ਭੰਗਲਾਂ ਦੀ ਕੋਠੀ ਵਧਾਓ'], act: () => estate.build() },
+  ...plots.map(p => ({ at: () => p.board, r: 2.6, label: () => estate.owned(p) ? t(['Choose the crop', 'ਫ਼ਸਲ ਚੁਣੋ']) : t([`Buy this field, ₹${p.price.toLocaleString('en-IN')}`, `ਇਹ ਖੇਤ ਖ਼ਰੀਦੋ, ₹${p.price.toLocaleString('en-IN')}`]), act: () => estate.visit(p) })),
+  ...['shagun', 'mithai', 'dance', 'groom'].map(id => ({ at: () => wedding.spot(id), r: id === 'groom' ? 3 : 2.6, label: () => wedding.label(id), when: () => quests.step.on === id, act: () => quests.emit(id) })),
+  { at: () => g.cow.pos, r: 2.8, label: () => g.cow.mode === 'lead' ? t(['Chal Rani! (coax her)', 'ਚੱਲ ਰਾਣੀ!']) : g.cow.mode === 'field' ? t(['Take Rani’s rope', 'ਰਾਣੀ ਦਾ ਰੱਸਾ ਫੜੋ']) : t(['Pat Rani', 'ਰਾਣੀ ਨੂੰ ਪਲੋਸੋ']), when: () => g.cow.mode !== 'lead' || g.cow.stubborn <= 0, act() { if (quests.emit('rani')) return; if (g.cow.mode === 'lead') { g.cow.stubborn = 16 + Math.random() * 22; ui.toast(t(['Chal meri Rani, chal!', 'ਚੱਲ ਮੇਰੀ ਰਾਣੀ, ਚੱਲ!'])); } else audio.moo(); } },
+  { at: () => g.tractor.pos, r: 2.9, label: ['Climb on the tractor', 'ਟਰੈਕਟਰ ’ਤੇ ਚੜ੍ਹੋ'], when: () => !g.carrying && !g.leading, act: mount },
+  { at: () => g.explore.ladder ?? { x: 1e4, z: 0 }, r: 1.4, label: ['Climb up', 'ਉੱਪਰ ਚੜ੍ਹੋ'], when: () => player.pos.y < 1, act() { player.pos.set(g.explore.top.x, 2.62, g.explore.top.z); vel = 0; snap = true; } },
+  { at: () => g.spar.pos, r: 2.2, label: ['Friendly bout with the pehlwan', 'ਪਹਿਲਵਾਨ ਨਾਲ ਦੋਸਤਾਨਾ ਮੁਕਾਬਲਾ'], when: () => !g.spar.on && !g.spar.over && !held && !g.carrying, act: () => g.spar.start() },
+  { at: () => { const m = nearest(manjis, p => ({ x: p[1], z: p[2] })); return { x: m[1], z: m[2], m }; }, r: 1.6, label: ['Sit on the manji', 'ਮੰਜੀ ’ਤੇ ਬੈਠੋ'], when: () => !g.carrying && !g.leading && !held, act() { const [, x, z, a] = this.at().m, p = player.pos, sx = Math.sin(a + Math.PI / 2), sz = Math.cos(a + Math.PI / 2), k = Math.sign((p.x - x) * sx + (p.z - z) * sz) || 1; sitting = { x: p.x, z: p.z }; p.set(x + sx * k * 0.22, 0, z + sz * k * 0.22); player.root.rotation.y = stance = a + Math.PI / 2 * k; vel = 0; player.play('sit', 0.35); } },
+  { at: () => nearest(herd.list.filter(a => a !== g.cow && !a.air), a => a.pos).pos, r: 2, label: ['Stroke the animal', 'ਪਲੋਸੋ'], when: () => !held && !g.carrying, act() { const a = nearest(herd.list.filter(a => a !== g.cow), a => a.pos); a.to = null; a.tame = 4; gesture(a.pos.x, a.pos.z, 2.2, a.body.h > 1 ? 'pet' : clip('squat', 'pet')); if (a.body.h > 1) audio.moo(); } },
+  { at: () => (nearest(crowd.list, n => n.pos)).pos, r: 1.8, label: ['Greet: Sat Sri Akal', 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ਬੁਲਾਓ'], when: () => !held && !g.carrying, act() { const n = nearest(crowd.list, n => n.pos); gesture(n.pos.x, n.pos.z, 1.8, 'namaste'); ui.toast(t(HELLO[Math.floor(Math.random() * HELLO.length)]), 3800); } },
+  { at: () => g.bike.pos, r: 1.7, label: ['Ride the motorcycle', 'ਮੋਟਰਸਾਈਕਲ ’ਤੇ ਬੈਠੋ'], when: () => !g.carrying && !g.leading && !held, act: ride },
+];
+const HELLO = [['“Sat Sri Akal ji! How are the crops?”', '“ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ਜੀ! ਫ਼ਸਲ ਕਿਵੇਂ ਆ?”'], ['“Oye Bhangal! Come for tea some day.”', '“ਓਏ ਭੰਗਲਾ! ਕਦੇ ਚਾਹ ਪੀਣ ਆ।”'], ['“They say the old khuh across the nehr still turns.”', '“ਕਹਿੰਦੇ ਨਹਿਰੋਂ ਪਾਰ ਪੁਰਾਣਾ ਖੂਹ ਅਜੇ ਵੀ ਗਿੜਦਾ।”'], ['“Fresh gur is being made at the kulhari, go and try it.”', '“ਕੁਲ੍ਹਾੜੀ ’ਤੇ ਤਾਜ਼ਾ ਗੁੜ ਬਣਦਾ, ਖਾ ਕੇ ਆ।”'], ['“The pehlwan at the akhara is looking for a challenger.”', '“ਅਖਾੜੇ ਦਾ ਪਹਿਲਵਾਨ ਕਿਸੇ ਜੋੜੀਦਾਰ ਨੂੰ ਲੱਭਦਾ।”'], ['“My son in Canada wants a photo of your wheat.”', '“ਮੇਰਾ ਮੁੰਡਾ ਕੈਨੇਡਾ ਤੋਂ ਤੇਰੀ ਕਣਕ ਦੀ ਫ਼ੋਟੋ ਮੰਗਦਾ।”']];
+let target = null;
+async function mirror() {
+  mode = 'mirror'; showBody(true); const sp = g.spots.mirror; player.pos.set(sp.x, 0, sp.z); player.root.rotation.y = sp.face; player.play('idle'); document.exitPointerLock?.();
+  const r = await ui.tieDastar({ style: save.style, color: save.color }, (s, c) => setDastar(player, s, c), k => audio.ui(k));
+  Object.assign(save, r); mode = 'walk'; showBody(!firstPerson); audio.ui("good"); if (!quests.emit('dastar')) g.persist();
+}
+async function bathe() {
+  if (bathing) return; bathing = 6.5; mode = 'bath'; showBody(true); const c = village.tankCenter; g.before = player.pos.clone();
+  player.pos.set(c.x, Math.max(0, c.y - 0.62), c.z); player.root.rotation.y = -Math.PI / 2; vel = 0; player.play('sit'); audio.splash(); ui.toast(g.pump ? t(['Burrraah! Ice-cold, straight from the ground!', 'ਬੁਰਰਾਹ! ਠੰਢਾ ਠਾਰ ਪਾਣੀ!']) : t(['Ahh… sukoon.', 'ਆਹ… ਸਕੂਨ।']));
+}
+function ride() { mode = 'ride'; g.bike.driven = true; player.play('drive', 0.12); lookIdle = 9; ui.toast(t(['W/S ride, A/D steer, Space brake, H horn, M music, E get off', 'W/S ਚਲਾਓ, A/D ਮੋੜੋ, ਸਪੇਸ ਬ੍ਰੇਕ, H ਹਾਰਨ, M ਗਾਣਾ, E ਉੱਤਰੋ'])); }
+/** Scende di lato, dove c'è posto. */
+function stepOff(v, side) { mode = 'walk'; v.driven = false; ui.drive(''); const f = v.fwd; player.root.rotation.set(0, v.heading, 0); for (const k of [side, -side]) { player.pos.set(v.pos.x + f.z * k, 0, v.pos.z - f.x * k); const x = player.pos.x, z = player.pos.z; collide(player.pos, 0.32, 0, me); if (Math.hypot(player.pos.x - x, player.pos.z - z) < 0.6) break; } vel = 0; stance = v.heading; player.play(null, 0.15); if (source === 'tractor' && v === g.bike) stereo(-1); }
+function riding(dt) {
+  const b = g.bike, busy = ui.talking || quests.busy; b.update(dt, busy ? { x: 0, y: 0, brake: true } : { x: axis('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'), y: axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), brake: keys.has('Space') });
+  if (b.hit) crash(b.hit, 160);
+  (b.seat ?? b.obj).getWorldPosition(seatPos); player.pos.copy(seatPos); player.pos.y -= SEAT_DROP + 0.02; player.root.quaternion.copy(b.obj.quaternion);
+  if (!busy) { if (pressed.has('KeyE')) { if (Math.abs(b.speed) > 1) ui.toast(t(['Stop first.', 'ਪਹਿਲਾਂ ਰੁਕੋ।'])); else return stepOff(b, 0.8); } if (pressed.has('KeyH')) audio.horn(); if (pressed.has('KeyM')) stereo(); }
+  ui.drive(`<b>${Math.round(Math.abs(b.speed) * 3.6)}</b> km/h`);
+}
+/** Urto di un mezzo: spinge gli oggetti, crepa o abbatte i muretti, ammacca la carrozzeria. */
+let crashT = 0;
+function crash({ c, x, z, dx, dz, speed }, mass) {
+  const o = c.ref; if (o?.thing) { o.hit(dx, dz, Math.min(speed * 1.3, 12) * o.k.m); return; }
+  if (speed < 1.6 || time - crashT < 0.5) return; crashT = time; const v = vehicle();
+  if (o?.wall) g.things.hitWall(o, x, z, dx, dz, speed * (mass > 500 ? 1.25 : 0.35)); else audio.hit(170, 0.8, 0.7, 0.35, 0, 'lowpass'); audio.hit(2100, 2, 0.25, 0.3);
+  if (o?.person) { o.person.scold = 3; return; }
+  dent(v.obj, new THREE.Vector3(x, v === g.bike ? 0.7 : 0.9, z), new THREE.Vector3(-dx, 0, -dz), Math.min(0.13, speed * 0.018)); g.damaged = true;
+}
+/** Le mani: colpisci, raccogli, lancia, accovacciati. */
+const me = { me: true }; let held = null, crouch = false, act = 0, blow = null;
+const clip = (...n) => n.find(k => k in clipsKnown);
+function hands(dt, busy) {
+  act = Math.max(0, act - dt); const p = player.pos, r = player.root.rotation.y, fx = Math.sin(r), fz = Math.cos(r);
+  if (held) { (hand ?? player.root).getWorldPosition(v3); held.pos.set(p.x + fx * 0.52, p.y + 0.92, p.z + fz * 0.52); held.obj.rotation.y = r; }
+  if (busy || g.carrying || g.leading || sitting) return;
+  if (g.spar.on && keys.has('KeyQ') && act <= 0) { player.play(clip('block', 'idle')); act = 0.05; g.blocking = true; } else g.blocking = keys.has('KeyQ') && g.blocking;
+  if (pressed.has('KeyX')) crouch = !crouch;
+  if (pressed.has('KeyF')) {
+    if (held) { held.held = false; held.body.x = held.pos.x; held.body.z = held.pos.z; movers.add(held.body); held.shove(fx * held.k.m * (vel + 0.4), 0, fz * held.k.m * (vel + 0.4)); held = null; }
+    else { const o = g.things.reach(p.x + fx * 0.5, p.z + fz * 0.5); if (o) { held = o; o.held = true; movers.delete(o.body); o.fallen = false; o.tip = 0; o.obj.rotation.set(0, r, 0); crouch = false; } }
+  }
+  if (pressed.has('Hit') && act <= 0) {
+    if (held) { held.held = false; movers.add(held.body); held.body.x = held.pos.x; held.body.z = held.pos.z; const k = Math.min(held.k.m * 6.5, 95); held.shove(fx * k, k * 0.35, fz * k); held = null; act = 0.4; audio.swish(); return; }
+    act = 0.7; const n = clip(['punch_l', 'punch_r', 'kick'][(hands.n = ((hands.n ?? -1) + 1) % 3)], 'work'); player.play(n, 0.08); blow = 0.3; audio.swish();
+  }
+  if (blow !== null && (blow -= dt) <= 0) {
+    blow = null; const c = inFront(p.x, p.z, r, 1.05, me), o = c?.ref; if (!o) return;
+    if (o.thing) o.hit(fx, fz, 26); else if (o.spar) o.spar.hurt(); else if (o.person) o.person.scold = 3, audio.hit(240, 0.9, 0.3, 0.1); else if (o.wall) audio.hit(300, 1, 0.3, 0.08); else if (o.animal) audio.moo(); else audio.hit(500, 1, 0.3, 0.08);
+  }
+}
+let clipsKnown = {}, sitting = false;
+/** Blocca il corpo in un gesto per s secondi. */
+g.hold = (s, name) => { act = s; still = s; vel = 0; crouch = false; player.play(name, 0.12); };
+let still = 0;
+const gesture = (x, z, s, name) => { player.face(x, z); stance = player.root.rotation.y; g.hold(s, name); };
+const manjis = props.filter(p => p[0] === 'manji');
+const nearest = (list, at) => list.reduce((b, o) => { const d = dist(at(o)); return d < b[1] ? [o, d] : b; }, [null, 1e9])[0];
+function mount() { mode = 'drive'; g.tractor.driven = true; player.play('drive', 0.1); lookIdle = 9; ui.toast(t(['W/S drive, A/D steer, G hitch, F lower, E get off', 'W/S ਅੱਗੇ-ਪਿੱਛੇ, A/D ਮੋੜੋ, G ਜੋੜੋ, F ਹੇਠਾਂ, E ਉੱਤਰੋ'])); }
+function dismount() {
+  if (Math.abs(g.tractor.speed) > 0.6) return ui.toast(t(['Stop first.', 'ਪਹਿਲਾਂ ਰੁਕੋ।']));
+  stepOff(g.tractor, 1.75);
+}
+
+/* ---- Movimento: accelera, curva e frena con inerzia; i piedi seguono la velocità reale ---- */
+let handJob = 'till';                                             // a mano: prima si zappa, quando lì è finito si semina
+let vel = 0, cutT = 0, footDown = 0, vy = 0, air = false, slowWalk = false, stance = 0;
+function walk(dt) {
+  still = Math.max(0, still - dt); const busy = ui.talking || quests.busy || still > 0, p = player.pos, rot = player.root.rotation;
+  if (sitting) { if (axis('KeyW', 'KeyA', 'KeyS', 'KeyD') || keys.has('KeyD') || keys.has('KeyS') || pressed.has('KeyE') || pressed.has('Space')) { p.set(sitting.x, 0, sitting.z); sitting = false; pressed.clear(); player.play(null, 0.3); } else { player.locomote(0, 0, 0, 0, 0, dt); return; } }
+  if (pressed.has('KeyC')) { slowWalk = !slowWalk; ui.toast(slowWalk ? t(['Walking', 'ਤੁਰ ਰਿਹਾ']) : t(['Jogging', 'ਤੇਜ਼ ਤੁਰ ਰਿਹਾ']), 1200); }
+  const f = busy ? 0 : axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), s = busy ? 0 : axis('KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft');
+  const ahead = [p.x + Math.sin(rot.y) * 0.8, p.z + Math.cos(rot.y) * 0.8], job = save.season === 2 ? 'cut' : save.season === 0 ? handJob : null;
+  const cutting = job && keys.has('KeyE') && !busy && !target && !held && g.farm.index(p.x, p.z) >= 0, calm = slowWalk || g.carrying || g.leading || held?.k.m > 12 || crouch || dist(g.spots.gurdwara) < 12;
+  const sprint = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && !cutting && !held && !crouch && dist(g.spots.gurdwara) >= 12;
+  let goal = f || s ? (cutting ? 0.8 : act > 0.1 && !held ? 0.5 : crouch ? 1 : sprint ? 5 : calm ? 1.4 : 3) : 0, turn = 0;
+  const before = vel, r0 = rot.y;
+  if (firstPerson) rot.y += Math.atan2(Math.sin(yaw - rot.y), Math.cos(yaw - rot.y)) * Math.min(1, dt * 16);
+  if (goal) {
+    const a = yaw + Math.atan2(-s, f), diff = Math.atan2(Math.sin(a - (firstPerson ? stance : rot.y)), Math.cos(a - (firstPerson ? stance : rot.y)));
+    const rate = (vel < 0.6 ? 11 : 9 - vel * 0.75) * dt, step = THREE.MathUtils.clamp(diff * Math.min(1, dt * 11), -rate, rate);
+    if (firstPerson) stance += diff * Math.min(1, dt * 14); else rot.y += step;
+    if (!firstPerson) goal *= Math.max(0.18, Math.cos(Math.min(Math.abs(diff), 1.45)));                    // prima gira, poi parte: niente scivolate laterali
+  }
+  if (!firstPerson) stance = rot.y;
+  turn = Math.atan2(Math.sin(rot.y - r0), Math.cos(rot.y - r0)) / Math.max(dt, 1e-3);
+  vel = THREE.MathUtils.damp(vel, goal, air ? 0.8 : goal > vel ? 4.6 : 8.5, dt); if (vel < 0.02 && !goal) vel = 0;
+  let hit = false;
+  if (vel > 0) { const x = p.x, z = p.z; p.x += Math.sin(stance) * vel * dt; p.z += Math.cos(stance) * vel * dt; hit = collide(p, 0.32, p.y, me); shoveAside(hit, dt); if (hit) vel = Math.min(vel, Math.hypot(p.x - x, p.z - z) / dt + 0.25); }   // contro un muro si ferma, non corre sul posto
+  const fl = floorAt(p.x, p.z, p.y);
+  if (!air && !busy && !g.carrying && !cutting && !crouch && !held && pressed.has('Space')) { vy = 3.7; air = true; player.play('jump', 0.08); }
+  if (air || p.y > fl + 0.45) { air = true; vy -= 11.5 * dt; p.y += vy * dt; if (p.y <= fl) { p.y = fl; player.land = Math.min(1, -vy / 5); air = false; vy = 0; player.play(null, 0.16); audio.step(true, ground.surfaceAt(p.x, p.z)); } } else p.y = THREE.MathUtils.damp(p.y, fl, 13, dt);
+  tool(cutting && job !== 'sow' ? { cut: 'daati', till: 'kahi' }[job] : null);
+  if (cutting) {
+    player.play(clip(...{ cut: ['reap', 'work'], sow: ['sow_throw', 'work'], till: ['dig', 'hoe', 'work'] }[job])); player.speed(job === 'till' ? 1.6 : 1.3); cutT -= dt;
+    if (cutT <= 0) { cutT = job === 'till' ? 1.1 : 0.55; if (g.farm.work(job, ...ahead, job === 'till' ? 0.95 : 1.35)) { job === 'till' ? audio.hit(210, 0.8, 0.3, 0.14) : audio.swish(); g.fieldChanged(); } else if (save.season === 0) handJob = job === 'till' ? 'sow' : 'till'; }
+  } else if (!air && act <= 0) player.play(phoneOut && vel < 0.3 ? 'phone' : crouch ? clip(vel > 0.2 ? 'crouch_walk' : 'squat', 'crouch_idle') ?? null : held ? clip('carry_walk') ?? null : null); if (held) player.speed(vel / 1.386);
+  const lookY = Math.atan2(Math.sin(yaw - rot.y), Math.cos(yaw - rot.y)); player.locomote(vel, turn, (vel - before) / Math.max(dt, 1e-3), lookY, pitch - 0.1, dt);
+  const foot = Math.floor(player.phase * 2); if (foot !== footDown && vel > 0.4 && !air) audio.step(vel > 3.2, ground.surfaceAt(p.x, p.z)); footDown = foot;
+  if (g.carrying && !busy) { g.lassi = Math.max(0, g.lassi - dt * ((vel > 2 ? 0.16 : 0) + (hit && vel > 1 ? 0.12 : 0))); ui.spill(g.lassi); }
+}
+/** Camminando contro un oggetto leggero lo si sposta. */
+const kit = {}, hA = new THREE.Vector3(), hB = new THREE.Vector3();
+/** Attrezzo in mano: il manico segue la linea fra le due mani (kahi) o prolunga l'avambraccio (daati). */
+function tool(name) {
+  for (const k of ['kahi', 'daati']) { const o = kit[k] ??= (o => { scene.add(o); return o; })(spawn(k)); o.visible = k === name; }
+  g.tool = name;
+}
+function gripTool() {
+  if (!g.tool || !hand) return; const o = kit[g.tool], b = g.hands ??= { l: player.bone(/^hand_l$/), r: player.bone(/^hand_r$/), e: player.bone(/^lowerarm_r$/) };
+  b.r.getWorldPosition(hA); (g.tool === 'kahi' ? b.l : b.e).getWorldPosition(hB); GRIP[g.tool](o, hA, hB);
+}
+const gX = new THREE.Vector3(), gY = new THREE.Vector3(), gZ = new THREE.Vector3(), gM = new THREE.Matrix4();
+const GRIP = {
+  kahi(o, r, l) { const a = player.root.rotation.y; gZ.set(-Math.sin(a), 0, -Math.cos(a)); const front = (r.x - l.x) * -gZ.x + (r.z - l.z) * -gZ.z > 0, low = front ? r : l, top = front ? l : r; gY.subVectors(top, low).normalize(); gX.crossVectors(gY, gZ).normalize(); gZ.crossVectors(gX, gY); o.quaternion.setFromRotationMatrix(gM.makeBasis(gX, gY, gZ)); o.position.copy(top).addScaledVector(gY, -0.88); },
+  daati(o, r, e) { const a = player.root.rotation.y; gY.subVectors(r, e).normalize(); gX.set(Math.cos(a), 0, -Math.sin(a)); gZ.crossVectors(gX, gY).normalize(); gX.crossVectors(gY, gZ); o.quaternion.setFromRotationMatrix(gM.makeBasis(gX, gY, gZ)); o.position.copy(r).addScaledVector(gY, 0.03); },
+};
+function shoveAside(c, dt) { const o = c?.ref; if (o?.thing && o.k.m < 30 && vel > 0.6) { const k = o.k.m * Math.min(1, dt * 12) * vel * 0.9; o.shove(Math.sin(stance) * k, 0, Math.cos(stance) * k); } }
+const seatPos = new THREE.Vector3();
+function drive(dt) {
+  const tr = g.tractor, busy = ui.talking || quests.busy;
+  tr.update(dt, busy ? { x: 0, y: 0, brake: true } : { x: axis('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'), y: axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), brake: keys.has('Space') });
+  (tr.seat ?? tr.obj).getWorldPosition(seatPos); player.pos.copy(seatPos); player.pos.y -= SEAT_DROP; player.root.quaternion.copy(tr.obj.quaternion);
+  if (tr.hit) crash(tr.hit, 2000);
+  const tool = tr.attached, near = !tool && tr.nearestTool(), kmh = Math.abs(tr.speed) * 3.6;
+  if (!busy) {
+    if (pressed.has('KeyE')) return dismount();
+    if (pressed.has('KeyH')) audio.horn(); if (pressed.has('KeyM')) stereo();
+    if (pressed.has('KeyG')) { if (tool) { if (Math.abs(tr.speed) < 0.6) { tr.detach(); audio.click(); } } else if (near) { tr.attach(near); audio.click(); quests.emit(`attach:${near.name}`); } else ui.toast(t(['Reverse up to an implement first.', 'ਪਹਿਲਾਂ ਸੰਦ ਕੋਲ ਪਿੱਛੇ ਕਰੋ।'])); }
+    if (pressed.has('KeyF') && tool && tool.name !== 'trolley') { tr.lowered = !tr.lowered; audio.click(); }
+  }
+  if (tool && tr.lowered && Math.abs(tr.speed) > 0.3) {
+    const kind = tool.name === 'cultivator' ? 'till' : 'sow', p = tr.toolPoint(), sx = tr.fwd.z, sz = -tr.fwd.x; let n = 0;
+    for (const o of [-0.8, 0, 0.8]) n += g.farm.work(kind, p.x + sx * o, p.z + sz * o, 0.85);
+    if (n) g.fieldChanged();
+  }
+  const names = { cultivator: t(['Cultivator', 'ਹਲ਼']), seed_drill: t(['Seed drill', 'ਬਿਜਾਈ ਮਸ਼ੀਨ']), trolley: t(['Trolley', 'ਟਰਾਲੀ']) };
+  ui.drive(`<b>${Math.round(kmh)}</b> km/h<br>${tool ? names[tool.name] + (tool.name === 'trolley' ? '' : tr.lowered ? t([', down', ', ਹੇਠਾਂ']) : t([', up (F)', ', ਉੱਪਰ (F)'])) : near ? names[near.name] + t([': press G', ': G ਦੱਬੋ']) : t(['No implement', 'ਕੋਈ ਸੰਦ ਨਹੀਂ'])}`);
+}
+let SEAT_DROP = 0.5;
+
+/* ---- Musica: solo dal telefono o dalle casse di un mezzo ---- */
+let phoneOut = false, source = null;                              // 'phone' | 'tractor'
+async function phone() {
+  phoneOut = true; const song = i => [audio.songs[i].name, i], w = KINDS[weather.kind].name;
+  const a = await ui.say([{ who: ['Phone', 'ਫ਼ੋਨ'], roman: '♪', en: `Weather: ${w[0]}. Crop health ${Math.round(g.health * 100)}%. What shall we play?`, gur: `ਮੌਸਮ: ${w[1]}। ਫ਼ਸਲ ਦੀ ਸਿਹਤ ${Math.round(g.health * 100)}%। ਕਿਹੜਾ ਗਾਣਾ ਲਾਈਏ?`, choices: [song(0), song(1), song(2), [['No music, just nature', 'ਗਾਣਾ ਨਹੀਂ, ਬੱਸ ਕੁਦਰਤ'], -1]] }]);
+  source = a < 0 ? null : 'phone'; audio.playSong(a); phoneOut = false; if (playing) lock();
+}
+function stereo(off) { const n = off === -1 ? 99 : (source === 'tractor' ? audio.playing : -1) + 1; source = n < audio.songs.length ? 'tractor' : null; audio.playSong(source ? n : -1); ui.toast(source ? '♪ ' + t(audio.songs[n].name) : t(['Stereo off', 'ਡੈੱਕ ਬੰਦ'])); }
+const musicLevel = () => g.party ? THREE.MathUtils.clamp(9 / Math.max(9, dist(PLACES.shamiana)), 0, 1) * 0.6 * (dist(PLACES.shamiana) < 90) : source === 'phone' ? 0.3 : source === 'tractor' ? 0.55 * Math.min(1, 5 / Math.max(5, vehicle().pos.distanceTo(camera.position))) : 0;
+
+/* ---- Telecamera ---- */
+const look = new THREE.Vector3(), camPos = new THREE.Vector3(), dir = new THREE.Vector3(), want = new THREE.Vector3();
+let camDist = 3.4, snap = true, firstPerson = localStorage.getItem('pind-fp') === '1';
+/** In prima persona il corpo non si disegna ma continua a proiettare l'ombra. */
+function setFirstPerson(on) {
+  firstPerson = on; localStorage.setItem('pind-fp', on ? '1' : '0'); snap = true; showBody(!on);
+}
+function showBody(v) { player.body.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) { m.colorWrite = v; m.depthWrite = v; } }); }
+function moveCamera(dt) {
+  if (mode === 'mirror') {
+    const r = player.root.rotation.y, h = 1.66; want.set(player.pos.x + Math.sin(r - 0.28) * 1.25, h + 0.06, player.pos.z + Math.cos(r - 0.28) * 1.25);
+    camera.position.lerp(want, Math.min(1, dt * 5)); look.lerp(new THREE.Vector3(player.pos.x - Math.cos(r) * 0.2, h, player.pos.z + Math.sin(r) * 0.2), Math.min(1, dt * 6)); camera.lookAt(look); snap = true; return;
+  }
+  const rideV = vehicle(), driven = mode === 'drive' || onBike();
+  if (firstPerson && mode !== 'bath' && mode !== 'dance') {
+    const seated = driven, r = seated ? rideV.heading : yaw;
+    if (seated) { yaw += rideV.heading - (moveCamera.last ?? rideV.heading); moveCamera.last = rideV.heading; } else moveCamera.last = undefined;
+    const eye = seated ? SEAT_DROP + 0.78 : crouch ? 1.05 : 1.66, bob = seated ? 0 : (Math.abs(Math.sin(player.phase * 2 * Math.PI)) - 0.5) * Math.min(1, vel / 3) * 0.045;
+    camera.position.set(player.pos.x + Math.sin(r) * 0.12, player.pos.y + eye + bob, player.pos.z + Math.cos(r) * 0.12);
+    look.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).add(camera.position); camera.lookAt(look); snap = true; return;
+  }
+  const moving = mode === 'walk' && vel > 1; if (moving && lookIdle > 1.8 && !axis('KeyS', 'ArrowDown', 'KeyS', 'ArrowDown')) { const d = Math.atan2(Math.sin(player.root.rotation.y - yaw), Math.cos(player.root.rotation.y - yaw)); if (Math.abs(d) < 2.2) yaw += d * Math.min(1, dt * 0.9); }
+  const driving = driven, L = driving ? (onBike() ? 4.6 : g.tractor.attached ? 9 : 7) : mode === 'bath' ? 3.6 : 3.3;
+  lookIdle += dt;
+  if (driving && lookIdle > 1.6 && Math.abs(rideV.speed) > 0.5) { const t = rideV.heading; yaw += Math.atan2(Math.sin(t - yaw), Math.cos(t - yaw)) * Math.min(1, dt * 1.8); pitch += (0.24 - pitch) * dt; }
+  dir.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+  const h = driving ? 1.9 : mode === 'bath' ? 1.2 : 1.55, side = driving ? 0 : 0.38;
+  const low = crouch && mode === 'walk' ? 0.45 : 0; want.set((driving ? rideV.pos.x : player.pos.x) - Math.cos(yaw) * side, h - low + (mode === 'walk' ? player.pos.y : 0), (driving ? rideV.pos.z : player.pos.z) + Math.sin(yaw) * side);
+  if (snap) look.copy(want); else { look.x = THREE.MathUtils.damp(look.x, want.x, 16, dt); look.z = THREE.MathUtils.damp(look.z, want.z, 16, dt); look.y = THREE.MathUtils.damp(look.y, want.y, 7, dt); }
+  const free = clearDistance(look, dir, L * zoom); camDist = free < camDist || snap ? free : camDist + (free - camDist) * Math.min(1, dt * 3);
+  const fov = settings.fov + THREE.MathUtils.clamp((driving ? Math.abs(rideV.speed) * 0.9 : vel - 2.6) * 2.4, 0, 9); if (Math.abs(fov - camera.fov) > 0.05) { camera.fov = THREE.MathUtils.damp(camera.fov, fov, 3, dt); camera.updateProjectionMatrix(); }
+  camPos.copy(look).addScaledVector(dir, camDist); camPos.y = Math.max(0.25, camPos.y); camera.position.copy(camPos); camera.lookAt(look); snap = false;
+}
+
+/* ---- Ciclo principale ---- */
+const clock = new THREE.Timer(); let time = 0, slow = 0, fast = 0, mapT = 0; const v3 = new THREE.Vector3();
+g.stats = { ms: 16 };
+function frame() {
+  requestAnimationFrame(frame);
+  clock.update(); const raw = clock.getDelta(), dt = Math.min(0.05, raw);
+  g.stats.ms += (raw * 1000 - g.stats.ms) * 0.05;
+  if (playing || g.titleShot) tick(dt);
+  // Risoluzione adattiva: meglio pochi pixel in meno che scatti.
+  if (playing && document.visibilityState === 'visible') { if (g.stats.ms > 21) { slow += dt; fast = 0; } else { fast += dt; slow = 0; } if (slow > 1.5 && ratio > 0.8) { ratio = Math.max(0.8, ratio - 0.15); slow = 0; resize(); } if (fast > 12 && g.stats.ms < 17.4 && ratio < top()) { ratio = Math.min(top(), ratio + 0.1); fast = 0; resize(); } }
+}
+function tick(dt) {
+  time += dt; g.dt = dt; if (!mood) return;
+  const w = weather.update(dt, renderer.domElement.height), day = atmosphere(w);
+  if (playing) {
+    if (pressed.has('KeyT') && !ui.talking) weather.cycle();
+    if (pressed.has('KeyP') && !ui.talking && !quests.busy && mode === 'walk' && !g.carrying && !g.party) phone();
+    if (save.season && g.farm.fraction('cut') < 0.5) { g.health = cropHealth(g.health, save.season, w, dt); if (save.season === 2) sky.uLodge.value = THREE.MathUtils.damp(sky.uLodge.value, THREE.MathUtils.clamp((1.05 - g.health) * 2.2, 0, 1), 0.5, dt); }
+    if (pressed.has('KeyV') && !ui.talking && mode !== 'mirror') setFirstPerson(!firstPerson);
+    if (mode === 'walk') {
+      hands(dt, ui.talking || quests.busy); walk(dt); g.tractor.update(dt, { x: 0, y: 0 }); g.bike.update(dt, { x: 0, y: 0 });
+      target = null; let bd = 1e9;
+      if (!ui.talking && !quests.busy) for (const i of interactions) { if (i.when && !i.when()) continue; const d = dist(i.at()) / i.r; if (d < 1 && d < bd) { bd = d; target = i; } }
+      const grab = !target && !held && g.things.reach(player.pos.x + Math.sin(player.root.rotation.y) * 0.5, player.pos.z + Math.cos(player.root.rotation.y) * 0.5);
+      const inField = save.season !== 1 && g.farm.index(player.pos.x, player.pos.z) >= 0 && !target;
+      if (ui.talking || quests.busy || still > 0) ui.prompt(''); else if (sitting) ui.prompt('E', t(['Stand up', 'ਉੱਠੋ'])); else if (g.spar.on) ui.prompt(''); else if (held) ui.prompt('F', t(['Put down (click to throw)', 'ਰੱਖੋ (ਸੁੱਟਣ ਲਈ ਕਲਿੱਕ)'])); else if (grab && !inField) ui.prompt('F', t(['Pick up', 'ਚੁੱਕੋ'])); else ui.prompt('E', target ? (typeof target.label === 'function' ? target.label() : t(target.label)) : inField ? t(save.season === 2 ? ['Hold to reap with the daati', 'ਦਾਤੀ ਨਾਲ ਵੱਢਣ ਲਈ ਦੱਬੀ ਰੱਖੋ'] : ['Hold to dig with the kahi and sow by hand', 'ਕਹੀ ਨਾਲ ਪੁੱਟਣ ਤੇ ਛੱਟਾ ਦੇਣ ਲਈ ਦੱਬੀ ਰੱਖੋ']) : '');
+      if (target && !sitting && still <= 0 && pressed.has('KeyE')) target.act();
+    } else { ui.prompt(''); if (mode === 'drive') drive(dt); else g.tractor.update(dt, { x: 0, y: 0 }); if (onBike()) riding(dt); else g.bike.update(dt, { x: 0, y: 0 }); }
+    g.spar.update(dt, g.blocking); g.things.update(dt); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.body ??= person(n); n.body.x = n.pos.x; n.body.z = n.pos.z; }
+    g.explore.update(dt, player.pos, g.tractor); if (pressed.has('KeyJ') && !ui.talking && !quests.busy) g.explore.journal();
+    if (mode === 'bath') { bathing -= dt; if (Math.random() < dt * 1.4) audio.splash(); if (bathing <= 0) { bathing = 0; mode = 'walk'; showBody(!firstPerson); player.pos.copy(g.before); player.play('idle'); ui.toast(t(['Fresh as a morning field.', 'ਤਾਜ਼ਾ-ਤਾਜ਼ਾ!'])); } }
+    if (g.pump && g.farm.fraction('sow') > 0.5 && save.season === 0) { g.front += dt * 0.62; if (g.farm.flood(g.front)) ground.updateField(); }
+    g.leading = g.cow.mode === 'lead'; if (g.leading) leadCow(dt); wedding.update(dt);
+    quests.update();
+  }
+  player.update(dt); if (mode !== 'walk') tool(null); gripTool(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.face(player.pos.x, player.pos.z, Math.min(1, dt * 3)); } n.root.visible = d < 130; }
+  crowd.update(dt, player.pos, camera, w.rain); wedding.animate(dt, camera);
+  herd.update(dt, playing ? player.pos : null, camera, w);
+  if (g.carrying) { hand ? hand.getWorldPosition(glass.position) : glass.position.copy(player.pos).setY(1.1); const r = player.root.rotation.y; glass.position.x += Math.sin(r) * 0.07; glass.position.z += Math.cos(r) * 0.07; glass.position.y -= 0.03; }
+  if (playing) moveCamera(dt); else titleCamera(dt);
+  haze.position.copy(camera.position); village.update(dt, time, w.rain, day); forest.update(camera); crops.update(camera);
+  if (playing) { hud(dt); audio.frame({ rpm: onBike() ? g.bike.rpm : g.tractor.rpm, bike: onBike(), tractorDist: vehicle().pos.distanceTo(camera.position), pumpOn: g.pump, pumpDist: village.tankCenter.distanceTo(camera.position), crop: fieldAt(player.pos.x, player.pos.z) ? 1 : 0.2, rain: w.rain, wind: w.wind, season: save.season, pond: Math.max(0, 1 - Math.hypot(player.pos.x - POND.x, player.pos.z - POND.z) / 45), evening: g.evening, music: musicLevel(), speaker: source === 'phone' && !g.party ? 'phone' : 'big' }); }
+  else audio.frame({ rpm: 0, tractorDist: 99, pumpOn: false, pumpDist: 99, crop: 0.5, rain: w.rain, wind: w.wind, season: save.season, pond: 0, evening: 0, music: 0 });
+  pressed.clear();
+  fx.nearBlur = mode === 'drive' || onBike() ? 12 : camDist + 2.5; fx.blur = settings.blur && playing && g.stats.ms < 40 ? 0.55 : 0; post.render(fx, time);
+}
+function hud(dt) {
+  const at = quests.busy ? null : quests.step.at(g), p = player.pos;
+  if (at) {
+    const d = Math.hypot(at.x - p.x, at.z - p.z); v3.set(at.x, 2.35, at.z).project(camera); const behind = v3.z > 1;
+    let x = (v3.x * 0.5 + 0.5) * innerWidth, y = (-v3.y * 0.5 + 0.5) * innerHeight; if (behind) { x = innerWidth - x; y = innerHeight - 90; }
+    ui.marker(...(d < 2.6 ? [null] : [THREE.MathUtils.clamp(x, 40, innerWidth - 40), THREE.MathUtils.clamp(y, 150, innerHeight - 90), d]));
+  } else ui.marker(null);
+  if ((mapT -= dt) < 0) { mapT = 0.05; ui.map(p.x, p.z, mode === 'drive' || onBike() ? vehicle().heading : player.root.rotation.y, at); }
+}
+let titleT = 0;
+function titleCamera(dt) { titleT += dt; const a = 0.4 + Math.sin(titleT * 0.05) * 0.12; camera.position.set(96 + Math.sin(titleT * 0.04) * 1.5, 1.75, 57); camera.lookAt(80 + a * 4, 2.6, 24); }
+
+/* ---- Avvio ---- */
+let hand, herd; const body = { x: 0, z: 0, r: 0.3, h: 1.75, y: 0, ref: me }; movers.add(body);
+const person = n => { const b = { x: n.pos.x, z: n.pos.z, r: 0.3, h: 1.7, ref: { person: n } }; movers.add(b); return b; };
+async function init() {
+  manager.onProgress = (_, n, tot) => { $('load').firstElementChild.style.width = `${n / tot * 100}%`; if (!g.titleShot) $('b-play').textContent = t(['Loading', 'ਲੋਡ ਹੋ ਰਿਹਾ']) + ` ${Math.round(n / tot * 100)}%`; };
+  const TIPS = [['Doaba is the land between the Beas and the Sutlej.', 'ਦੁਆਬਾ ਬਿਆਸ ਤੇ ਸਤਲੁਜ ਦੇ ਵਿਚਕਾਰਲੀ ਧਰਤੀ ਹੈ।'], ['Winter rain helps the wheat. April storms flatten it.', 'ਸਿਆਲ ਦਾ ਮੀਂਹ ਕਣਕ ਲਈ ਚੰਗਾ, ਵਿਸਾਖ ਦਾ ਝੱਖੜ ਮਾੜਾ।'], ['Music plays only from your phone or a vehicle. The rest is nature.', 'ਗਾਣੇ ਸਿਰਫ਼ ਫ਼ੋਨ ਜਾਂ ਗੱਡੀ ’ਤੇ। ਬਾਕੀ ਸਭ ਕੁਦਰਤ।'], ['Press J to see which places you still have to discover.', 'J ਦੱਬ ਕੇ ਵੇਖੋ ਕਿਹੜੀਆਂ ਥਾਂਵਾਂ ਲੱਭਣੀਆਂ ਬਾਕੀ ਨੇ।'], ['Hold E in your field to work it by hand.', 'ਹੱਥੀਂ ਵਾਹੀ ਲਈ ਆਪਣੇ ਖੇਤ ਵਿੱਚ E ਦੱਬੀ ਰੱਖੋ।']]; let tip = Math.floor(Math.random() * TIPS.length); const showTip = () => { $('tip').textContent = t(TIPS[tip++ % TIPS.length]); }; showTip(); const tips = setInterval(showTip, 4000);
+  const [clips, colliders] = await Promise.all([loadModels(['buildings', 'props', 'trees', 'crops', 'vehicles', 'animals', 'people', 'places', 'dastars', 'anims']), fetch('models/buildings-colliders.json').then(r => r.json()).catch(() => ({}))]);
+ 
+  weather = new Weather(scene, audio); weather.onChange = k => { if (playing) ui.toast(t(KINDS[k].name)); g.refreshStats(); };
+  ground = await createGround(g.farm); village = createVillage(scene, colliders, camera); estate = new Estate(scene, g); canopy = createCanopy(); scene.add(ground.group, canopy.mesh);
+  forest = new Forest(scene); crops = new CropScatter(scene, g.farm, ground.grassAt);
+  g.tractor = new Tractor(scene); g.things = new Things(scene); g.bike = new Bike(scene, 69.4, 35.4, 0.3); g.explore = new Explore(scene, g, colliders);
+  const known = registerClips([...clips.people, ...clips.anims]);
+  const hv = (x, z) => toWorld(PLACES.haveli, x, z);
+  g.spots = { bebe: hv(-6, 4.4), mirror: { ...hv(-3.4, -1.75), face: Math.PI / 2 }, bed: hv(2.6, -1.75), shed: hv(6, 2.7), shedAngle: Math.PI, gate: hv(0, 9), starter: toWorld(PLACES.motor, -0.6, 2.1), tank: toWorld(PLACES.tubewell, 0, 0), gurdwara: toWorld(PLACES.gurdwara, 0, 3.6), shop: toWorld(PLACES.shop, 0, 2.6), mistri: hv(3.4, 10.4) };
+  player = new Player('player', scene); const st = hv(0, 2); player.pos.set(st.x, 0, st.z); player.root.rotation.y = Math.PI / 2; player.body.traverse(o => { if (o.isMesh && o.material.name === 'tex_cotton_jersey') { o.material = o.material.clone(); o.material.color.set(0x8fb0cc); } });   // kurta celeste: il beige sembrava pelle
+  setDastar(player, save.style, save.color); setFirstPerson(firstPerson);
+  hand = player.bone(/hand.*r$|r.*hand$/i);
+  const npc = (k, src, x, z, a, anim) => { const n = g.npc[k] = new Actor(cast(src), scene); n.pos.set(x, floorAt(x, z), z); n.root.rotation.y = a; n.play(anim, 0); return n; };
+  npc('bebe', 'bebe', g.spots.bebe.x, g.spots.bebe.z, 1.2, 'idle').turns = true;
+  npc('bapu', 'bapu', 4.9, -3.6, 0.5, 'sit'); npc('taya', 'bapu', -4.9, 3.4, 2.4, 'sit');
+  npc('yaar', 'yaar', 88.6, 22.4, 2, 'talk').turns = true; npc('arhtiya', 'arhtiya', 24.6, 174.5, -1.4, 'idle').turns = true;
+  clipsKnown = known; crowd = new Crowd(scene, known); g.spar = new Spar(scene, g); wedding = new Wedding(scene, g, known); village.findLamps(scene);
+  herd = new Herd(clips.animals, scene); g.herd = herd; const an = (...a) => herd.add(...a);
+  g.cow = an('buffalo', g.spots.shed.x, g.spots.shed.z, 0, true);
+  const cow2 = hv(6, -0.6); an('cow', cow2.x, cow2.z, g.spots.shedAngle, true);
+  for (const [n, x, z, a] of [['buffalo', 34, -78, 1], ['buffalo', 40, -76, 2.4], ['cow', 28, -74, -0.6], ['dog', 8.2, 12.6, 2], ['dog', -11, -5, 0.4], ['dog', 78, 36, 1], ['rooster', 67.8, 45, 1], ['rooster', -14, 10, 2], ['egret', 99, 57, 0], ['egret', 104, 60, 2], ['egret', 101, 63, 1], ['egret', 34, -90, 1], ['egret', -204, 18, 1],
+    ['peacock', -228, 30, 1], ['peacock', -40, 108, 2], ['peacock', 98, -14, 0.4], ['goat', -60, 104, 0], ['goat', -58, 107, 1], ['goat', -63, 109, 2.4], ['goat', 160, -40, 3], ['goat', 162, -44, 1], ['cow', 178, -40, 2], ['cow', 181, -36, 0.5], ['buffalo', 176, -44, 1]]) an(n, x, z, a);
+  glass = spawn('lassi_glass'); glass.visible = false; scene.add(glass);
+  rope = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(39), 3)), new THREE.LineBasicMaterial({ color: 0xc8a86a })); rope.frustumCulled = false; rope.visible = false; scene.add(rope);
+  ui.drawMap(); await g.setSeason(save.season); quests = new Quests(g, save.step);
+  Object.assign(g, { weather, crowd, estate, wedding, post, sky, fx, audio, scene, camera, renderer, player, ui, village, crops, forest, get quests() { return quests; }, get mode() { return mode; }, view(y, p) { yaw = y; pitch = p; snap = true; }, mount, dismount, ride, keys, pressed, tick, things: g.things, clips: known, get held() { return held; } });
+  window.game = g;
+  renderer.setRenderTarget(post.main); await renderer.compileAsync(scene, camera); renderer.setRenderTarget(null);
+  clearInterval(tips); $('tip').hidden = $('load').hidden = true; const b = $('b-play'); b.disabled = false; playLabel(); b.focus(); $('b-new').hidden = !saved;
+  g.titleShot = true; frame();
+}
+function play() { audio.start(); $('title').hidden = true; $('hud').hidden = false; const first = !quests.started; playing = true; snap = true; lock(); if (first) { quests.started = true; quests.begin(); g.refreshStats(); audio.ui("good"); } }
+function pause() { if (!playing) return; playing = false; keys.clear(); $('title').hidden = false; playLabel(); g.persist(); }
+$('b-play').onclick = play;
+const panel = on => { $('settings').hidden = !on; $('t-main').hidden = on; if (on) drawSettings($('settings'), applySetting, () => panel(false)); (on ? $('settings').querySelector('button') : $('b-set')).focus(); };
+$('b-set').onclick = () => panel(true);
+$('b-new').onclick = () => { if (confirm(t(['Erase your progress and start over?', 'ਸਾਰੀ ਤਰੱਕੀ ਮਿਟਾ ਕੇ ਮੁੜ ਸ਼ੁਰੂ ਕਰੀਏ?']))) { localStorage.removeItem(KEY); location.reload(); } };
+function playLabel() { $('b-play').textContent = t(quests?.started || saved ? ['Continue', 'ਜਾਰੀ ਰੱਖੋ'] : ['Play', 'ਖੇਡੋ']); }
+for (const b of document.querySelectorAll('[data-lang]')) b.onclick = () => { setLang(b.dataset.lang); if (quests) { playLabel(); quests.show(); g.refreshStats(); } };
+applyStatic();
+init().catch(e => { console.error(e); $('b-play').textContent = 'Error: ' + e.message; });

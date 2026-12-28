@@ -1,0 +1,17 @@
+// Due lingue: ogni testo è una coppia [inglese, punjabi in gurmukhi]. Una stringa semplice vale per entrambe.
+let lang = localStorage.getItem('pind-lang') === 'pa' ? 'pa' : 'en';
+export const getLang = () => lang;
+export function setLang(l) { lang = l; localStorage.setItem('pind-lang', l); document.documentElement.lang = l; applyStatic(); }
+export const t = x => Array.isArray(x) ? x[lang === 'pa' ? 1 : 0] : x;
+
+const STATIC = {
+  'b-set': ['Settings', 'ਸੈਟਿੰਗਾਂ'],
+  't-sub': ['A farmer’s life in Punjab', 'ਪੰਜਾਬ ਦੇ ਕਿਸਾਨ ਦੀ ਜ਼ਿੰਦਗੀ'], 'b-new': ['Start over', 'ਮੁੜ ਤੋਂ ਸ਼ੁਰੂ ਕਰੋ'],
+  'dlg-next': ['E or click to continue', 'ਅੱਗੇ ਜਾਣ ਲਈ E ਜਾਂ ਕਲਿੱਕ'], 'd-title': ['Tie your dastar', 'ਦਸਤਾਰ ਸਜਾਓ'], 'spill-label': ['Lassi', 'ਲੱਸੀ'],
+};
+const KEYS = [['W A S D', ['walk / drive', 'ਤੁਰੋ / ਚਲਾਓ']], [['Mouse', 'ਮਾਊਸ'], ['look around', 'ਆਲੇ-ਦੁਆਲੇ ਵੇਖੋ']], ['Shift', ['sprint', 'ਭੱਜੋ']], ['C', ['walk slowly / jog', 'ਹੌਲੀ / ਤੇਜ਼ ਤੁਰੋ']], ['E', ['talk / use / climb on', 'ਗੱਲ ਕਰੋ / ਵਰਤੋ / ਚੜ੍ਹੋ']], ['G', ['hitch or unhitch', 'ਸੰਦ ਜੋੜੋ ਜਾਂ ਲਾਹੋ']], ['F', ['on tractor: lower or raise the implement', 'ਸੰਦ ਹੇਠਾਂ ਜਾਂ ਉੱਪਰ']], ['V', ['first or third person', 'ਪਹਿਲਾ ਜਾਂ ਤੀਜਾ ਵਿਅਕਤੀ ਦ੍ਰਿਸ਼']], [['Space', 'ਸਪੇਸ'], ['jump / brake', 'ਛਾਲ / ਬ੍ਰੇਕ']], ['P', ['phone: music, weather', 'ਫ਼ੋਨ: ਗਾਣੇ, ਮੌਸਮ']], ['M', ['vehicle stereo', 'ਗੱਡੀ ਦਾ ਡੈੱਕ']], [['Click', 'ਕਲਿੱਕ'], ['strike / throw', 'ਮਾਰੋ / ਸੁੱਟੋ']], ['Q', ['block', 'ਬਚਾਅ']], ['F', ['pick up / put down', 'ਚੁੱਕੋ / ਰੱਖੋ']], ['X', ['squat', 'ਪੈਰਾਂ ਭਾਰ ਬੈਠੋ']], ['J', ['places journal', 'ਥਾਂਵਾਂ ਦੀ ਡਾਇਰੀ']], ['T', ['change the weather', 'ਮੌਸਮ ਬਦਲੋ']], ['H', ['horn', 'ਹਾਰਨ']], ['Esc', ['pause', 'ਰੋਕੋ']]];
+export function applyStatic() {
+  for (const id in STATIC) document.getElementById(id).textContent = t(STATIC[id]);
+  document.getElementById('keys').replaceChildren(...KEYS.flatMap(([k, v]) => { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = t(k); b.textContent = t(v); return [a, b]; }));
+  for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', b.dataset.lang === lang);
+}

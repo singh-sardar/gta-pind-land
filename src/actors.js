@@ -1,0 +1,124 @@
+import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { model, has } from './assets.js';
+
+let clips = null;
+/** GLTFLoader rinomina gli ossa doppi (hips_1...): riportiamo i nomi originali così le clip valgono per tutti. */
+const cleanName = o => { if (o.userData.name) o.name = THREE.PropertyBinding.sanitizeNodeName(o.userData.name); };
+export function registerClips(list) {
+  clips = {};
+  for (const c of list) {
+    const k = c.clone(); k.name = c.name.replace(/^.*\|/, '').replace(/\.\d+$/, '');
+    clips[k.name] = k;
+  }
+  return clips;
+}
+const LOD_AT = 13, SHADOW_AT = 26, BOUND = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.6);   // sfera fissa: basta per scartare chi è fuori vista
+
+export class Actor {
+  constructor(name, scene) {
+    this.root = new THREE.Group();
+    this.body = cloneSkinned(model(name)); this.body.position.set(0, 0, 0);
+    // Le tracce puntano ai nomi unici del primo scheletro: costruisci la mappa osso → nome pulito.
+    let skeleton = null; this.hi = []; this.lo = [];
+    this.body.traverse(o => { cleanName(o); if (o.isSkinnedMesh) { o.boundingSphere = BOUND; o.castShadow = true; skeleton ??= o.skeleton; } if (o.isMesh) { const low = /_lod1/.test(o.name) || /_lod1/.test(o.parent?.name ?? ''); (low ? this.lo : this.hi).push(o); if (low) o.visible = false; } });
+    // Versione leggera per la distanza, legata allo stesso scheletro: si anima una volta sola.
+    if (skeleton && !this.lo.length && has(`${name}_lod1`)) cloneSkinned(model(`${name}_lod1`)).traverse(o => {
+      if (!o.isSkinnedMesh || o.skeleton.bones.length !== skeleton.bones.length) return;
+      const m = new THREE.SkinnedMesh(o.geometry, o.material); m.bind(skeleton, o.bindMatrix); m.boundingSphere = BOUND; m.castShadow = true; m.visible = false; this.lo.push(m);
+    });
+    for (const m of this.lo) if (!m.parent) this.body.add(m);
+    this.root.add(this.body); scene.add(this.root);
+    // Le clip portano il bacino all'altezza del giocatore (0.971): chi è più alto o più basso si sposta, così i piedi toccano terra.
+    this.root.updateMatrixWorld(true); this.scale = this.body.scale.y; const hip = this.bone(/^pelvis$/); if (hip) this.body.position.y = hip.getWorldPosition(new THREE.Vector3()).y - this.root.getWorldPosition(new THREE.Vector3()).y - 0.971 * this.scale;
+    this.mixer = new THREE.AnimationMixer(this.body); this.actions = {}; this.current = null; this.skip = 0;
+    this.play('idle', 0); this.mixer.update(Math.random() * 3);
+  }
+  get pos() { return this.root.position; }
+  bone(re) { let b = null; this.body.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; }
+  play(name, fade = 0.22) {
+    if (this.current === name || !clips?.[name]) return;
+    const a = this.actions[name] ??= this.mixer.clipAction(clips[name]);
+    a.setLoop(ONCE.test(name) ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = true; a.reset().setEffectiveWeight(1).fadeIn(fade).play();
+    if (this.current) this.actions[this.current].fadeOut(fade);
+    this.current = name;
+  }
+  speed(v) { if (this.current) this.actions[this.current].timeScale = v; }
+  face(x, z, k = 1) { const t = Math.atan2(x - this.pos.x, z - this.pos.z), r = this.root.rotation; r.y += Math.atan2(Math.sin(t - r.y), Math.cos(t - r.y)) * k; }
+  update(dt) { this.mixer.update(dt); }
+  /** Aggiorna con meno frequenza chi è lontano e passa alla versione leggera. */
+  updateAt(dt, d) {
+    if (this.lo.length && (d > LOD_AT) !== this.far) { this.far = d > LOD_AT; for (const m of this.hi) if (!m.userData.off) m.visible = !this.far; for (const m of this.lo) m.visible = this.far; }
+    if ((d < SHADOW_AT) !== this.shaded) { this.shaded = d < SHADOW_AT; for (const m of [...this.hi, ...this.lo]) m.castShadow = this.shaded; }
+    this.skip += dt; if (d < 22 || this.skip > (d < 45 ? 0.034 : 0.07)) { this.update(this.skip); this.skip = 0; }
+  }
+}
+
+/*  Controller del giocatore: idle, camminata, trotto e corsa sono un'unica miscela guidata dalla velocità,
+    con i passi in fase, più correzioni procedurali sulle ossa (inclinazione, sguardo, atterraggio). */
+const GAITS = [['idle', 0], ['walk', 1.386], ['jog', 3.365], ['run', 4.254]];   // m/s a cui i piedi non scivolano (anims.json)
+const ONCE = /^(jump|punch|kick|hit|fall|get_up|pickup|stand_up|sit_down|squat_|stick|wave|drink)/;
+const E = new THREE.Euler(), QA = new THREE.Quaternion(), QB = new THREE.Quaternion(), QC = new THREE.Quaternion();
+export class Player extends Actor {
+  constructor(name, scene) {
+    super(name, scene);
+    this.gaits = GAITS.filter(([k]) => clips?.[k]).map(([k, v]) => { const a = this.actions[k] ??= this.mixer.clipAction(clips[k]); a.reset().play(); a.setEffectiveWeight(k === 'idle' ? 1 : 0); return { k, v, a, w: k === 'idle' ? 1 : 0, len: a.getClip().duration }; });
+    this.current = null; this.blend = 1; this.phase = 0; this.lean = 0; this.pitchLean = 0; this.lookYaw = 0; this.lookPitch = 0; this.land = 0; this.v = 0; this.bored = 9;
+    this.b = { pelvis: this.bone(/^pelvis$/), s1: this.bone(/^spine_01$/), s3: this.bone(/^spine_03$/), neck: this.bone(/^neck_01$/), head: this.bone(/^head$/) };
+  }
+  /** Azione intera del corpo (guida, siede, miete). null = torna a camminare. */
+  play(name, fade = 0.22) {
+    if (!this.gaits) return super.play(name, fade);
+    if (GAITS.some(([k]) => k === name)) name = null;
+    if (name === this.current || (name && !clips?.[name])) return;
+    if (this.current) this.actions[this.current].fadeOut(fade);
+    if (name) { const a = this.actions[name] ??= this.mixer.clipAction(clips[name]); a.reset().setEffectiveWeight(1).setLoop(ONCE.test(name) ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = true; a.fadeIn(fade).play(); }
+    this.current = name; this.fade = fade;
+  }
+  /** v = velocità reale, turn = velocità di rotazione (rad/s), look = angolo dello sguardo rispetto al corpo. */
+  locomote(v, turn, accel, lookYaw, lookPitch, dt) {
+    this.v = v;
+    const k = Math.min(1, dt * 7);
+    this.lean += (THREE.MathUtils.clamp(-turn * v * 0.022, -0.2, 0.2) - this.lean) * k;
+    this.pitchLean += (THREE.MathUtils.clamp(accel * 0.018, -0.13, 0.14) - this.pitchLean) * Math.min(1, dt * 5);
+    const see = Math.abs(lookYaw) > 1.9 ? 0 : THREE.MathUtils.clamp(lookYaw, -1.05, 1.05);   // oltre la spalla torna dritto
+    this.lookYaw += (see - this.lookYaw) * Math.min(1, dt * 5); this.lookPitch += (THREE.MathUtils.clamp(lookPitch, -0.4, 0.4) - this.lookPitch) * Math.min(1, dt * 5);
+  }
+  update(dt) {
+    if (!this.gaits) return super.update(dt);
+    const g = this.gaits; this.blend += ((this.current ? 0 : 1) - this.blend) * Math.min(1, dt / Math.max(0.03, (this.fade ?? 0.2) * 0.5));
+    // Pesi: le due andature che racchiudono la velocità attuale.
+    let i = 0; while (i < g.length - 2 && this.v > g[i + 1].v) i++;
+    const a = g[i], b = g[i + 1], t = b ? THREE.MathUtils.clamp((this.v - a.v) / (b.v - a.v), 0, 1) : 0; let cycle = 0, sum = 0;
+    g.forEach((x, n) => { const want = n === i ? 1 - t : n === i + 1 ? t : 0; x.w += (want - x.w) * Math.min(1, dt * 14); if (x.k !== 'idle') { cycle += x.w * x.len * x.v; sum += x.w; } });
+    // Lunghezza del passo miscelata → frequenza esatta: i piedi non scivolano a nessuna velocità.
+    const stride = sum > 0.01 ? cycle / sum : 1.5; this.phase = (this.phase + this.v * dt / stride) % 1; this.stride = stride;
+    for (const x of g) { x.a.setEffectiveWeight(x.w * this.blend); if (x.k !== 'idle') { x.a.timeScale = 0; x.a.time = this.phase * x.len; } }
+    this.mixer.update(dt);
+    if (this.current && this.current !== 'phone') return;
+    this.land = Math.max(0, this.land - dt * 3.4); const dip = Math.sin(this.land * Math.PI) * 0.09;
+    if (this.b.pelvis) { this.body.position.y = -dip * 0.4; }
+    this.body.rotation.set(this.pitchLean * 0.6, 0, this.lean);
+    // Colonna e testa: rotazioni nel mondo del personaggio, sommate alla posa.
+    this.twist(this.b.s1, this.pitchLean * 0.5 + dip, this.lookYaw * 0.12); this.twist(this.b.s3, dip, this.lookYaw * 0.18); this.twist(this.b.neck, this.lookPitch * 0.35 - this.pitchLean * 0.5, this.lookYaw * 0.3); this.twist(this.b.head, this.lookPitch * 0.5 - dip, this.lookYaw * 0.4 - 0);
+  }
+  twist(bone, x, y) {
+    if (!bone || Math.abs(x) + Math.abs(y) < 1e-3) return;
+    bone.parent.getWorldQuaternion(QA); this.root.getWorldQuaternion(QB); QA.premultiply(QB.invert());        // orientamento del genitore rispetto al personaggio
+    QC.setFromEuler(E.set(x, y, 0, 'YXZ')); bone.quaternion.premultiply(QB.copy(QA).invert().multiply(QC).multiply(QA));
+  }
+}
+
+/** Dastar del giocatore: stile e colore. */
+export function setDastar(actor, style, color) {
+  const mats = new Map(), key = n => { const m = /^(?:dastar_)?(patiala|morni|parna)/.exec(n ?? ''); return m && (m[1] === 'parna' ? 'parna' : `dastar_${m[1]}`); };
+  actor.body.traverse(o => {
+    const k = key(o.userData.name ?? o.name) ?? key(o.parent?.userData.name ?? o.parent?.name);
+    if (!k) return;
+    if (/_lod1/.test(o.name) || /_lod1/.test(o.parent?.name ?? '')) return;
+    o.visible = k === style; o.userData.off = !o.visible;
+    if (!o.isMesh) return;
+    const dye = x => { if (!x.name.startsWith('dastar_cloth')) return x; if (!mats.has(x)) { const c = x.clone(); mats.set(x, c); } const c = mats.get(x); c.color.set(color); return c; };
+    o.material = Array.isArray(o.material) ? o.material.map(dye) : dye(o.material);
+  });
+}

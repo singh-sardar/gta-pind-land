@@ -1,0 +1,92 @@
+// Tutti i suoni sono sintetizzati: nessun campione, nessuna licenza.
+let ctx, master, noiseBuf;
+const N = {};
+const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
+
+function noise(type, freq, q = 1) { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = ctx.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(master); s.start(0, Math.random() * 2); return { f, g }; }
+
+export const audio = {
+  start() {
+    if (ctx) return ctx.resume();
+    ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = 0.7; const lim = ctx.createDynamicsCompressor(); master.connect(lim).connect(ctx.destination);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    N.wind = noise('lowpass', 320); N.wind.g.gain.value = 0.035;
+    N.rain = noise('highpass', 1800, 0.4); N.gust = noise('bandpass', 260, 0.7);
+    N.leaf = noise('bandpass', 3200, 0.6); N.water = noise('bandpass', 1300, 0.5); N.waterLow = noise('lowpass', 420);
+    // Motore diesel lento: onda quadra modulata + colpi di scarico.
+    const g = ctx.createGain(); g.gain.value = 0; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
+    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), lfo = ctx.createOscillator(), lg = ctx.createGain(), am = ctx.createGain();
+    o1.type = 'sawtooth'; o2.type = 'square'; lfo.type = 'sawtooth'; lg.gain.value = 0.55; am.gain.value = 0.5; lfo.connect(lg).connect(am.gain); o1.connect(am); o2.connect(am); am.connect(lp).connect(g).connect(master);
+    const kn = noise('bandpass', 900, 1.2); lfo.connect(kn.g.gain); [o1, o2, lfo].forEach(o => o.start()); N.eng = { g, lp, o1, o2, lfo, kn };
+    const m = ctx.createOscillator(), mg = ctx.createGain(); m.type = 'triangle'; m.frequency.value = 100; mg.gain.value = 0; m.connect(mg).connect(master); m.start(); N.motor = mg;
+    kn.g.disconnect(); const kg = ctx.createGain(); kg.gain.value = 0; kn.g.connect(kg).connect(master); N.eng.kg = kg;
+    // Grilli: un tono acuto spezzettato, più forte la sera.
+    const c1 = ctx.createOscillator(), c2 = ctx.createOscillator(), c3 = ctx.createOscillator(), ca = ctx.createGain(), cb = ctx.createGain(), cg = ctx.createGain(); c1.frequency.value = 4300; c2.type = 'square'; c2.frequency.value = 23; c3.type = 'square'; c3.frequency.value = 1.7; ca.gain.value = 0.5; cb.gain.value = 0.5; cg.gain.value = 0; c2.connect(ca.gain); c3.connect(cb.gain); c1.connect(ca).connect(cb).connect(cg).connect(master); [c1, c2, c3].forEach(o => o.start()); N.cricket = cg;
+    // Eco leggero dell'aria aperta.
+    const dl = ctx.createDelay(1), fb = ctx.createGain(), dg = ctx.createGain(); dl.delayTime.value = 0.31; fb.gain.value = 0.32; dg.gain.value = 0.35; dl.connect(fb).connect(dl); dl.connect(dg).connect(master); N.echo = dl;
+    N.music = ctx.createGain(); N.music.gain.value = 0; N.mtone = ctx.createBiquadFilter(); N.mtone.type = 'highpass'; N.mtone.frequency.value = 40; N.music.connect(N.mtone).connect(lim);
+    this.bird(); setInterval(() => this.sequence(), 60);
+  },
+  /*  Natura: ogni verso è una piccola partitura [frequenza iniziale, finale, inizio, durata, volume].
+      Colomba, passeri, corvo, pavone, koel, bulbul: gli uccelli che si sentono davvero in un pind. */
+  bird() {
+    if (ctx.state === 'running') {
+      const s = this.scene ?? { rain: 0, wind: 0.3, season: 0, pond: 0, evening: 0 }, r = Math.random, jit = 1 + (r() - 0.5) * 0.08, quiet = 1 - Math.min(0.9, s.rain * 1.1 + Math.max(0, s.wind - 1) * 0.6);
+      const kinds = { dove: 3, sparrow: 5, crow: 1.6, peacock: 0.9, bulbul: 2.5, koel: s.season === 2 ? 3 : 0, parrot: 1.4 }, tot = Object.values(kinds).reduce((x, y) => x + y, 0); let p = r() * tot, k = Object.keys(kinds).find(n => (p -= kinds[n]) <= 0) ?? 'sparrow';
+      const song = {
+        dove: [[520, 470, 0, 0.22, 0.5], [610, 560, 0.3, 0.34, 0.8], [500, 460, 0.72, 0.26, 0.6], [500, 460, 1.05, 0.26, 0.5]],
+        sparrow: Array.from({ length: 4 + r() * 7 | 0 }, (_, i) => [3900 + r() * 900, 3100 + r() * 700, i * (0.13 + r() * 0.05), 0.05, 0.35]),
+        crow: Array.from({ length: 2 + r() * 2 | 0 }, (_, i) => [760, 620, i * 0.52, 0.3, 0.5, 'sawtooth']),
+        peacock: [[620, 1180, 0, 0.42, 0.6, 'sawtooth'], [1180, 700, 0.4, 0.5, 0.6, 'sawtooth'], [640, 1150, 1.15, 0.4, 0.45, 'sawtooth'], [1150, 680, 1.54, 0.5, 0.45, 'sawtooth']],
+        koel: Array.from({ length: 5 }, (_, i) => [900 + i * 70, 1250 + i * 90, i * 0.62, 0.36, 0.3 + i * 0.09]),
+        bulbul: [[2100, 2600, 0, 0.09, 0.5], [2700, 2300, 0.12, 0.09, 0.5], [2300, 2900, 0.25, 0.12, 0.6], [2500, 2000, 0.42, 0.14, 0.5]],
+        parrot: Array.from({ length: 3 }, (_, i) => [2900, 2300, i * 0.19, 0.12, 0.3, 'sawtooth']),
+      }[k];
+      const pan = ctx.createStereoPanner(), far = ctx.createBiquadFilter(), dist = 0.25 + r() * 0.75; pan.pan.value = r() * 2 - 1; far.type = 'lowpass'; far.frequency.value = 9000 * dist; pan.connect(far).connect(master); if (N.echo) far.connect(N.echo);
+      for (const [f0, f1, at, d, v, type] of quiet > 0.15 ? song : []) { const o = ctx.createOscillator(), g = ctx.createGain(), bp = ctx.createBiquadFilter(), t = ctx.currentTime + at; o.type = type ?? 'sine'; bp.type = type ? 'bandpass' : 'allpass'; bp.frequency.value = f0 * 1.6; bp.Q.value = 1.4; o.frequency.setValueAtTime(f0 * jit, t); o.frequency.exponentialRampToValueAtTime(f1 * jit, t + d); env(g, t, d * 0.2, v * 0.05 * dist * quiet, d); o.connect(bp).connect(g).connect(pan); o.start(t); o.stop(t + d * 1.4 + 0.1); }
+      // Rane dopo la pioggia e vicino allo stagno; grilli la sera.
+      if (r() < s.pond * 0.7 + s.rain * 0.2) for (let i = 0; i < 3 + r() * 5; i++) { const o = ctx.createOscillator(), am = ctx.createOscillator(), ag = ctx.createGain(), g = ctx.createGain(), t = ctx.currentTime + i * (0.3 + r() * 0.1); o.type = 'square'; o.frequency.value = 210 + r() * 90; am.frequency.value = 34; ag.gain.value = 0.02; am.connect(ag.gain); env(g, t, 0.02, 0.35, 0.16); o.connect(ag).connect(g).connect(master); [o, am].forEach(x => { x.start(t); x.stop(t + 0.3); }); }
+    }
+    setTimeout(() => this.bird(), 500 + Math.random() * 2600);
+  },
+  frame({ rpm, bike, tractorDist, pumpOn, pumpDist, crop, rain, wind, season, pond, evening, music, speaker }) {
+    if (!ctx) return; this.scene = { rain, wind, season, pond, evening }; const t = ctx.currentTime, set = (p, v, k = 0.08) => p.setTargetAtTime(v, t, k), e = N.eng;
+    const vol = rpm > 0.02 ? Math.min(1, 4 / Math.max(4, tractorDist)) : 0, f = bike ? 24 + rpm * 62 : 11 + rpm * 21;
+    set(e.g.gain, vol * (0.16 + rpm * 0.14)); set(e.kg.gain, vol * 0.05); set(e.lfo.frequency, f); set(e.o1.frequency, f * 2); set(e.o2.frequency, f * 3.02); set(e.lp.frequency, 180 + rpm * 420);
+    const w = pumpOn ? 1 / (1 + (pumpDist / 6) ** 2) : 0; set(N.water.g.gain, w * 0.16); set(N.waterLow.g.gain, w * 0.2); set(N.motor.gain, w * 0.05); set(N.leaf.g.gain, 0.004 + crop * 0.03 * Math.min(2, 0.4 + wind), 0.3); set(N.cricket.gain, 0.0035 + evening * 0.011, 0.6); set(N.music.gain, music * (this.volMusic ?? 1), 0.25); set(master.gain, 0.7 * (this.volNature ?? 1), 0.1); set(N.mtone.frequency, speaker === 'phone' ? 700 : 40, 0.1); set(N.rain.g.gain, rain * 0.085, 0.5); set(N.gust.g.gain, Math.max(0, wind - 0.4) * 0.17, 0.4);
+  },
+  hit(freq, q, peak, dur, when = 0, type = 'bandpass', out = master) { if (!ctx) return; const t = ctx.currentTime + when, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; f.type = type; f.frequency.value = freq; f.Q.value = q; env(g, t, 0.004, peak, dur); s.connect(f).connect(g).connect(out); s.start(t, Math.random() * 2, dur + 0.1); },
+  step(run, ground = 'soil') { const [f, q, v, d] = { soil: [330, 0.7, 0.1, 0.1], grass: [1500, 0.5, 0.055, 0.13], hard: [900, 1.3, 0.08, 0.05], wet: [620, 0.6, 0.12, 0.14] }[ground], k = run ? 1.6 : 1; this.hit(f * (0.85 + Math.random() * 0.4), q, v * k, d); this.hit(f * 2.6, 0.8, v * 0.3 * k, d * 0.7, 0.05); },
+  swish() { this.hit(3400, 0.7, 0.2, 0.16); this.hit(900, 0.7, 0.09, 0.2, 0.05); },
+  splash() { this.hit(700, 0.4, 0.5, 0.7, 0, 'lowpass'); this.hit(2600, 0.5, 0.25, 0.9, 0.05); },
+  click() { this.hit(2400, 3, 0.35, 0.03); this.hit(300, 1, 0.3, 0.08, 0.03); },
+  horn() { if (!ctx) return; const t = ctx.currentTime; for (const f of [392, 494]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; env(g, t, 0.02, 0.09, 0.5); o.connect(g).connect(master); o.start(t); o.stop(t + 0.6); } },
+  moo() { if (!ctx) return; const t = ctx.currentTime, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t); o.frequency.linearRampToValueAtTime(140, t + 0.5); o.frequency.linearRampToValueAtTime(88, t + 1.5); f.type = 'bandpass'; f.frequency.setValueAtTime(280, t); f.frequency.linearRampToValueAtTime(620, t + 0.6); f.Q.value = 2.5; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.4, t + 0.3); g.gain.linearRampToValueAtTime(0.0001, t + 1.6); o.connect(f).connect(g).connect(master); o.start(t); o.stop(t + 1.7); },
+  pluck(f, when, v = 0.16, out = master) { const t = ctx.currentTime + when, o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o2.type = 'sawtooth'; o.frequency.value = f; o2.frequency.value = f * 2.003; const g2 = ctx.createGain(); g2.gain.value = 0.25; env(g, t, 0.003, v, 0.32); o.connect(g); o2.connect(g2).connect(g); g.connect(out); o.start(t); o2.start(t); o.stop(t + 0.5); o2.stop(t + 0.5); },
+  dhol(when, bass, out = master) { const t = ctx.currentTime + when, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(bass ? 105 : 290, t); o.frequency.exponentialRampToValueAtTime(bass ? 52 : 210, t + 0.12); env(g, t, 0.002, bass ? 0.5 : 0.16, bass ? 0.28 : 0.07); o.connect(g).connect(out); o.start(t); o.stop(t + 0.5); },
+  thunder(delay) { this.hit(90, 0.5, 0.9, 2.6, delay, 'lowpass'); this.hit(220, 0.4, 0.5, 1.1, delay + 0.12, 'lowpass'); this.hit(60, 0.5, 0.7, 2.8, delay + 0.7, 'lowpass'); },
+  /*  Musica originale a ritmo di bhangra, suonata da un sequencer: tumbi, dhol, basso, algoza. Si sente solo da telefono, mezzi e festa. */
+  songs: [
+    { name: ['Bhangal Beat', 'ਭੰਗਲ ਬੀਟ'], bpm: 100, root: 220, tumbi: [0, 0, 7, 5, 3, 5, 3, 0, 0, 0, 7, 10, 7, 5, 3, 5], bass: [0, , , 0, , , 5, , 3, , , 3, , 5, , ], dhol: 'B..tB.Bt.tBtB.tt', flute: null },
+    { name: ['Khetan di Shaam', 'ਖੇਤਾਂ ਦੀ ਸ਼ਾਮ'], bpm: 82, root: 196, tumbi: [0, , 3, , 5, , 3, , 0, , -2, , 0, , , ], bass: [0, , , , , , , , 5, , , , 3, , , ], dhol: 'B...t.B...t.B.t.', flute: [12, , , 10, 12, , 15, , 12, , 10, , 7, , , , 10, , , 7, 5, , 7, , 3, , 5, , 0, , , ] },
+    { name: ['Viah da Dhol', 'ਵਿਆਹ ਦਾ ਢੋਲ'], bpm: 100, root: 247, tumbi: [0, 3, 5, 3, 7, 5, 3, 0, 5, 7, 8, 7, 5, 3, 5, 0], bass: [0, , 0, , 5, , 5, , 3, , 3, , 0, , 0, ], dhol: 'BttBtBttBttBtBtB', flute: null },
+  ],
+  playing: -1, tick16: 0, nextT: 0,
+  /** Istante audio e battito della canzone in corso, per il ballo. */
+  get beat() { const s = this.songs[this.playing]; return s && ctx ? (this.tick16 - (this.nextT - ctx.currentTime) / (15 / s.bpm)) / 4 : 0; },
+  playSong(i) { this.playing = i; this.tick16 = 0; if (ctx) this.nextT = ctx.currentTime + 0.12; },
+  sequence() {
+    const s = this.songs[this.playing]; if (!s || !ctx || ctx.state !== 'running') return; const b = 15 / s.bpm; if (this.nextT < ctx.currentTime - 0.3) this.nextT = ctx.currentTime + 0.05;
+    while (this.nextT < ctx.currentTime + 0.2) {
+      const i = this.tick16, k = i % 16, w = this.nextT - ctx.currentTime + (k % 2 ? b * 0.18 : 0), bar = Math.floor(i / 16) % 8, hz = n => s.root * 2 ** (n / 12);   // terzina leggera: lo swing del dhol
+      const n = s.tumbi[k]; if (n != null && bar !== 7) this.pluck(hz(n + (bar % 4 === 3 && k > 11 ? 2 : 0)), w, 0.13, N.music);
+      const d = s.dhol[k]; if (d === 'B') this.dhol(w, true, N.music); if (d !== '.') this.dhol(w, false, N.music); if (bar === 7 && k > 7) this.dhol(w + b / 2, false, N.music);
+      const lo = s.bass[k]; if (lo != null && bar > 1) this.tone(hz(lo) / 4, w, b * 2.4, 0.2, 'triangle');
+      const f = s.flute?.[i % 32]; if (f != null && bar > 1) { this.tone(hz(f) * 2, w, b * 3, 0.055, 'sine', 5.4); this.tone(hz(f) * 2.01, w, b * 3, 0.03, 'triangle', 5.4); }
+      if (s.bpm > 90 && k % 8 === 4 && bar > 3) this.hit(1500, 0.9, 0.12, 0.1, w, 'bandpass', N.music);
+      this.tick16++; this.nextT += b;
+    }
+  },
+  tone(f, when, d, v, type, vib) { const t = ctx.currentTime + when, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f; if (vib) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = vib; lg.gain.value = f * 0.009; l.connect(lg).connect(o.frequency); l.start(t); l.stop(t + d * 1.3); } env(g, t, vib ? 0.05 : 0.008, v, d); o.connect(g).connect(N.music); o.start(t); o.stop(t + d * 1.3 + 0.1); },
+  ui(kind) { if (!ctx) return; kind === 'good' ? (this.pluck(440, 0), this.pluck(660, 0.08)) : this.pluck(150, 0, 0.2); },
+};

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+release/
+.DS_Store
+__pycache__/
+*.part
+# Sorgenti scaricate (oltre 800 MB): servono solo a rigenerare personaggi e animazioni
+assets-src/mpfb/
+assets-src/anims/*
+!assets-src/anims/LICENSES.txt
+.claude/

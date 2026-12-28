@@ -1,0 +1,121 @@
+import { roads, houses, PLACES, POND, WORLD } from './layout.js';
+import { FIELD } from './farm.js';
+import { t as tr, getLang } from './i18n.js';
+
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let toastTimer;
+
+export const ui = {
+  toast(t, ms = 3200) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('on'), ms); },
+  prompt(key, text) { const s = text ? key + text : ''; if (this._p === s) return; this._p = s; const e = $('prompt'); e.replaceChildren(); if (text) { const k = document.createElement('kbd'); k.textContent = key; e.append(k, text); } },
+  quest(chapter, title, text) { $('quest').hidden = !title; $('q-chapter').textContent = chapter ?? ''; $('q-title').textContent = title ?? ''; $('q-text').textContent = text ?? ''; },
+  progress(p) { $('q-bar').hidden = p == null; if (p != null) $('q-bar').firstElementChild.style.width = `${Math.min(100, p * 100)}%`; },
+  stats(season, money) { $('season').textContent = season; $('money').textContent = '₹' + Math.round(money).toLocaleString('en-IN'); },
+  drive(html) { if (this._d !== html) $('drive').innerHTML = this._d = html; },
+  spill(v) { $('spill').classList.toggle('on', v != null); if (v != null) $('spill').querySelector('i').style.width = `${v * 100}%`; },
+  marker(x, y, dist) { const e = $('marker'); e.hidden = x == null; if (x != null) { e.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; e.lastElementChild.textContent = `${Math.round(dist)} m`; } },
+  async fade(text, during, hold = 1700) { const f = $('fade'); f.firstElementChild.textContent = text; f.classList.add('on'); await wait(850); await during?.(); await wait(hold); f.classList.remove('on'); },
+
+  /** Dialogo: in inglese mostra il punjabi traslitterato con sottotitolo, in punjabi solo il gurmukhi. */
+  async say(lines) {
+    const d = $('dialog'), box = d.querySelector('.choices');
+    this.talking = true; d.hidden = false; let answer;
+    for (const { who, roman, en, gur, choices } of lines) {
+      const pa = getLang() === 'pa';
+      d.children[0].textContent = tr(who); d.children[1].textContent = pa ? gur : roman; d.children[2].textContent = pa ? '' : en; box.replaceChildren();
+      d.querySelector('small').hidden = !!choices;
+      await wait(120);
+      const v = await new Promise(res => {
+        const done = v => { removeEventListener('keydown', key); d.onclick = null; res(v); };
+        const key = e => { if (e.repeat) return; if (choices) { const c = choices[+e.key - 1]; if (c) done(c[1]); } else if (['KeyE', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); done(); } };
+        addEventListener('keydown', key);
+        if (choices) choices.forEach(([t, val], i) => { const b = document.createElement('button'); b.textContent = `${i + 1}. ${tr(t)}`; b.onclick = e => { e.stopPropagation(); done(val); }; box.append(b); });
+        else d.onclick = () => done();
+      });
+      if (choices) answer = v;
+    }
+    d.hidden = true; await wait(60); this.talking = false;
+    return answer;
+  },
+
+  /** Minigioco della dastar. `preview(stile, colore)` aggiorna il modello. */
+  async tieDastar(current, preview, sound) {
+    const STYLES = [['dastar_patiala', ['Patiala Shahi', 'ਪਟਿਆਲਾ ਸ਼ਾਹੀ']], ['dastar_morni', ['Morni', 'ਮੋਰਨੀ']], ['parna', ['Work parna', 'ਪਰਨਾ']]];
+    const COLORS = [['#7a1022', ['Maroon', 'ਮੈਰੂਨ']], ['#16264f', ['Navy', 'ਨੇਵੀ']], ['#f2b705', ['Basanti', 'ਬਸੰਤੀ']], ['#c8431b', ['Orange', 'ਸੰਤਰੀ']], ['#0f5a3c', ['Bottle green', 'ਬੋਤਲੀ ਹਰਾ']], ['#d6336c', ['Rani pink', 'ਰਾਣੀ ਗੁਲਾਬੀ']], ['#1b1b1d', ['Black', 'ਕਾਲਾ']], ['#f3efe6', ['White', 'ਚਿੱਟਾ']], ['#4c8fb8', ['Sky blue', 'ਅਸਮਾਨੀ']]];
+    const STEPS = [[['Pooni', 'ਪੂਣੀ'], ['Fold the cloth lengthwise, nice and tight.', 'ਕੱਪੜੇ ਦੀ ਲੰਬਾਈ ਵੱਲ ਕੱਸ ਕੇ ਤਹਿ ਲਾਓ।']], [['First larh', 'ਪਹਿਲਾ ਲੜ'], ['Start from the right and keep the tension.', 'ਸੱਜੇ ਪਾਸਿਓਂ ਸ਼ੁਰੂ ਕਰੋ, ਖਿੱਚ ਬਣਾਈ ਰੱਖੋ।']], [['Second larh', 'ਦੂਜਾ ਲੜ'], ['One finger higher than the first.', 'ਪਹਿਲੇ ਤੋਂ ਇੱਕ ਉਂਗਲ ਉੱਤੇ।']], [['Third larh', 'ਤੀਜਾ ਲੜ'], ['Keep the point centred on the forehead.', 'ਮੱਥੇ ’ਤੇ ਨੋਕ ਵਿਚਕਾਰ ਰਹੇ।']], [['Salai', 'ਸਲਾਈ'], ['Neaten the folds and cover the crown.', 'ਪੇਚ ਸੁਆਰੋ ਤੇ ਸਿਰ ਉੱਤੋਂ ਢਕੋ।']]];
+    let { style, color } = current;
+    const root = $('dastar'), go = $('d-go'); root.hidden = false; this.talking = true;
+    const draw = () => {
+      $('d-style').replaceChildren(...STYLES.map(([k, t]) => { const b = document.createElement('button'); b.textContent = tr(t); b.className = k === style ? 'sel' : ''; b.onclick = () => { style = k; draw(); }; return b; }));
+      $('d-color').replaceChildren(...COLORS.map(([k, t]) => { const b = document.createElement('button'); b.title = tr(t); b.setAttribute('aria-label', tr(t)); b.style.background = k; b.className = k === color ? 'sel' : ''; b.onclick = () => { color = k; draw(); }; return b; }));
+      preview(style, color);
+    };
+    draw();
+    $('d-step').textContent = tr(['Pick a style and a colour. Then stop the needle in the green zone for every wrap.', 'ਸਟਾਈਲ ਤੇ ਰੰਗ ਚੁਣੋ। ਫਿਰ ਹਰ ਲੜ ਲਈ ਸੂਈ ਨੂੰ ਹਰੇ ਹਿੱਸੇ ਵਿੱਚ ਰੋਕੋ।']);
+    $('d-track').hidden = true; go.textContent = tr(['Start tying', 'ਸ਼ੁਰੂ ਕਰੋ']); go.focus();
+    await new Promise(r => { go.onclick = r; });
+    $('d-style').replaceChildren(); $('d-color').replaceChildren(); $('d-track').hidden = false; go.textContent = tr(['Stop (Space)', 'ਰੋਕੋ (ਸਪੇਸ)']);
+    let clean = 0;
+    for (let i = 0; i < STEPS.length; i++) {
+      const [name, text] = STEPS[i], w = 0.24 - i * 0.025, z = 0.12 + Math.random() * (0.76 - w);
+      $('d-step').textContent = `${tr(name)}: ${tr(text)}`; $('d-zone').style.cssText = `left:${z * 100}%;width:${w * 100}%`;
+      let raf, p = 0; const t0 = performance.now();
+      const tick = () => { p = 0.5 - 0.5 * Math.cos((performance.now() - t0) / 1000 * (2 + i * 0.35)); $('d-needle').style.left = `${p * 100}%`; raf = requestAnimationFrame(tick); }; tick();
+      await new Promise(res => { const stop = () => { removeEventListener('keydown', key); res(); }, key = e => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); stop(); } }; addEventListener('keydown', key); go.onclick = stop; go.blur(); });
+      cancelAnimationFrame(raf);
+      if (p >= z && p <= z + w) { clean++; sound('good'); } else { sound('bad'); $('d-step').textContent = tr(['Phir ton! A fold slipped, do this wrap again.', 'ਫਿਰ ਤੋਂ! ਪੇਚ ਖਿਸਕ ਗਿਆ, ਇਹ ਲੜ ਦੁਬਾਰਾ।']); await wait(1100); i--; clean -= 0.5; }
+      await wait(180);
+    }
+    root.hidden = true; await wait(60); this.talking = false;
+    return { style, color, clean };
+  },
+
+  /** Ballo a ritmo: premi la freccia giusta quando il cerchio si chiude. `beat()` = battito attuale della musica. Ritorna 0-1. */
+  async dance(beat, onHit) {
+    const root = $('dance'), KEYS = [['ArrowUp', 'KeyW', '↑'], ['ArrowLeft', 'KeyA', '←'], ['ArrowDown', 'KeyS', '↓'], ['ArrowRight', 'KeyD', '→']], ring = root.querySelector('i'), sym = root.querySelector('b'), msg = root.querySelector('p');
+    root.hidden = false; this.talking = true; msg.textContent = tr(['Press the arrow when the ring closes', 'ਚੱਕਰ ਬੰਦ ਹੋਣ ’ਤੇ ਤੀਰ ਦੱਬੋ']); let score = 0; const N = 16, start = Math.ceil(beat()) + 4;
+    for (let i = 0; i < N; i++) {
+      const at = start + i * 2, k = KEYS[Math.floor(Math.random() * 4)]; sym.textContent = k[2];
+      const got = await new Promise(res => {
+        const key = e => { if (e.repeat) return; const n = KEYS.findIndex(q => q[0] === e.code || q[1] === e.code); if (n >= 0) { e.preventDefault(); end(KEYS[n] === k ? Math.abs(beat() - at) : 9); } }; let raf;
+        const end = v => { removeEventListener('keydown', key); cancelAnimationFrame(raf); res(v); }, tick = () => { const left = at - beat(); ring.style.transform = `scale(${1 + Math.max(0, left) * 0.9})`; ring.style.opacity = left > 2 ? 0 : 1; if (left < -0.45) end(9); else raf = requestAnimationFrame(tick); };
+        addEventListener('keydown', key); tick();
+      });
+      const p = got < 0.16 ? 1 : got < 0.4 ? 0.6 : 0; score += p; msg.textContent = p === 1 ? 'Balle balle!' : p ? 'Shaava!' : tr(['Off the beat', 'ਤਾਲ ਖੁੰਝ ਗਈ']); root.dataset.r = p === 1 ? 'a' : p ? 'b' : 'c'; onHit(p);
+      while (beat() < at + 0.5) await wait(16);
+    }
+    root.hidden = true; this.talking = false; return score / N;
+  },
+
+  spar(v) { const e = $('spar'); e.hidden = !v; if (v) e.querySelectorAll('i').forEach((b, i) => { b.style.width = `${Math.max(0, v[i]) * 100}%`; }); },
+  found(name, note, n, tot) { const e = $('found'); e.replaceChildren(...[['small', tr(['New place', 'ਨਵੀਂ ਥਾਂ']) + ` · ${n}/${tot}`], ['b', name], ['p', note]].map(([k, v]) => { const x = document.createElement(k); x.textContent = v; return x; })); e.classList.add('on'); clearTimeout(this._f); this._f = setTimeout(() => e.classList.remove('on'), 7000); },
+  async journal(list, n) {
+    const d = $('journal'); this.talking = true; d.hidden = false; document.exitPointerLock?.();
+    const h = document.createElement('h2'); h.textContent = `${tr(['Places of the pind', 'ਪਿੰਡ ਦੀਆਂ ਥਾਂਵਾਂ'])} · ${n}/${list.length}`;
+    const ul = document.createElement('ul'); ul.append(...list.map(p => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'); li.className = p.open ? '' : 'no'; b.textContent = p.open ? p.name : '???'; s.textContent = p.open ? p.note : `${p.d} m`; li.append(b, s); return li; }));
+    const c = document.createElement('button'); c.textContent = tr(['Close (J)', 'ਬੰਦ ਕਰੋ (J)']); d.replaceChildren(h, ul, c); c.focus();
+    await new Promise(r => { const k = e => { if (['KeyJ', 'Escape', 'KeyE'].includes(e.code) && !e.repeat) { e.preventDefault(); end(); } }, end = () => { removeEventListener('keydown', k); r(); }; addEventListener('keydown', k); c.onclick = end; });
+    d.hidden = true; await wait(60); this.talking = false;
+  },
+
+  drawMap() {
+    const c = document.createElement('canvas'); c.width = c.height = WORLD * 2; const g = c.getContext('2d'); g.scale(2, 2); g.translate(WORLD / 2, WORLD / 2);
+    g.fillStyle = '#727a45'; g.fillRect(-WORLD, -WORLD, WORLD * 2, WORLD * 2);
+    g.fillStyle = '#a58a5c'; g.fillRect(-80, -70, 160, 140); g.fillRect(12, 156, 44, 44);
+    g.lineCap = g.lineJoin = 'round';
+    for (const r of roads) { g.strokeStyle = r.kind === 'asphalt' ? '#55534e' : r.kind === 'brick' ? '#9c5440' : '#c5a878'; g.lineWidth = r.w; g.beginPath(); r.pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...p)); g.stroke(); }
+    g.fillStyle = '#e8dcc4'; for (const h of houses) g.fillRect(h.x - 4.5, h.z - 4, 9, 8);
+    g.fillStyle = '#d98f3c'; g.fillRect(PLACES.haveli.x - 6, PLACES.haveli.z - 8, 12, 16);
+    g.fillStyle = '#fff'; g.fillRect(PLACES.gurdwara.x - 8, PLACES.gurdwara.z - 7, 16, 14); g.fillStyle = '#f2b705'; g.beginPath(); g.arc(PLACES.gurdwara.x, PLACES.gurdwara.z, 4, 0, 7); g.fill();
+    g.fillStyle = '#3f7a8c'; g.beginPath(); g.ellipse(POND.x, POND.z, POND.rx, POND.rz, 0, 0, 7); g.fill(); g.fillRect(PLACES.tubewell.x - 2, PLACES.tubewell.z - 2, 4, 4);
+    g.fillStyle = '#7b4d26'; g.fillRect(FIELD.x, FIELD.z, FIELD.w, FIELD.h); g.strokeStyle = '#f2b705'; g.lineWidth = 1; g.strokeRect(FIELD.x, FIELD.z, FIELD.w, FIELD.h);
+    this._map = c;
+  },
+  map(x, z, heading, target) {
+    const g = $('map').getContext('2d'), k = 1.05; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 190, 190); g.setTransform(k, 0, 0, k, 95 - x * k, 95 - z * k);
+    g.drawImage(this._map, -WORLD / 2, -WORLD / 2, WORLD, WORLD); g.setTransform(1, 0, 0, 1, 95, 95);
+    if (target) { let dx = (target.x - x) * k, dz = (target.z - z) * k; const d = Math.hypot(dx, dz); if (d > 82) { dx *= 82 / d; dz *= 82 / d; } g.fillStyle = '#f2b705'; g.strokeStyle = '#000'; g.beginPath(); g.arc(dx, dz, 5.5, 0, 7); g.fill(); g.stroke(); }
+    g.rotate(Math.PI - heading); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.beginPath(); g.moveTo(0, -8); g.lineTo(5.5, 6); g.lineTo(0, 3); g.lineTo(-5.5, 6); g.closePath(); g.fill(); g.stroke();
+  },
+};

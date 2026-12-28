@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gta Pind Land</title>
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud" hidden>
+  <div id="quest"><small id="q-chapter"></small><b id="q-title"></b><span id="q-text"></span><div class="bar" id="q-bar"><i></i></div></div>
+  <div id="stats"><span id="season"></span><span id="money"></span></div>
+  <canvas id="map" width="190" height="190" aria-label="Map"></canvas>
+  <div id="marker"><i></i><span></span></div>
+  <div id="prompt"></div>
+  <div id="drive"></div>
+  <div id="spill"><span id="spill-label"></span><div class="bar"><i></i></div></div>
+  <div id="toast" role="status"></div>
+</div>
+<div id="dialog" role="dialog" aria-live="polite" hidden><b></b><p></p><em></em><div class="choices"></div><small id="dlg-next"></small></div>
+<div id="dastar" hidden>
+  <h2 id="d-title"></h2>
+  <div class="opts" id="d-style"></div><div class="opts" id="d-color"></div>
+  <p id="d-step"></p>
+  <div id="d-track"><i id="d-zone"></i><b id="d-needle"></b></div>
+  <button id="d-go"></button>
+</div>
+<div id="dance" hidden><div><i></i><b></b></div><p></p></div>
+<div id="spar" hidden><span>Bhangal</span><div class="bar"><i></i></div><div class="bar"><i></i></div><span>Pehlwan</span></div>
+<div id="found" role="status"></div>
+<div id="journal" role="dialog" hidden></div>
+<div id="fade"><p></p></div>
+<div id="title">
+  <div id="t-main"><h1>ਪਿੰਡ</h1><h2>Gta Pind Land</h2><p id="t-sub"></p>
+  <div class="lang"><button data-lang="en">English</button><button data-lang="pa">ਪੰਜਾਬੀ</button></div>
+  <div class="menu"><button id="b-play" disabled>…</button><button id="b-set"></button><button id="b-new" hidden></button></div>
+  <div class="bar" id="load"><i></i></div><p id="tip"></p>
+  <dl id="keys"></dl></div>
+  <div id="settings" hidden></div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

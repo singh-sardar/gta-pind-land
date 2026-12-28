@@ -1,0 +1,207 @@
+// Pianta del pind (metri, x = est, z = sud). Solo dati e funzioni pure.
+import { FIELD } from './farm.js';
+
+export const WORLD = 640, LIMIT = 300;
+export const POND = { x: 58, z: -104, rx: 21, rz: 15 };
+export const CANAL = { x: -208, w: 6, bridge: -5 };                 // nehr nord-sud, si passa solo sul ponte
+export const KHAAL = { x0: 88.2, x1: 121, z: 26.6 };           // canaletta tra tubewell e campo
+export const PLACES = {
+  haveli: { x: 57, z: 40, rot: 1 },                          // rot in quarti di giro: il cancello guarda a est, verso la phirni
+  tubewell: { x: 85.4, z: 26.6, rot: 0 }, motor: { x: 85.5, z: 19.2, rot: 1 },
+  gurdwara: { x: -25, z: -31, rot: 0 }, nishan: { x: -14.2, z: -20.5 },
+  mandi: { x: 32, z: 176, rot: 3 }, sath: { x: 0, z: 0 }, shop: { x: 8.6, z: 17.5, rot: 3 },
+  tower: { x: -62, z: 52, rot: 0 }, tractorStart: { x: 69.5, z: 33, heading: 0 },
+  shamiana: { x: 24, z: -114, rot: 0 },
+  implements: { x: 86, z: 46 }, mustard: { x: -115, z: 22 },
+};
+
+const rnd = (s => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0) >>> 0) / 4294967296)(20261228);
+
+/* ---- Campi: griglia di killa (60 x 67 m) attorno all'abitato ---- */
+// Le rotazioni sono quelle vere: patata → mais primaverile, cavolfiore → girasole.
+export const CROPS = { wheat: 0, mustard: 1, fodder: 2, ganna: 3, aloo: 4, gobhi: 5, genda: 6, orchard: 7 };
+export const CROP_NAMES = [['Wheat', 'ਕਣਕ'], ['Mustard', 'ਸਰ੍ਹੋਂ'], ['Berseem fodder', 'ਬਰਸੀਮ'], ['Sugarcane', 'ਗੰਨਾ'], ['Potato, then maize', 'ਆਲੂ ਤੇ ਮੱਕੀ'], ['Cauliflower, then sunflower', 'ਗੋਭੀ ਤੇ ਸੂਰਜਮੁਖੀ'], ['Marigold', 'ਗੇਂਦਾ'], ['Kinnow orchard', 'ਕਿੰਨੂ ਦਾ ਬਾਗ਼']];
+export const fields = [];
+export const OPEN = [[-84, 66], [-146, -143], [146, -74], [-270, -5]];
+{
+  const xs = [-332, -270, -208, -146, -84, -7, 7, 84, 146, 208, 270, 332];
+  const zs = [-350, -281, -212, -143, -74, -5, 66, 143, 212, 281, 350];
+  for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
+    const [x0, x1, z0, z1] = [xs[i], xs[i + 1], zs[j], zs[j + 1]];
+    const core = x0 >= -84 && x1 <= 84 && z0 >= -74 && z1 <= 66;
+    const road = x0 === -7 && z0 >= 66;
+    const pond = x0 === 7 && z0 === -143, mandi = x0 === 7 && z0 === 143, own = x0 === 84 && z0 === -5;
+    const r = rnd();
+    const open = OPEN.some(([a, b]) => a === x0 && b === z0);         // spazi comuni con i luoghi da scoprire
+    if (core || road || pond || mandi || own || open) continue;
+    let crop = r < 0.3 ? CROPS.wheat : r < 0.41 ? CROPS.mustard : r < 0.52 ? CROPS.fodder : r < 0.7 ? CROPS.ganna : r < 0.84 ? CROPS.aloo : r < 0.91 ? CROPS.gobhi : r < 0.95 ? CROPS.genda : CROPS.orchard;
+    if (x0 === -146 && z0 === -5) crop = CROPS.mustard;       // la sarson di Shinda
+    if (x0 === 84 && z0 === -74) crop = CROPS.ganna;
+    if (x0 === 84 && z0 === 66) crop = CROPS.wheat; if (x0 === -146 && z0 === -74) crop = CROPS.orchard; if (x0 === -84 && z0 === 143) crop = CROPS.genda; if (x0 === 7 && z0 === 66) crop = CROPS.gobhi;
+    fields.push({ x0: x0 + (x0 === CANAL.x ? 7 : 1.2), x1: x1 - (x1 === CANAL.x ? 7 : 1.2), z0: z0 + 1.2, z1: z1 - 1.2, crop });
+  }
+  fields.push({ x0: 124, x1: 144.8, z0: -3.8, z1: 64.8, crop: CROPS.mustard }, { x0: 91, x1: 121, z0: 55.5, z1: 64.8, crop: CROPS.fodder },
+    { x0: 91, x1: 121, z0: -3.8, z1: 12, crop: CROPS.wheat });
+}
+// Griglia di ricerca da 1 m: 0 = niente, n = campo n-1.
+const grid = new Uint8Array(WORLD * WORLD);
+fields.forEach((f, n) => {
+  for (let z = Math.ceil(f.z0); z < f.z1; z++) for (let x = Math.ceil(f.x0); x < f.x1; x++) {
+    const i = x + WORLD / 2, j = z + WORLD / 2;
+    if (i >= 0 && j >= 0 && i < WORLD && j < WORLD) grid[j * WORLD + i] = n + 1;
+  }
+});
+export function fieldAt(x, z) {
+  const i = Math.floor(x + WORLD / 2), j = Math.floor(z + WORLD / 2);
+  return i < 0 || j < 0 || i >= WORLD || j >= WORLD ? null : fields[grid[j * WORLD + i] - 1] ?? null;
+}
+
+/* ---- Luoghi da scoprire: modello (se da costruire), posizione, nome, curiosità ---- */
+export const spots = [
+  { id: 'sath', x: 0, z: 0, r: 12, name: ['The Sath', 'ਸੱਥ'], note: ['Elders meet under the bohar to play cards and settle the whole world’s problems.', 'ਬੋਹੜ ਹੇਠ ਬਜ਼ੁਰਗ ਤਾਸ਼ ਖੇਡਦੇ ਤੇ ਸਾਰੀ ਦੁਨੀਆ ਦੇ ਮਸਲੇ ਨਿਬੇੜਦੇ ਨੇ।'] },
+  { id: 'gurdwara', x: -25, z: -22, r: 14, name: ['Gurdwara Sahib', 'ਗੁਰਦੁਆਰਾ ਸਾਹਿਬ'], note: ['Langar is open to everyone. Cover your head and leave your shoes outside.', 'ਲੰਗਰ ਸਭ ਲਈ ਖੁੱਲ੍ਹਾ ਹੈ। ਸਿਰ ਢਕੋ ਤੇ ਜੁੱਤੀ ਬਾਹਰ ਲਾਹੋ।'] },
+  { id: 'motor', x: 85.5, z: 22, r: 9, name: ['The Bhangal motor', 'ਭੰਗਲਾਂ ਦੀ ਮੋਟਰ'], note: ['In summer the tubewell tank is the best swimming pool in the pind.', 'ਗਰਮੀਆਂ ਵਿੱਚ ਮੋਟਰ ਦੀ ਹੌਦੀ ਪਿੰਡ ਦਾ ਸਭ ਤੋਂ ਵਧੀਆ ਸਵਿਮਿੰਗ ਪੂਲ ਹੈ।'] },
+  { id: 'chhappar', x: 58, z: -104, r: 28, name: ['The Chhappar', 'ਛੱਪੜ'], note: ['The village pond: lotus, herons and buffaloes cooling off.', 'ਪਿੰਡ ਦਾ ਛੱਪੜ: ਕਮਲ, ਬਗਲੇ ਤੇ ਠੰਢੀਆਂ ਹੁੰਦੀਆਂ ਮੱਝਾਂ।'] },
+  { id: 'mandi', x: 24, z: 176, r: 18, name: ['Dana Mandi', 'ਦਾਣਾ ਮੰਡੀ'], note: ['At Vaisakhi the whole yard disappears under golden wheat.', 'ਵਿਸਾਖੀ ਵੇਲੇ ਸਾਰੀ ਮੰਡੀ ਸੁਨਹਿਰੀ ਕਣਕ ਹੇਠ ਲੁਕ ਜਾਂਦੀ ਹੈ।'] },
+  { id: 'nehr', model: 'canal_bridge', x: -208, z: -5, rot: 0, r: 12, name: ['The Nehr bridge', 'ਨਹਿਰ ਦਾ ਪੁਲ'], note: ['Doaba means “land of two waters”: it lies between the Beas and the Sutlej.', 'ਦੁਆਬਾ ਮਤਲਬ ਦੋ ਪਾਣੀਆਂ ਦੀ ਧਰਤੀ: ਬਿਆਸ ਤੇ ਸਤਲੁਜ ਦੇ ਵਿਚਕਾਰ।'] },
+  { id: 'khuh', model: 'khuh', x: -236, z: 22, rot: 1, r: 12, name: ['The old Khuh', 'ਪੁਰਾਣਾ ਖੂਹ'], note: ['Before tubewells, oxen turned this Persian wheel to water the fields.', 'ਮੋਟਰਾਂ ਤੋਂ ਪਹਿਲਾਂ ਬਲਦ ਹਲਟ ਗੇੜ ਕੇ ਖੇਤਾਂ ਨੂੰ ਪਾਣੀ ਲਾਉਂਦੇ ਸੀ।'] },
+  { id: 'machan', model: 'machan', x: -222, z: 50, rot: 2, r: 9, name: ['The Manha', 'ਮਨ੍ਹਾ'], note: ['A lookout for guarding the crop at night from wild boar and nilgai.', 'ਰਾਤ ਨੂੰ ਸੂਰਾਂ ਤੇ ਰੋਝਾਂ ਤੋਂ ਫ਼ਸਲ ਦੀ ਰਾਖੀ ਲਈ ਮਨ੍ਹਾ।'] },
+  { id: 'akhara', model: 'akhara', x: -30, z: 94, rot: 0, r: 11, name: ['The Akhara', 'ਅਖਾੜਾ'], note: ['Every Doaba village loves its chhinj, the wrestling fair. Step in if you dare.', 'ਦੁਆਬੇ ਦੇ ਪਿੰਡਾਂ ਵਿੱਚ ਛਿੰਝ ਦਾ ਵੱਖਰਾ ਹੀ ਚਾਅ। ਹਿੰਮਤ ਹੈ ਤਾਂ ਆ ਜਾ।'] },
+  { id: 'kabaddi', model: 'kabaddi_ground', x: -52, z: 116, rot: 0, r: 12, name: ['Kabaddi ground', 'ਕਬੱਡੀ ਦਾ ਮੈਦਾਨ'], note: ['One breath, one raid: “kabaddi, kabaddi, kabaddi…”', 'ਇੱਕ ਸਾਹ, ਇੱਕ ਰੇਡ: “ਕਬੱਡੀ, ਕਬੱਡੀ, ਕਬੱਡੀ…”'] },
+  { id: 'school', model: 'school', x: -62, z: 88, rot: 1, r: 14, name: ['The village school', 'ਪਿੰਡ ਦਾ ਸਕੂਲ'], note: ['You carved your name on the last desk. Masterji still remembers.', 'ਅਖੀਰਲੇ ਡੈਸਕ ’ਤੇ ਤੂੰ ਆਪਣਾ ਨਾਂ ਖੁਣਿਆ ਸੀ। ਮਾਸਟਰ ਜੀ ਨੂੰ ਅਜੇ ਵੀ ਯਾਦ ਹੈ।'] },
+  { id: 'dhaba', model: 'dhaba', x: 17, z: 206, rot: 3, r: 11, name: ['Highway Dhaba', 'ਢਾਬਾ'], note: ['Dal makhani, tandoori roti and tea strong enough to start a truck.', 'ਦਾਲ ਮੱਖਣੀ, ਤੰਦੂਰੀ ਰੋਟੀ ਤੇ ਟਰੱਕ ਸਟਾਰਟ ਕਰਨ ਜੋਗੀ ਕੜਕ ਚਾਹ।'] },
+  { id: 'bus', model: 'bus_stop', x: 9.5, z: 149, rot: 3, r: 8, name: ['Bus adda', 'ਬੱਸ ਅੱਡਾ'], note: ['From this bench half of Doaba left for Canada, England and Italy.', 'ਇਸੇ ਅੱਡੇ ਤੋਂ ਅੱਧਾ ਦੁਆਬਾ ਕੈਨੇਡਾ, ਇੰਗਲੈਂਡ ਤੇ ਇਟਲੀ ਤੁਰ ਗਿਆ।'] },
+  { id: 'bhatta', model: 'bhatta', x: -114, z: -108, rot: 0, r: 22, name: ['The Bhatta', 'ਭੱਠਾ'], note: ['Every house in the pind was born in this brick kiln.', 'ਪਿੰਡ ਦਾ ਹਰ ਘਰ ਇਸੇ ਭੱਠੇ ਦੀਆਂ ਇੱਟਾਂ ਤੋਂ ਬਣਿਆ।'] },
+  { id: 'gur', model: 'gur_kulhari', x: 172, z: -34, rot: 0, r: 13, name: ['The Kulhari', 'ਕੁਲ੍ਹਾੜੀ'], note: ['Winter sugarcane juice is boiled into fresh, warm gur. Doaba is cane country.', 'ਸਿਆਲ ਵਿੱਚ ਗੰਨੇ ਦਾ ਰਸ ਕਾੜ੍ਹ ਕੇ ਤਾਜ਼ਾ ਗੁੜ ਬਣਦਾ ਹੈ। ਦੁਆਬਾ ਗੰਨੇ ਦਾ ਇਲਾਕਾ ਹੈ।'] },
+  { id: 'dairy', model: 'dairy_shed', x: 190, z: -56, rot: 1, r: 14, name: ['The dairy', 'ਡੇਅਰੀ'], note: ['Morning milking starts at four. The cows do not accept excuses.', 'ਧਾਰਾਂ ਚਾਰ ਵਜੇ ਸ਼ੁਰੂ ਹੁੰਦੀਆਂ ਨੇ। ਗਾਵਾਂ ਬਹਾਨੇ ਨਹੀਂ ਸੁਣਦੀਆਂ।'] },
+];
+
+/* ---- Strade: [punti], larghezza, tipo ---- */
+export const PHIRNI = 76, PHIRNZ = 66;
+const ring = [];
+for (let a = 0; a <= 64; a++) {                                 // rettangolo arrotondato (superellisse)
+  const t = a / 64 * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), k = (Math.abs(c) ** 7 + Math.abs(s) ** 7) ** (-1 / 7);
+  ring.push([c * k * PHIRNI, s * k * PHIRNZ]);
+}
+export const roads = [
+  { pts: ring, w: 5.6, kind: 'asphalt' },
+  { pts: [[0, 66], [0, 340]], w: 6, kind: 'asphalt' },
+  { pts: [[4, 176], [16, 176]], w: 14, kind: 'dirt' },
+  { pts: [[-76, 0], [76, 0]], w: 4.4, kind: 'brick' },
+  { pts: [[0, -66], [0, 66]], w: 4.8, kind: 'brick' },
+  { pts: [[38, 0], [38, 66]], w: 3.2, kind: 'brick' }, { pts: [[-38, -66], [-38, 66]], w: 3.2, kind: 'brick' }, { pts: [[38, -66], [38, 0]], w: 3.2, kind: 'brick' },
+  { pts: [[76, 40], [89, 40]], w: 5, kind: 'dirt' }, { pts: [[78, 20], [87, 20]], w: 5, kind: 'dirt' }, { pts: [[87, 17], [87, 53]], w: 3.4, kind: 'dirt' },
+  { pts: [[64, 40], [76, 40]], w: 7, kind: 'dirt' }, { pts: [[69, 28], [69, 52]], w: 6, kind: 'dirt' },
+  { pts: [[-76, 6], [-86, 6]], w: 4, kind: 'dirt' }, { pts: [[40, -66], [50, -88]], w: 5, kind: 'dirt' },
+  { pts: [[84, -3], [84, 66]], w: 2.4, kind: 'dirt' }, { pts: [[-84, -74], [-84, 66]], w: 2.4, kind: 'dirt' },
+  { pts: [[84, 66], [84, 340]], w: 2, kind: 'dirt' }, { pts: [[-84, 66], [-84, 340]], w: 2, kind: 'dirt' }, { pts: [[84, -5], [330, -5]], w: 2.4, kind: 'dirt' }, { pts: [[-330, -5], [-84, -5]], w: 3.4, kind: 'dirt' }, { pts: [[0, 104], [-24, 100], [-44, 104], [-54, 96]], w: 3.4, kind: 'dirt' }, { pts: [[-84, -74], [-100, -96], [-112, -98]], w: 3.6, kind: 'dirt' }, { pts: [[166, -5], [168, -26], [184, -44]], w: 3.4, kind: 'dirt' }, { pts: [[-216, -5], [-226, 12], [-228, 44]], w: 2.6, kind: 'dirt' },
+];
+
+/* ---- Case lungo i gali: una fila di edifici con muri nei vuoti ---- */
+const DIM = { house_a: [10, 8], house_b: [12, 9], house_c: [8, 6] };
+const PASTEL = ['#e9d9b8', '#cfe0d2', '#e6bfae', '#b9d3dc', '#f0e2c0', '#d9c7dd', '#ead0a0', '#dfe5e0'];
+export const houses = [], walls = [];
+function row(axis, line, from, to, side) {
+  // axis 'x': la fila corre lungo x a z = line; side = verso in cui stanno le case. Il fronte guarda il gali.
+  let p = from;
+  const rot = axis === 'x' ? (side < 0 ? 0 : 2) : (side < 0 ? 1 : 3);
+  while (p < to - 4) {
+    const gap = 1 + rnd() * 3.5, kind = ['house_a', 'house_b', 'house_c', 'house_a', 'house_b'][Math.floor(rnd() * 5)];
+    const [w, d] = DIM[kind];
+    if (p + gap + w > to) { wall(p, to); break; }
+    wall(p, p + gap);
+    const c = p + gap + w / 2, off = line + side * (d / 2 + 0.4 + rnd() * 1.2);
+    houses.push({ kind, x: axis === 'x' ? c : off, z: axis === 'x' ? off : c, rot, tint: PASTEL[Math.floor(rnd() * PASTEL.length)] });
+    p += gap + w;
+  }
+  function wall(a, b) {
+    if (b - a < 0.8) return;
+    walls.push({ side, x: axis === 'x' ? (a + b) / 2 : line + side * 0.4, z: axis === 'x' ? line + side * 0.4 : (a + b) / 2, rot: axis === 'x' ? 0 : 1, len: b - a, plaster: rnd() < 0.5 });
+  }
+}
+row('x', -2.9, 13, 36, -1); row('x', -2.9, 40, 72, -1); row('x', -2.9, -72, -40, -1);
+row('x', 2.9, 13, 36, 1); row('x', 2.9, 40, 72, 1); row('x', 2.9, -36, -13, 1); row('x', 2.9, -72, -40, 1);
+row('z', 3.2, 22, 60, 1); row('z', -3.2, 14, 60, -1); row('z', 3.2, -60, -14, 1);
+row('z', 36, 20, 60, -1); row('z', 36, -60, -18, -1); row('z', -36, 18, 60, -1 * -1);
+row('z', -40, 18, 44, -1); row('z', -40, -60, -18, -1); row('z', 40, -60, -18, 1);
+
+/* ---- Alberi ---- */
+export const trees = [{ kind: 'bohar', x: 0, z: 0, s: 1, r: 1.2 }];
+const clear = (x, z) => spots.every(s => !s.model || Math.abs(x - s.x) > 12 || Math.abs(z - s.z) > 12) && Math.abs(x - CANAL.x) > 5 && (Math.abs(x - PLACES.shamiana.x) > 11 || Math.abs(z - PLACES.shamiana.z) > 11) && Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz) > 1.12
+  && !(x > FIELD.x - 1 && x < FIELD.x + FIELD.w + 1 && z > FIELD.z - 2.5 && z < FIELD.z + FIELD.h + 1);
+const tree = (kind, x, z, s = 0.85 + rnd() * 0.35) => { if (clear(x, z)) trees.push({ kind, x, z, s, a: rnd() * 6.28, r: 0.35 }); };
+for (let z = 78; z < 330; z += 9) { tree('safeda', -6 + rnd(), z + rnd() * 3); if (z < 150 || z > 205) tree('safeda', 6 - rnd(), z + 4 + rnd() * 3); }
+for (const f of fields) {                                       // alberi sui bordi dei campi
+  const n = 1 + Math.floor(rnd() * 3), kind = ['kikkar', 'tahli', 'kikkar', 'neem'][Math.floor(rnd() * 4)];
+  for (let i = 0; i < n; i++) tree(kind, f.x0 - 0.6, f.z0 + rnd() * (f.z1 - f.z0));
+  if (rnd() < 0.18) for (let x = f.x0; x < f.x1; x += 5) tree('safeda', x + rnd(), f.z0 - 0.5);
+}
+tree('tahli', 81.4, 24.4, 1.05); tree('neem', 82.4, 15.2, 1.05); tree('kikkar', 88.6, 15.4);
+tree('neem', 47.6, 52, 0.8); tree('neem', -43, -20, 0.95); tree('tahli', 66.5, 54); tree('neem', 20, 64.2); tree('tahli', -20, -62.5); tree('neem', -66, 40);
+for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; tree(i % 3 ? 'kikkar' : 'tahli', POND.x + Math.cos(a) * 27, POND.z + Math.sin(a) * 20); }
+export const farTrees = [];
+for (let i = 0; i < 620; i++) {                                 // orizzonte alberato oltre il mondo esplorabile
+  const a = rnd() * 6.283, d = 340 + rnd() ** 0.7 * 560;
+  farTrees.push({ kind: ['safeda', 'tahli', 'neem', 'kikkar', 'safeda'][Math.floor(rnd() * 5)], x: Math.cos(a) * d, z: Math.sin(a) * d, s: 0.9 + rnd() * 0.6, a: rnd() * 6.28 });
+}
+
+/* ---- Verde del pind: alberi nei cortili, vasi, rampicanti, siepi, frutteti, canneti ---- */
+const toSeg = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * k, z - az - dz * k); };
+const offRoad = (x, z, m) => roads.every(r => r.pts.every((p, i) => !i || toSeg(x, z, r.pts[i - 1], p) > r.w / 2 + m));
+const offBuildings = (x, z, m) => houses.every(h => { const [w, d] = DIM[h.kind], odd = h.rot & 1; return Math.abs(x - h.x) > (odd ? d : w) / 2 + m || Math.abs(z - h.z) > (odd ? w : d) / 2 + m; })
+  && [[PLACES.haveli, 12, 11], [PLACES.gurdwara, 13, 13], [PLACES.nishan, 2, 2], [PLACES.motor, 4, 4], [PLACES.tubewell, 4, 4], [PLACES.shop, 5, 5], [PLACES.tower, 5, 5], [PLACES.sath, 9, 9], [PLACES.mandi, 20, 24], [PLACES.shamiana, 11, 11], ...spots.filter(s => s.model).map(s => [s, 13, 13])].every(([p, a, b]) => Math.abs(x - p.x) > a || Math.abs(z - p.z) > b);
+const plant = (kind, x, z, a = rnd() * 6.28, s = 0.8 + rnd() * 0.4, r = 0, y = 0) => trees.push({ kind, x, z, a, s, r, y });
+for (let i = 0, n = 0; i < 1600 && n < 130; i++) {
+  const x = (rnd() - 0.5) * 146, z = (rnd() - 0.5) * 128;
+  if (!offRoad(x, z, 1.6) || !offBuildings(x, z, 1.7) || trees.some(t => t.r && Math.hypot(t.x - x, t.z - z) < 4.2)) continue;
+  const kind = ['neem', 'amrood', 'kela', 'tahli', 'amrood', 'kinnow', 'neem', 'kela'][Math.floor(rnd() * 8)];
+  plant(kind, x, z, rnd() * 6.28, 0.7 + rnd() * 0.35, 0.3); n++;
+}
+for (let i = 0, n = 0; i < 3000 && n < 420; i++) { const x = (rnd() - 0.5) * 190, z = (rnd() - 0.5) * 170; if (offRoad(x, z, 0.7) && offBuildings(x, z, 0.6) && clear(x, z)) { plant('shrub', x, z, rnd() * 6.28, 0.5 + rnd() * 0.7); n++; } }
+for (const [ox, oz] of OPEN) for (let i = 0, n = 0; i < 400 && n < 34; i++) { const x = ox + 3 + rnd() * 60, z = oz + 3 + rnd() * 62; if (!offRoad(x, z, 2) || !offBuildings(x, z, 1) || !clear(x, z) || trees.some(t => t.r && Math.hypot(t.x - x, t.z - z) < 5)) continue; plant(n % 3 ? 'shrub' : ['tahli', 'kikkar', 'neem', 'amrood'][Math.floor(rnd() * 4)], x, z, rnd() * 6, n % 3 ? 0.6 + rnd() * 0.7 : 0.8 + rnd() * 0.4, n % 3 ? 0 : 0.35); n++; }
+for (const h of houses) {
+  const [w, d] = DIM[h.kind], out = (lx, lz) => [[lx, lz], [lz, -lx], [-lx, -lz], [-lz, lx]][h.rot];
+  for (const k of [-1, 1]) { if (rnd() < 0.25) continue; const [x, z] = out(k * (w / 2 - 0.7), d / 2 + 0.3); plant(rnd() < 0.35 ? 'tulsi_pot' : 'flower_pot', h.x + x, h.z + z, rnd() * 6, 0.9 + rnd() * 0.3); }
+}
+for (const w of walls) if (w.len > 1.6 && rnd() < 0.62) { const a = w.rot ? -w.side * Math.PI / 2 : w.side < 0 ? 0 : Math.PI; plant(rnd() < 0.7 ? 'bougainvillea' : 'bel', w.x + Math.sin(a) * 0.14, w.z + Math.cos(a) * 0.14, a, 0.8 + rnd() * 0.3); }
+for (const k of [-1, 1]) for (let i = 0; i < 5; i++) plant('hedge', PLACES.gurdwara.x + k * (3.2 + i * 2), PLACES.gurdwara.z + 13, 0, 1);
+for (let i = 0; i < 7; i++) plant('kela', 80.6 + rnd() * 2, 34 + i * 2.3, rnd() * 6, 0.8 + rnd() * 0.4, 0.3);
+for (const [x, z] of [[50.4, 50.6], [54, 51], [58, 50.8], [62, 51]]) plant('kinnow', x, z, rnd() * 6, 0.85, 0.3);
+for (const f of fields) if (f.crop === CROPS.orchard) for (let x = f.x0 + 3; x < f.x1 - 2; x += 5.2) for (let z = f.z0 + 3; z < f.z1 - 2; z += 5.2) plant('kinnow', x + rnd() * 0.5, z + rnd() * 0.5, rnd() * 6, 0.85 + rnd() * 0.3, 0.3);
+for (let i = 0; i < 210; i++) { const a = rnd() * 6.28, k = 0.99 + rnd() * 0.13; if (Math.sin(a) > 0.55 && Math.abs(Math.cos(a)) < 0.55) continue; plant('reeds', POND.x + Math.cos(a) * POND.rx * k, POND.z + Math.sin(a) * POND.rz * k, rnd() * 6, 0.8 + rnd() * 0.5, 0, -0.35); }
+for (let i = 0; i < 44; i++) { const a = rnd() * 6.28, k = 0.45 + rnd() * 0.45; plant('lotus', POND.x + Math.cos(a) * POND.rx * k, POND.z + Math.sin(a) * POND.rz * k, rnd() * 6, 0.8 + rnd() * 0.5, 0, -0.31); }
+
+/* ---- Terreni in vendita: campi vicini alla motor dei Bhangal ---- */
+const near = (x, z) => fields.find(f => x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1);
+export const plots = [[106, 60, 106, 54.7], [106, 4, 106, 12.9], [134, 30, 122.6, 34], [115, 100, 90, 65.6], [115, -40, 92, -4.6], [177, 30, 145.8, 40]]
+  .map(([x, z, bx, bz], id) => { const f = near(x, z); return { id, field: f, board: { x: bx, z: bz }, area: (f.x1 - f.x0) * (f.z1 - f.z0) }; })
+  .map(p => ({ ...p, price: Math.round(p.area * 60 / 1000) * 1000 }));
+
+/* ---- Oggetti sparsi: [modello, x, z, angolo] ---- */
+export const props = [
+  ['manji', 55.25, 37.4, 0],
+  ['manji', 4.9, -3.6, 0.5], ['manji', -4.9, 3.4, 2.4], ['nalka', -8.4, 7.6, 2.2],
+  ['manji', 82.6, 30.2, 0.2], ['kahi', 87.2, 17.6, 1], ['transformer', 80.4, 11.5, 1.57],
+  ['gohara', 30, -84, 0], ['gohara', 34.5, -86, 1], ['gohara', 27, -88, 2], ['tuuri_kup', 20, -92, 0], ['tuuri_kup', 26, -98, 1], ['tuuri_kup', 69.5, 58.5, 0],
+  ['bricks_pile', -46, -62, 0.3], ['bricks_pile', 82.5, 60, 1.2], ['toka', 66.4, 47.4, -1.6],
+  ['signboard', 5.4, 72, 0], ['sack_pile', 27, 168, 0], ['sack_pile', 27, 184, 1.57], ['sack_pile', 38, 187, 0.4], ['grain_heap', 33, 170, 0], ['grain_heap', 37, 178, 1], ['grain_heap', 30, 179, 2],
+];
+export const parked = [['cycle', -6.6, -5.4, 0.7], ['cycle', 34.2, 9.6, 1.4], ['motorcycle', -33.8, 8, -1.3]];
+
+/* Oggetti leggeri: si spingono, si sollevano, si rompono. [tipo, x, z, angolo] */
+export const loose = [
+  ['matka', 5.9, -5, 0], ['matka', 81.2, 31.6, 0], ['matka', 50.2, 45.6, 0], ['matka', -24, 3.9, 0], ['matka', 42.2, -12, 0], ['matka', -41.5, 26, 0],
+  ['tyre_tractor', 83.4, 57.6, 0], ['tyre_small', 82.2, 55.4, 0], ['tyre_small', 81.4, 56.2, 0], ['tyre_small', 12.2, 21.4, 0], ['tyre_small', 11.6, 22, 0], ['tyre_small', -52, -61.6, 0], ['tyre_small', 74.6, 66.4, 0], ['tyre_small', 31, -80, 0],
+  ['crate', 11.6, 15.4, 0.3], ['crate', 11.8, 16.2, 0], ['crate', 24.6, 167, 0.5], ['crate', 24.2, 168, 0], ['crate', 24.8, 169.1, 0.8], ['crate', 60.4, 46, 0.4], ['crate', -100, -36, 0.2], ['crate', -101, -35.2, 0.9],
+  ['drum', 82.6, 21.2, 0], ['drum', 82.7, 22, 0], ['drum', 13, 24, 0], ['drum', 44.2, 21, 0], ['drum', -14.4, 5.2, 0],
+  ['hay_bale', 66.8, 57, 0.2], ['hay_bale', 65.6, 57.4, 1.4], ['hay_bale', 67.2, 58.4, 0.9], ['hay_bale', 23, -93, 0.1], ['hay_bale', 24.2, -94, 0.8], ['hay_bale', 22, -95, 1.2],
+  ['sack', 26, 166, 0], ['sack', 40, 184, 0.7], ['sack', 80.9, 18.4, 0.2],
+];
+
+/* ---- Pali della luce: linee di punti, i cavi collegano i vicini ---- */
+export const poleLines = [
+  [], [],
+];
+for (let z = 60; z < 330; z += 38) poleLines[0].push([9.4, z]);
+for (let x = -70; x <= 82; x += 38) poleLines[1].push([x, -69.6]);
+poleLines.push([[72, 62], [72, 24], [72, -12], [72, -46]], [[72, 24], [80.4, 13.4]], [[3, 60], [3, 21], [-3, -13], [-3, -46]]);

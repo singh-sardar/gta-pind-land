@@ -1,0 +1,45 @@
+import { Actor } from './actors.js';
+import { ui } from './ui.js';
+import { t } from './i18n.js';
+import { has } from './assets.js';
+import { floorAt } from './village.js';
+import { collide, movers } from './physics.js';
+
+const SCOLD = [['“Oye! Have you gone mad?”', '“ਓਏ! ਪਾਗਲ ਹੋ ਗਿਆਂ?”'], ['“I’m telling your bebe!”', '“ਤੇਰੀ ਬੇਬੇ ਨੂੰ ਦੱਸੂੰਗਾ!”'], ['“Keep that strength for the akhara, brother.”', '“ਇਹ ਜ਼ੋਰ ਅਖਾੜੇ ਲਈ ਰੱਖ, ਵੀਰੇ।”']];
+
+/* Gli abitanti: chi passeggia, chi lavora, chi chiacchiera. [modello, x, z, angolo, animazione, percorso] */
+const FOLK = [
+  ['kudi', 0.9, 40, 0, 'carry', [[0.9, 60], [0.9, 10]]], ['munda', -1.2, -20, 0, 'walk', [[-1.2, -58], [-1.2, -12]]],
+  ['arhtiya', 30, 0.9, 0, 'walk', [[68, 0.9], [13, 0.9]]], ['chachi', -30, -0.9, 0, 'walk', [[-68, -0.9], [-13, -0.9]]],
+  ['kisaan', 72.5, 20, 0, 'walk', [[74.5, -40], [74.5, 52]]], ['sevadar', -20, -12, 0, 'sweep', [[-29, -14], [-21, -14]]],
+  ['chachi', 38.6, 30, 0, 'carry', [[38.6, 58], [38.6, 8]]], ['munda', -38.6, 30, 0, 'walk', [[-38.6, 58], [-38.6, 6]]], ['kudi', 38.6, -30, 0, 'walk', [[38.6, -60], [38.6, -8]]],
+  ['kisaan', 98, 60, 1, 'hoe'], ['kisaan', 111, 8, 4, 'hoe'], ['kudi', 134, 20, 2, 'work'], ['chachi', 131, 26, 5, 'work'], ['kisaan', 106, 80, 3, 'hoe'], ['kisaan', -100, 12, 1, 'work'],
+  ['kisaan', 27.5, 171.5, 2, 'talk'], ['munda', 29, 172.5, -1, 'talk'], ['yaar', 6.6, 13.6, 2.6, 'phone'], ['munda', 5.2, 12.6, 1, 'talk'], ['chachi', 14, -4.2, 0.4, 'sweep'], ['kudi', 40.9, -20, 0.5, 'talk'], ['chachi', 41.6, -18.9, 3.4, 'talk'], ['sevadar', -28, -12.8, 0.3, 'idle'],
+];
+const BASE = { kisaan: 'yaar', kudi: 'bebe', chachi: 'bebe', sevadar: 'bapu', munda: 'yaar' };
+export const cast = n => [n, BASE[n], 'player'].find(k => k && has(k));
+
+export class Crowd {
+  constructor(scene, clips) {
+    this.clips = clips; this.list = FOLK.map(([src, x, z, a, anim, path]) => { const n = new Actor(cast(src), scene); n.kind = src; n.pos.set(x, floorAt(x, z), z); n.root.rotation.y = a; n.home = a; n.anim = this.pick(anim); n.path = path; n.v = 0; n.pace = 1.05 + Math.random() * 0.3; n.play(n.anim, 0); n.body = { x, z, r: 0.28, h: 1.7, ref: { person: n } }; movers.add(n.body); return n; });
+  }
+  /** Le donne camminano con il loro passo. */
+  step(n, a) { return a === 'walk' && /kudi|chachi|bebe/.test(n.kind) && this.clips.walk_f ? 'walk_f' : a; }
+  pick(a) { if (a === 'hoe' && this.clips.dig) return 'dig'; return a in this.clips ? a : { carry: 'walk', sweep: 'work', hoe: 'dig', phone: 'idle' }[a] ?? 'idle'; }
+  update(dt, player, camera, rain) {
+    for (const n of this.list) {
+      const d = n.pos.distanceTo(camera.position); n.root.visible = d < 140; if (d > 140) continue;
+      const near = Math.hypot(player.x - n.pos.x, player.z - n.pos.z);
+      if (n.path) this.walk(n, dt, near, rain); else if (near < 2.6) { n.play(this.pick('namaste')); n.speed(1); n.face(player.x, player.z, Math.min(1, dt * 4)); } else { n.play(n.anim); n.root.rotation.y += Math.atan2(Math.sin(n.home - n.root.rotation.y), Math.cos(n.home - n.root.rotation.y)) * Math.min(1, dt * 2); }
+      n.body.x = n.pos.x; n.body.z = n.pos.z; if (n.scold > 0) { if (!n.told) { n.told = true; ui.toast(t(SCOLD[Math.floor(Math.random() * SCOLD.length)])); } n.scold -= dt; if (n.scold <= 0) n.told = false; n.face(player.x, player.z, Math.min(1, dt * 6)); }
+      n.updateAt(dt, d);
+    }
+  }
+  walk(n, dt, near, rain) {
+    const t = n.path[n.leg ??= 0], d = Math.hypot(t[0] - n.pos.x, t[1] - n.pos.z), stop = near < 1.9 || n.wait > 0; n.wait = Math.max(0, (n.wait ?? 0) - dt);
+    if (d < 0.7) { n.leg = (n.leg + 1) % n.path.length; n.wait = 1.5 + Math.random() * 4; }
+    n.v += ((stop ? 0 : n.pace * (rain > 0.4 ? 1.6 : 1)) - n.v) * Math.min(1, dt * 4);
+    if (n.v > 0.12) { const r = n.root.rotation; n.face(t[0], t[1], Math.min(1, dt * 3)); n.pos.x += Math.sin(r.y) * n.v * dt; n.pos.z += Math.cos(r.y) * n.v * dt; if (collide(n.pos, 0.28, 0, n.body.ref) && (n.stuck = (n.stuck ?? 0) + dt) > 2.5) { n.stuck = 0; n.leg = (n.leg + 1) % n.path.length; } n.play(this.step(n, n.anim)); n.speed(n.v / ((n.current === 'walk_f' ? 1.305 : 1.386) * n.scale)); }
+    else { n.play(near < 1.9 ? this.pick('namaste') : 'idle'); n.speed(1); }
+  }
+}
