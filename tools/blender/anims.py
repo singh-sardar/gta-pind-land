@@ -114,7 +114,7 @@ class Clip:
     def __init__(c, q, p, loop=False): c.q, c.p, c.loop, c.speed, c.dx = q, p, loop, 0, 0
     n = property(lambda c: len(c.q))
     def t(c): return np.linspace(0, 1, c.n)
-    def copy(c): r = Clip(c.q.copy(), c.p.copy(), c.loop); r.speed, r.dx = c.speed, c.dx; r.stance = getattr(c, 'stance', None); return r
+    def copy(c): r = Clip(c.q.copy(), c.p.copy(), c.loop); r.speed, r.dx = c.speed, c.dx; r.stance = getattr(c, 'stance', None); r.mark = getattr(c, 'mark', None); return r
     def fk(c):
         lp = np.repeat(T.lp[None], c.n, 0); lp[:, I['pelvis']] = qr(qi(T.W[0]), c.p-T.X[0]); return T.fk(qm(T.lq, c.q), lp)
     def put(c, W):
@@ -181,6 +181,8 @@ def ground(c, v=None, lock=True, hi=.055, planted=False):
     v = np.array([v[0], 0, v[2]]); vv = v@v
     if vv > .04:       # appoggia davvero solo chi va all'indietro col terreno: chi sfiora in avanti e' in volo
         for s in 'lr': g = -(vel[s]@v)/vv; g = (np.concatenate([g[-1:] if lp else g[:1], g])+np.concatenate([g, g[:1] if lp else g[-1:]]))/2; st[s] = st[s]*smooth(g, .4, .75); on[s] = np.minimum(st[s][1:], st[s][:-1]) > .9
+    elif not planted:       # terreno fermo: un piede che si muove davvero e' in volo anche se sfiora
+        for s in 'lr': g = np.linalg.norm(vel[s][:, [0, 2]], axis=1); g = np.maximum(np.append(g[-1:] if lp else g[:1], g), np.append(g, g[:1] if lp else g[-1:])); st[s] = st[s]*(1-smooth(gauss(g, 1, lp), .45, .9)); on[s] = np.minimum(st[s][1:], st[s][:-1]) > .9
     c.dx = v[0]; c.speed = float(np.linalg.norm(v)); slip = 0
     if lock:
         for s in 'lr':
@@ -273,7 +275,7 @@ def cmu(name, wide=1.):
     for f in 'lr':       # la suola in appoggio e' piatta: correggi il beccheggio medio del piede
         A = X[:, s.i[cmu_full('foot_'+f)]]; sp = np.append(np.linalg.norm(np.diff(A, axis=0), axis=1), 9)*c.k*FPS; low = (sp < .15) & (A[:, 1] < np.percentile(A[1:, 1], 40)); low[0] = False
         if low.sum() > 5:
-            WW, _ = c.fk(); k = I['foot_'+f]; d = qr(qm(WW[:, k], qi(T.W[k])), np.array([0, 0, 1.])); el = np.degrees(np.median(np.arcsin(d[low, 1]))); ax = nrm(np.cross(np.array([0, 1., 0]), d)); print(f'   {name} piede {f}: beccheggio {el:.1f}'); c.put({'foot_'+f: qm(axq(ax, np.full(c.n, el)), WW[:, k])})
+            WW, _ = c.fk(); k = I['foot_'+f]; d = qr(qm(WW[:, k], qi(T.W[k])), np.array([0, 0, 1.])); el = np.degrees(np.median(np.arcsin(d[low, 1]))); el *= abs(el) < 15; ax = nrm(np.cross(np.array([0, 1., 0]), d)); print(f'   {name} piede {f}: beccheggio {el:.1f}'); c.put({'foot_'+f: qm(axq(ax, np.full(c.n, el)), WW[:, k])})
     return fingers(untwist(c.at(np.arange(1, c.n))), .55)
 def fingers(c, curl, s='lr', thumb=None):
     """curl 0 = mano aperta, .55 rilassata, 1.6 presa, 2 pugno (costante o per fotogramma)"""
@@ -289,7 +291,7 @@ def heading(c, target=0., path=True):
     d = c.p[-1]-c.p[0]; f = np.median(yaw_of(c)); a = np.arctan2(d[0], d[2]) if path else f
     if target is None: target = 90*np.round(np.degrees((a-f+np.pi) % (2*np.pi)-np.pi)/90)       # laterale o all'indietro: conta dove guarda
     q = axq([0, 1, 0], np.degrees(-a)+target); W, X = c.fk(); c.p = qr(q, c.p-c.p[0])+[0, 0, 0]+np.array([0, 1, 0])*c.p[0]; c.put({'pelvis': qm(q, W[:, I['pelvis']])}); return c
-def cycle(c, lo=.7, hi=1.6, start=6, target=0., vmin=.6, path=True, end=None):
+def cycle(c, lo=.7, hi=1.6, start=6, target=0., vmin=.6, path=True, end=None, over=8):
     """estrae un ciclo ripetibile dalla registrazione, lo raddrizza e lo chiude con dissolvenza"""
     W, X = c.fk(); rel = np.concatenate([(X[:, I[b]]-c.p) for b in ('foot_l', 'foot_r', 'hand_l', 'hand_r', 'calf_l', 'calf_r')], 1); vel = np.gradient(rel, axis=0)*6; F = np.concatenate([rel, vel], 1); best = (9e9,)
     for m in range(int(lo*FPS), int(hi*FPS)+1):
@@ -297,7 +299,7 @@ def cycle(c, lo=.7, hi=1.6, start=6, target=0., vmin=.6, path=True, end=None):
             if np.hypot(*(c.p[a+m]-c.p[a])[[0, 2]])*FPS < vmin*m: continue
             e = ((F[a]-F[a+m])**2).sum()+((F[a-3]-F[a+m-3])**2).sum()
             if e < best[0]: best = (e, a, m)
-    e, a, m = best; o = min(8, a); seg = heading(Clip(c.q[a-o:a+m+1].copy(), c.p[a-o:a+m+1].copy()), target, path); v = (seg.p[-1]-seg.p[o])/m; v[1] = 0; seg.p = seg.p-v*np.arange(-o, m+1)[:, None]; r = Clip(seg.q[o:], seg.p[o:], True); w = np.zeros(m+1); w[m-o:] = smooth(np.arange(o+1)/o, 0, 1); pre = Clip(np.concatenate([seg.q[o:o+m-o], seg.q[:o+1]]), np.concatenate([seg.p[o:o+m-o], seg.p[:o+1]])); r = mix(r, pre, w); r.loop = True; r.q[-1] = r.q[0]; r.p[-1] = r.p[0]
+    e, a, m = best; o = min(over, a); seg = heading(Clip(c.q[a-o:a+m+1].copy(), c.p[a-o:a+m+1].copy()), target, path); v = (seg.p[-1]-seg.p[o])/m; v[1] = 0; seg.p = seg.p-v*np.arange(-o, m+1)[:, None]; r = Clip(seg.q[o:], seg.p[o:], True); w = np.zeros(m+1); w[m-o:] = smooth(np.arange(o+1)/o, 0, 1); pre = Clip(np.concatenate([seg.q[o:o+m-o], seg.q[:o+1]]), np.concatenate([seg.p[o:o+m-o], seg.p[:o+1]])); r = mix(r, pre, w); r.loop = True; r.q[-1] = r.q[0]; r.p[-1] = r.p[0]
     r.p[:, [0, 2]] -= r.p[:-1, [0, 2]].mean(0); print(f'   ciclo: errore {e:.3f}, da {a} per {m} fotogrammi, v {np.linalg.norm(v)*FPS:.2f} m/s'); r.v = v*FPS; return r
 def left0(c):
     """fa partire il ciclo dal contatto del tallone sinistro"""
@@ -361,27 +363,40 @@ def write(clips, path):
         Ch.append({'sampler': len(S), 'target': {'node': I['pelvis'], 'path': 'translation'}}); S.append({'input': ti, 'output': add(lp, 'VEC3'), 'interpolation': 'LINEAR'}); An.append({'name': name, 'samplers': S, 'channels': Ch})
     j = {'asset': {'version': '2.0', 'generator': 'anims.py'}, 'scene': 0, 'scenes': [{'nodes': [NB]}], 'nodes': N, 'animations': An, 'accessors': Ac, 'bufferViews': V, 'buffers': [{'byteLength': len(b)}]}
     t = json.dumps(j, separators=(',', ':')).encode(); t += b' '*(-len(t) % 4); tmp = path+'.tmp'; open(tmp, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28+len(t)+len(b))+struct.pack('<II', len(t), 0x4E4F534A)+t+struct.pack('<II', len(b), 0x004E4942)+bytes(b)); os.replace(tmp, path)
-    tmp = path[:-4]+'.json.tmp'; open(tmp, 'w').write(json.dumps({n: {'duration': round((c.n-1)/FPS, 4), 'speed': round(c.speed, 3), 'loop': bool(c.loop)} for n, c in clips.items()}, indent=1)); os.replace(tmp, path[:-4]+'.json')
+    tmp = path[:-4]+'.json.tmp'; open(tmp, 'w').write(json.dumps({n: {'duration': round((c.n-1)/FPS, 4), 'speed': round(c.speed, 3), 'loop': bool(c.loop), **({'marks': {k: round(v/FPS, 3) for k, v in c.mark.items()}} if getattr(c, 'mark', None) else {}), **({'root': [round(float(v), 3) for v in c.root]} if hasattr(c, 'root') else {})} for n, c in clips.items()}, indent=1)); os.replace(tmp, path[:-4]+'.json')
 
 # ------------------------------------------------------------------ provini
+SEATS = {'bike': ('motorcycle', 'moto_seat'), 'cycle': ('cycle', 'cycle_seat'), 'tractor': ('tractor', 'seat'), 'drive': ('tractor', 'seat')}
 def sheets(clips, out, w=190, h=300, k=8):
     import bpy
     from mathutils import Quaternion, Vector
-    os.makedirs(out, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=ROOT+'/public/models/people.glb'); sc = bpy.context.scene; rig = bpy.data.objects['player']; keep = {'player', 'player_mesh', 'dastar_patiala'}
+    os.makedirs(out, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=ROOT+'/public/models/people.glb'); sc = bpy.context.scene; rig = bpy.data.objects['player']; keep = {'player', 'player_mesh', 'outfit_kurta', 'dastar_patiala'}
     for o in list(bpy.data.objects):
         if o.name not in keep: o.hide_render = True
     rig.animation_data_clear(); me = bpy.data.meshes.new('floor'); me.from_pydata([(-3, -3, -.004), (3, -3, -.004), (3, 3, -.004), (-3, 3, -.004), (-3, -3, -.03), (3, -3, -.03), (3, 3, -.03), (-3, 3, -.03)], [], [(0, 1, 2, 3), (4, 5, 1, 0), (5, 6, 2, 1), (6, 7, 3, 2), (7, 4, 0, 3)]); f = bpy.data.objects.new('floor', me); f.color = (.35, .5, .3, 1); sc.collection.objects.link(f)
     sc.render.engine = 'BLENDER_WORKBENCH'; sh = sc.display.shading; sh.light = 'STUDIO'; sh.color_type = 'MATERIAL'; sh.show_cavity = True; sc.render.resolution_x, sc.render.resolution_y = w, h; sc.render.film_transparent = False; sc.world = bpy.data.worlds.new('w'); sc.view_settings.view_transform = 'Standard'
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); cam.data.type = 'ORTHO'; cam.data.ortho_scale = 2.15; sc.collection.objects.link(cam); sc.camera = cam
     for pb in rig.pose.bones: pb.rotation_mode = 'QUATERNION'
+    veh = {v: None for v in SEATS if any(n.endswith(v) for n in clips)}
+    if veh:
+        old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=ROOT+'/public/models/vehicles.glb'); new = set(bpy.data.objects)-old
+        for v, (a, b) in SEATS.items(): veh[v] = o = bpy.data.objects[a]; p = bpy.data.objects[b].matrix_world.translation; o.location = -p+Vector((0, 0, .5))
+        for o in new: o.hide_render = True
     for name, c in clips.items():
+        f.location.z = 0
+        for v, o in veh.items():
+            for x in [o, *o.children_recursive]: x.hide_render = True
+        for v, o in veh.items():
+            if name.endswith(v):
+                for x in [o, *o.children_recursive]: x.hide_render = False
+                f.location.z = {'bike': -.35, 'cycle': -.45}.get(v, -.62)
         W, X = c.fk(); S = np.zeros((h*2, w*k, 4), np.float32)
         for a in range(k):
             i = round(a*(c.n-1)/(k if c.loop else k-1)); pel = rig.pose.bones['pelvis']
             for pb in rig.pose.bones: q = c.q[i, I[pb.name]]; pb.rotation_quaternion = Quaternion((q[3], q[0], q[1], q[2])); pb.location = (0, 0, 0)
             d = c.p[i]-T.X[I['pelvis']]; pel.location = pel.bone.matrix_local.to_3x3().inverted() @ Vector((d[0], -d[2], d[1])); bpy.context.view_layer.update(); ch = rig.pose.bones['hand_l'].head; x = X[i, I['hand_l']]; assert (ch-Vector((x[0], -x[2], x[1]))).length < 2e-3, ('FK diverso da Blender', tuple(ch), x, [(b, tuple(rig.pose.bones[b].head), X[i, I[b]].round(3)) for b in ('pelvis', 'spine_03', 'upperarm_l')])
             for r, (loc, rot) in enumerate((((5, -.15, .93), (np.pi/2, 0, np.pi/2)), ((1.7, -4.7, 1.15), (1.523, 0, .347)))):
-                cam.location = loc; cam.rotation_euler = rot; sc.render.filepath = out+'/_.png'; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(out+'/_.png', check_existing=False); b = np.empty(w*h*4, np.float32); im.pixels.foreach_get(b); bpy.data.images.remove(im); S[h*(1-r):h*(2-r), w*a:w*(a+1)] = b.reshape(h, w, 4)
+                cam.location = Vector(loc)+Vector((0, 0, f.location.z*.5)); cam.rotation_euler = rot; sc.render.filepath = out+'/_.png'; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(out+'/_.png', check_existing=False); b = np.empty(w*h*4, np.float32); im.pixels.foreach_get(b); bpy.data.images.remove(im); S[h*(1-r):h*(2-r), w*a:w*(a+1)] = b.reshape(h, w, 4)
         im = bpy.data.images.new('s', w*k, h*2); im.pixels.foreach_set(S.ravel()); im.filepath_raw = f'{out}/{name}.png'; im.file_format = 'PNG'; im.save(); bpy.data.images.remove(im)
 
 # ------------------------------------------------------------------ le clip
@@ -394,21 +409,51 @@ def cached(f):
     m = {}
     def g(*a): return (m[a] if a in m else m.setdefault(a, f(*a))).copy()
     return g
+def take(name, t0, t1, wide=.3, yaw=0.):
+    """tratto di registrazione CMU (secondi), girato perche' all'inizio guardi avanti, partenza sopra l'origine"""
+    k = (name, wide); c = _t.get(k) or _t.setdefault(k, cmu(name, wide)); c = c.at(np.arange(round(t0*FPS), round(t1*FPS)+1)); W, _ = c.fk(); q = axq([0, 1, 0], yaw-np.degrees(np.median(np.unwrap(yaw_of(c)[:8])))); o = c.p[0]*[1, 0, 1]; c.p = qr(q, c.p-o); return c.put({'pelvis': qm(q, W[:, I['pelvis']])})
+_t = {}
 FEET = {'l': (.115, .03, 9), 'r': (-.115, -.03, -11)}
 def rest(sec, loop=True, feet=FEET, breath=.7):
     """in piedi, rilassato: colonna naturale del modello, braccia lungo i fianchi, piedi composti"""
     n = round(sec*FPS)+1; c = Clip(np.tile([0, 0, 0, 1.], (n, NB, 1)), np.tile(T.X[I['pelvis']]+[0, -.012, -.01], (n, 1)), loop); fingers(c, .6)
     for s, k in (('l', 1), ('r', -1)): c.turn('upperarm_'+s, eul(z=-27*k, x=3)); c.turn('lowerarm_'+s, eul(x=-13, z=-3*k)); c.turn('hand_'+s, eul(z=-4*k))
     body(c, lean=2, feet=feet); return breathe(c, breath, max(1, round(sec/3))) if breath and loop else c
+def plant(c, feet=FEET, **k):
+    """tronco e braccia registrati sopra piedi fermi: scivolamento zero, stessa posa di partenza dell'idle"""
+    _, X = c.fk(); m = (X[:, I['foot_l']]+X[:, I['foot_r']])/2; c.p[:, [0, 2]] -= np.median(m, 0)[[0, 2]]-[0, -.016]; c.p[:, 2] -= .03; c.p[:, 1] += T.X[I['pelvis'], 1]-.014-np.percentile(c.p[:, 1], 90); return body(c, feet=feet, **k)
+def palmof(c, s):
+    """(centro del palmo, verso delle dita, normale del palmo, polo del gomito) attuali"""
+    W, X = c.fk(); h = I['hand_'+s]; q = qm(W[:, h], qi(T.W[h])); fd = qr(q, nrm(HAND0[s][0])); n = HAND0[s][1]; n = nrm(n-(n@nrm(HAND0[s][0]))*nrm(HAND0[s][0])); pn = qr(q, n); H = X[:, I['upperarm_'+s]]; return X[:, h]+fd*.085+pn*.028, fd, pn, X[:, I['lowerarm_'+s]]-(H+X[:, h])/2
+def grip(c, s, w=1, fd=None, pn=None, off=None, to=None, wt=1., curl=None, thumb=None, pole=None):
+    """tiene la traiettoria registrata della mano ma ne corregge presa e arrivo: off = scarto, to = bersaglio con peso wt"""
+    P, f, n, E = palmof(c, s); m = c.n
+    if off is not None: P = P+off
+    if to is not None: u = np.broadcast_to(np.asarray(wt, float), (m,))[:, None]; P = P*(1-u)+np.asarray(to, float)*u
+    return arm(c, s, P, f if fd is None else fd, n if pn is None else pn, pole=nrm(E)+(np.array([.2*(1 if s == 'l' else -1), -.25, -.1]) if pole is None else np.asarray(pole, float)), w=w, curl=curl, thumb=thumb)
 def alive(c, a=1.):
     """peso che passa da una gamba all'altra, testa che si guarda intorno, braccia che seguono in ritardo"""
     n = c.n; s1 = osc(n)+.25*osc(n, 2, .3); body(c, x=.018*a*s1, y=-.003*np.abs(s1), side=-1.3*a*s1, twist=1.6*osc(n, 1, .2)*a, lean=.6*osc(n, 2, .1), pel=.5); c.turn('neck_01', eul(y=5*a*(osc(n, 1, .6)+.4*osc(n, 2, .15)), x=1.2*osc(n, 1, .4))); c.turn('head', eul(y=4*a*osc(n, 1, .57), z=1.2*osc(n, 1, .3)))
     for s, k in (('l', 1), ('r', -1)): c.turn('upperarm_'+s, eul(x=1.4*osc(n, 1, .1+.2*(k > 0)), z=.8*osc(n, 2, .2))); c.turn('lowerarm_'+s, eul(x=-1.8*osc(n, 2, .05+.3*(k > 0))))
     return c
+def standing(name, t0, t1, lo, hi, **k):
+    """attesa registrata, chiusa dove la posa torna simile a se stessa"""
+    return cycle(take(name, t0, t1), lo, hi, start=20, vmin=0, path=False, over=20, **k)
+def gaze(c, pitch=0., w=1.):
+    """riporta lo sguardo medio all'altezza chiesta (gradi, + = in basso) lasciando i movimenti piccoli"""
+    W, _ = c.fk(); d = qr(qm(W[:, I['head']], qi(T.W[I['head']])), np.array([0, 0, 1.])); now = np.degrees(np.median(np.arcsin(np.clip(-d[:, 1], -1, 1)))); ax = lambda k: qr(eul(y=np.degrees(yaw_of(c))), np.array([1., 0, 0])); a = (pitch-now)*np.broadcast_to(np.asarray(w, float), (c.n,))
+    for b in ('neck_01', 'head'): W, _ = c.fk(); c.put({b: qm(axq(ax(0), a/2), W[:, I[b]])})
+    return c
 @clip
-def idle(): return alive(rest(6))
+def idle(): return gaze(plant(standing('139_02', 0, 7.8, 4.5, 6.8)), 3)
+def sway(c, sec):
+    """avanti e indietro lungo un tratto quasi fermo: ciclo sempre chiuso, senza dissolvenze"""
+    r = c.at((c.n-1)*(1-np.cos(2*np.pi*np.linspace(0, 1, round(sec*FPS)+1)))/2); r.loop = True; return r
+def unyaw(c, k=1.):
+    """toglie (in parte) la rotazione del bacino: chi ha i piedi fermi non si volta di spalle"""
+    y = np.degrees(np.unwrap(yaw_of(c))); W, _ = c.fk(); return c.put({'pelvis': qm(axq([0, 1, 0], -k*y), W[:, I['pelvis']])})
 @clip
-def idle_b(): f = ual('Idle_FoldArms_Loop'); c = rest(6); k = kids('clavicle_l')+kids('clavicle_r'); c.q[:, k] = f.q[0][None][:, k]; return alive(c, 1.2)
+def idle_b(): return gaze(plant(unyaw(sway(take('137_28', 17.6, 20.2), 6), .7)), 2)
 def over(c, spine=1.):
     """busto della clip su gambe composte"""
     r = rest((c.n-1)/FPS, c.loop, breath=0); a = mix(r, c, 1, [k for k in UPPER if not T.n[k].startswith('spine')]); return mix(a, c, spine, [I['spine_01'], I['spine_02'], I['spine_03']])
@@ -419,6 +464,16 @@ def ends(c, a=.2, b=.2):
 def walk_(): return mocap('137_29', lo=.8)
 @clip
 def walk(): return walk_()
+def transit(t0, t1, stop, src='137_29'):
+    """partenza / arresto registrati (stesso cammino di walk), agganciati al contatto sinistro di walk; root = avanzamento in metri, lo mette il gioco"""
+    c = take(src, t0, t1); d = c.p[c.n//2 if stop else -1]-c.p[0]; q = axq([0, 1, 0], -np.degrees(np.arctan2(d[0], d[2]))); W, _ = c.fk(); c.p = qr(q, c.p); c.put({'pelvis': qm(q, W[:, I['pelvis']])}); ground(c, v=(0, 0, 0)); w = walk_(); X = c.fk()[1]-c.p[:, None]; Y = w.fk()[1]-w.p[:, None]; e = ((X[1:, 1:]-Y[0, 1:])**2).sum((1, 2))+((X[:-1, 1:]-Y[-2, 1:])**2).sum((1, 2)); lo, hi = (3, min(75, c.n-25)) if stop else (c.n-40, c.n-2); k = 1+lo+int(np.argmin(e[lo:hi])); print(f'   aggancio a {k}/{c.n}, errore {e[k-1]:.3f}')
+    c = c.at(np.arange(k, c.n) if stop else np.arange(k+1)); n = c.n; r = gauss(c.p[:, 2], 5, False); o = 8; v = w.speed/FPS
+    d = np.diff(r); f = 1-smooth(np.arange(n-1) if stop else np.arange(n-1)[::-1], 0, o*2); r = np.append(0, np.cumsum(d*(1-f)+v*f)); r0 = gauss(c.p[:, 2], 5, False)
+    c.p[:, 2] = c.p[:, 2]-r0; c.p[:, 0] -= gauss(c.p[:, 0], 8, False); i = np.arange(n); g = w.at(i if stop else i-(n-1)); g.loop = False; u = 1-smooth(i, 0, o) if stop else smooth(i, n-1-o, n-1); c = mix(c, g, u); z = rest((n-1)/FPS, False); c = mix(c, z, smooth(i, n-14, n-1) if stop else 1-smooth(i, 0, 10), UPPER); c.p[:, 2] += r; ground(c, v=(0, 0, 0)); c.p[:, 2] -= r; c.root = r; c.speed = w.speed; return nofloor(c)
+@clip
+def walk_start(): return transit(.55, 3.4, False)
+@clip
+def walk_stop(): return transit(0, 2.36, True, '16_33')
 @clip
 def jog(): return mocap('104_04')
 @clip
@@ -443,15 +498,19 @@ def side_(): return mocap('141_33', lo=.7, wide=.8, target=None)
 def strafe_l(): return side_() if side_().dx > 0 else gait(mirror(side_()))
 @clip
 def strafe_r(): return side_() if side_().dx < 0 else gait(mirror(side_()))
-def turning(d):
-    """giro sul posto a 90 gradi/s: il piede d'appoggio resta fermo mentre la radice ruota"""
-    n = 25; t = np.linspace(0, 1, n); f = {}; a = 21.6
-    for s, k, ph in (('l', 1, 0 if d > 0 else .5), ('r', -1, .5 if d > 0 else 0)): u = (t+ph) % 1; y = np.where(u < .6, a-2*a*u/.6, -a+2*a*smooth(u, .6, 1))*d; h = .055*np.sin(np.pi*np.clip((u-.6)/.4, 0, 1))**2; r = np.radians(y); f[s] = (k*.115*np.cos(r), -k*.115*np.sin(r), y+9*k, h, 5*(h > 0)*np.sin(np.pi*np.clip((u-.6)/.4, 0, 1)))
-    c = rest(.8, feet=FEET, breath=0); body(c, y=-.012, x=.022*osc(n, 1, .5 if d > 0 else 0), lean=2, feet=f); c.turn('spine_02', eul(y=5*d)); c.turn('neck_01', eul(y=9*d)); return c
+def turning(name, t0, t1, sec=1.):
+    """giro sul posto registrato: piedi bloccati nel mondo, poi si toglie la rotazione media, che la mette il gioco (90 gradi/s)"""
+    c = ground(take(name, t0, t1), v=(0, 0, 0)); y = np.unwrap(yaw_of(c)); t = np.arange(c.n)/FPS; best = (9e9,)
+    for m in range(40, 75):
+        for a in range(10, c.n-m-1):
+            if abs(abs(y[a+m]-y[a])-np.pi/2) > .12: continue
+            d = Clip(c.q[[a, a+m]], c.p[[a, a+m]]); d.put({'pelvis': qm(axq([0, 1, 0], -np.degrees(y[[a, a+m]])), d.fk()[0][:, 0+I['pelvis']])}); _, X = d.fk(); X = X-d.p[:, None]; e = ((X[0]-X[1])**2).sum()
+            if e < best[0]: best = (e, a, m)
+    e, a, m = best; w = np.degrees(y[a+m]-y[a])/m; o = 8; i = np.arange(a-o, a+m+1); g = Clip(c.q[i].copy(), c.p[i].copy()); _, X = g.fk(); mid = (X[o:, I['foot_l']]+X[o:, I['foot_r']]).mean(0)/2*[1, 0, 1]; q = axq([0, 1, 0], -((np.degrees(y[a:a+m+1])-w*np.arange(m+1)).mean()+w*(i-a))); W, _ = g.fk(); g.p = qr(q, g.p-mid); g.put({'pelvis': qm(q, W[:, I['pelvis']])}); r = Clip(g.q[o:], g.p[o:], True); u = np.zeros(m+1); u[m-o:] = smooth(np.arange(o+1)/o, 0, 1); pre = Clip(np.concatenate([g.q[o:m], g.q[:o+1]]), np.concatenate([g.p[o:m], g.p[:o+1]])); r = mix(r, pre, u); r.loop = True; r.q[-1], r.p[-1] = r.q[0], r.p[0]; print(f'   giro: errore {e:.3f}, {w*FPS:.0f} gradi/s registrati'); return nofloor(r.resize(sec))
 @clip
-def turn_l(): return turning(1)
+def turn_l(): return turning('69_16', 0, 8.2)
 @clip
-def turn_r(): return turning(-1)
+def turn_r(): return turning('69_18', 1.2, 8)
 def nofloor(c): P = points(c); lo = np.maximum(-np.minimum(P['l'][..., 1].min(1), P['r'][..., 1].min(1)), 0); g = gauss(lo, .8, c.loop); return c.move(y=np.maximum(lo, g))
 def leap(name, t0, t1, w, loop=False):
     """le clip di salto della libreria sono da eroe: qui si attenuano verso la posa in piedi; l'altezza la da' il gioco"""
@@ -486,28 +545,135 @@ def squat_up(): c = squat_down(); return c.at(np.arange(c.n)[::-1])
 def seated(): c = ual('Sitting_Idle_Loop').resize(3.3); c.p[:] = [0, .545, 0]; c = breathe(body(c, feet={'l': (.13, .40, 8), 'r': (-.13, .36, -9)}), .8); c.turn('neck_01', eul(y=5*osc(c.n))); return c
 @clip
 def sit_chair(): return seated()
-def sitting(w):
-    """radice sul posto a sedere: in piedi si sta 0,38 m davanti"""
-    n = len(w); c = rest((n-1)/FPS, False); r = seated(); c.q = mix(c, Clip(np.repeat(r.q[:1], n, 0), c.p), w, UPPER).q; c.p[:, 1] = c.p[:, 1]*(1-w)+.545*w; c.p[:, 2] = .38*(1-smooth(w, 0, .95)); return body(c, lean=30*np.sin(np.pi*w)**1.3, pel=.45, feet={'l': (.13, .40, 8), 'r': (-.13, .36, -9)})
+def sitting(t0, t1, up=False):
+    """seduta registrata (CMU 143_18); radice sul posto a sedere: in piedi si sta 0,38 m davanti"""
+    c = unyaw(take('143_18', t0, t1), .8); n = c.n; t = c.t(); a, b = (0, -1) if up else (-1, 0); d = c.p-c.p[a]; c.p = np.stack([d[:, 0]*.5, .545+d[:, 1]*(T.X[I['pelvis'], 1]-.012-.545)/d[b, 1], .38*np.clip(d[:, 2]/d[b, 2], -.12, 1.25)], -1); body(c, feet={'l': (.13, .40, 8), 'r': (-.13, .36, -9)}); s = seated(); s = Clip(np.repeat(s.q[:1], n, 0), np.repeat(s.p[:1], n, 0)); z = rest((n-1)/FPS, False); z.p[:, 2] = .38; body(z, feet={'l': (.13, .40, 8), 'r': (-.13, .36, -9)}); u = smooth(t, .7, 1); v = 1-smooth(t, 0, .2)
+    if up: u, v = 1-smooth(t, 0, .3), smooth(t, .8, 1)
+    c = mix(mix(c, s, u), z, v); return body(c, feet={'l': (.13, .40, 8), 'r': (-.13, .36, -9)})
 @clip
-def sit_down(): return sitting(smooth(np.linspace(0, 1, 40), .03, 1))
+def sit_down(): return sitting(.35, 2.05)
 @clip
-def stand_up(): return sitting(1-smooth(np.linspace(0, 1, 37), .05, 1))
+def stand_up(): return sitting(2.35, 3.35, True).resize(1.25)
+@cached
+def crosslegged():
+    """a gambe incrociate per terra; schiena, collo e testa si muovono come nell'attesa registrata"""
+    c = idle(); n = c.n; r = rest((n-1)/FPS, breath=0); k = [I[b] for b in ('spine_01', 'spine_02', 'spine_03', 'neck_01', 'head')]; c.q = mix(r, c, 1, k).q; c.p[:] = [0, .125, 0]; body(c, lean=7, pel=-.4, head=.4, feet=FEET); A = {'l': V(n, -.10, .075, .27), 'r': V(n, .10, .065, .36)}
+    F = {s: qm(qm(frame([-k*.85, -.18, .15], [k*.05, .45, .9]), qi(frame([0, 0, 1], [0, 1, 0]))), T.W[I['foot_'+s]])*np.ones((n, 1)) for s, k in (('l', 1), ('r', -1))}; c.loop = True; return legs(c, A, F, {'l': [1, .12, .42], 'r': [-1, .12, .42]})
+def onknee(c, s, w=1):
+    k = 1 if s == 'l' else -1; _, X = c.fk(); return arm(c, s, X[:, I['calf_'+s]]+np.array([-k*.05, .085, -.03]), [k*.1, -.35, .9], [0, -1, -.2], pole=[k*.9, -.5, -.4], curl=.6, w=w)
 @clip
-def sit_ground():
-    c = rest(3.3); n = c.n; c.p[:] = [0, .125, 0]; body(c, lean=9+.6*osc(n), pel=-.4, head=.4, feet=FEET); A = {'l': V(n, -.10, .075, .27), 'r': V(n, .10, .065, .36)}
-    F = {s: qm(qm(frame([-k*.85, -.18, .15], [k*.05, .45, .9]), qi(frame([0, 0, 1], [0, 1, 0]))), T.W[I['foot_'+s]])*np.ones((n, 1)) for s, k in (('l', 1), ('r', -1))}; legs(c, A, F, {'l': [1, .12, .42], 'r': [-1, .12, .42]}); W, X = c.fk()
-    for s, k in (('l', 1), ('r', -1)): K = X[:, I['calf_'+s]]; arm(c, s, K+np.array([-k*.05, .085, -.03]), [k*.1, -.35, .9], [0, -1, -.2], pole=[k*.9, -.5, -.4], curl=.6)
+def sit_ground(): return onknee(onknee(crosslegged(), 'l'), 'r')
+@clip
+def eat():
+    """langar: la destra spezza la roti nella thali posata davanti (palmo a y 0,10, z 0,50) e porta il boccone alla bocca, due volte; la sinistra regge il bordo"""
+    c = crosslegged().resize(6); n = c.n; K = lambda *k: kf(n, k, True); u = K((0, 0), (.12, 0), (.22, 1), (.29, 1), (.40, 0), (.56, 0), (.67, 1), (.75, 1), (.88, 0)); c.turn('spine_01', eul(x=17-9*u)); c.turn('neck_01', eul(x=6*(1-u)-3)); W, X = c.fk(); h = I['head']; m = X[:, h]+qr(qm(W[:, h], qi(T.W[h])), np.array([-.02, -.075, .175]))
+    P = K((0, (-.12, .115, .47)), (.05, (-.09, .10, .51)), (.10, (-.13, .105, .47)), (.40, (-.10, .13, .45)), (.45, (-.12, .10, .50)), (.50, (-.08, .105, .47)), (.55, (-.12, .10, .49)), (.88, (-.10, .13, .46))); v = u[:, None]; way = np.array([-.05, .02, .07])*np.sin(np.pi*u)[:, None]; onknee(c, 'l'); arm(c, 'l', V(n, .17, .105, .44), [-.45, -.35, .8], [-.5, -.8, -.2], pole=[.9, .1, -.4], curl=.5, w=1)
+    return arm(c, 'r', P*(1-v)+m*v+way, V(n, .35+.35*u, -.75+1.05*u, .6-.5*u), V(n, .1+.25*u, -.65+.35*u, -.7), pole=[-.9, -.45, -.1], curl=.75+.35*np.clip(u*3, 0, 1), thumb=1.)
+@clip
+def tie_dastar():
+    """in piedi: la sinistra ferma il capo della stoffa alla bocca, la destra comincia; cinque giri che salgono strato su strato passandosi la stoffa davanti e dietro; rimbocco sulla fronte; lisciata a due mani. Corpo da CMU 139_02, braccia a mano"""
+    b = idle(); n = 271; c = b.at(np.arange(n) % (b.n-1)); c.loop = False; t = np.arange(n)/FPS; a, T_, N = 1.5, 1.05, 5; e = a+N*T_; ph = np.clip((t-a)/T_, 0, N); on = smooth(t, a-.3, a)*(1-smooth(t, e, e+.3)); u = ph*2*np.pi
+    c.turn('neck_01', eul(x=-3*on+5*smooth(t, e, e+.4)*(1-smooth(t, 8.4, 8.9)), y=-7*np.sin(u)*on, z=5*np.sin(u+.6)*on)); c.turn('spine_03', eul(y=5*np.sin(u+.4)*on)); W, X = c.fk(); h = I['head']; R = qm(W[:, h], qi(T.W[h])); L = lambda v: X[:, h]+qr(R, np.asarray(v, float)*np.ones((n, 3))); lay = .085+.075*np.clip(ph/N, 0, 1)+.02*np.sin(ph*np.pi)
+    for s, k in (('r', -1), ('l', 1)):
+        g = u if k < 0 else u+np.pi*smooth(t, a-.9, a); f = (1-np.cos(g))/2             # f: 0 davanti, 1 dietro
+        th = np.pi*(.06+.80*f); rad = .155+.05*np.maximum(-np.sin(g), 0); ring = np.stack([k*rad*np.sin(th)*.95+k*.015, lay+.02*np.maximum(-np.sin(g), 0), .03+rad*np.cos(th)*1.1], -1)
+        start = np.array([.02, -.055, .20]) if s == 'l' else np.array([-.16, .02, .17]); tuck = np.array([k*.035, .125, .195]); sm = kf(n, [(0, (k*.05, .15, .19)), ((e+.95)/9, (k*.05, .15, .19)), ((e+1.45)/9, (k*.165, .15, .04)), ((e+1.6)/9, (k*.16, .15, .05)), ((e+1.7)/9, (k*.05, .185, .17)), ((e+2.2)/9, (k*.15, .16, -.02)), (1, (k*.15, .16, -.02))])
+        P = ring*(smooth(t, a-1., a-.6)*(1-smooth(t, e, e+.3)))[:, None]; w0 = (1-smooth(t, a-1., a-.6))[:, None]; w1 = smooth(t, e, e+.3)[:, None]; w2 = smooth(t, e+.75, e+1)[:, None]; P = P+start*w0+w1*(tuck+np.stack([0*t, .006*np.sin(t*22), -.008*np.abs(np.sin(t*11))], -1))*(1-w2)+w1*w2*sm
+        out = P*[1, 0, 1]-[0, 0, .02]; pn = -nrm(out)+[0, -.05, 0]; tan = np.cross([0, 1., 0], nrm(out))*-k; fd = nrm(tan*.75+[0, .75, 0]); fd = nrm(fd*(1-.6*w1)+np.array([-k*.35, .85, -.1])*.6*w1)
+        c = arm(c, s, L(P), qr(R, fd), qr(R, pn), pole=[k*1., -.45, .15], w=smooth(t, 0, .7)*(1-smooth(t, 8.4, 9.)), curl=.95-.65*w2[:, 0]*w1[:, 0], thumb=.9-.5*w2[:, 0], shrug=9*on)
+    c.mark = {'wrap_start': round(a*FPS), 'wrap_end': round(e*FPS), 'tuck': round((e+.3)*FPS), 'smooth': round((e+1)*FPS), 'hands_leave': round(8.4*FPS)}; return c
+@clip
+def pooni():
+    """due mani tengono la stoffa tesa all'altezza del petto: strappo leggero, mani che si uniscono per piegare, di nuovo tesa"""
+    c = idle().resize(4); n = c.n; K = lambda *k: kf(n, k, True); g = K((0, .33), (.08, .37), (.13, .34), (.18, .38), (.26, .36), (.46, .06), (.56, .05), (.66, .10), (.90, .33)); y = K((0, 1.17), (.26, 1.17), (.46, 1.24), (.56, 1.19), (.90, 1.16)); z = K((0, .38), (.26, .37), (.46, .33), (.56, .34), (.90, .38)); c.turn('spine_02', eul(x=3)); c.turn('neck_01', eul(x=9)); fold = K((0, 0), (.30, 0), (.46, 1), (.58, 1), (.75, 0))
+    for s, k in (('l', 1), ('r', -1)): arm(c, s, V(n, k*g, y+k*.035*fold, z+k*.02*fold), V(n, -k*.35, .15, 1), V(n, -k*.75, -.55+.3*fold, 0), pole=[k*.5, -1., -.4], curl=1.45, thumb=1.2)
     return c
+# --- mezzi: la radice e' sempre quella di guida, 0,5 m sotto il nodo del sedile; il terreno sta sotto lo zero
+def hold(c, s, P, w=1, bar=(1, 0, 0), curl=1.5):
+    """mano chiusa su un manubrio che corre lungo `bar`"""
+    k = 1 if s == 'l' else -1; return arm(c, s, np.asarray(P, float)+[0, .022, 0], [-k*.15, -.35, .92], [0, -.93, -.35], pole=[k*.75, -.8, -.45], w=w, curl=curl, thumb=.95)
 @clip
 def drive():
-    c = seated().resize(3); n = c.n; c.p[:] = [0, .555, 0]; w = osc(n)*8; body(c, lean=6+.4*osc(n, 6), feet={'l': (.165, .50, 8, .02), 'r': (-.165, .50, -8, .02)}); C = np.array([0, .90, .50]); U = np.array([1, 0, 0]); R = np.array([0, np.cos(np.radians(35)), np.sin(np.radians(35))])
-    for s, k in (('l', 1), ('r', -1)): g = np.radians(w)+(np.radians(14) if k > 0 else np.pi-np.radians(14)); rim = C+(U*np.cos(g)[:, None]+R*np.sin(g)[:, None])*.205; arm(c, s, rim+np.array([0, .012, 0]), [-k*.45, -.12, .9], [-k*.55, -.75, -.1], pole=[k*.8, -.8, -.5], curl=1.35, thumb=.9)
+    """mani sulla corona del volante del trattore (0, .74, .54), piedi sulle pedane"""
+    c = seated().resize(3); n = c.n; c.p[:] = [0, .555, 0]; w = osc(n)*7; body(c, lean=9+.4*osc(n, 6), feet={'l': (.29, .60, 10, -.055), 'r': (-.29, .60, -10, -.055)}); C = np.array([0, .74, .54]); U = np.array([1, 0, 0]); R = np.array([0, .62, .785])
+    for s, k in (('l', 1), ('r', -1)): g = np.radians(w)+(np.radians(14) if k > 0 else np.pi-np.radians(14)); rim = C+(U*np.cos(g)[:, None]+R*np.sin(g)[:, None])*.2; arm(c, s, rim+np.array([0, .012, 0]), [-k*.45, -.12, .9], [-k*.55, -.75, -.1], pole=[k*.8, -.8, -.5], curl=1.35, thumb=.9)
+    return c
+MOTO = dict(g=-.35, y=.60, bar=(.33, .69, .60), foot=(.185, .08, 6, -.02), over=(-.40, .60))
+CYCLE = dict(g=-.45, y=.60, bar=(.271, .54, .485), foot=None, over=(-.36, .42))
+def crank(a, s):
+    """piede sul pedale: angolo della pedivella destra a (radianti), la sinistra e' opposta"""
+    k = 1 if s == 'l' else -1; a = np.asarray(a, float)+(np.pi if k > 0 else 0); pi = 8-14*np.cos(a-.6); return k*.143, .215+.165*np.cos(a)-.13, k*4, -.149+.165*np.sin(a), pi
+def riding(n, M, a=None, lean=6.):
+    """a = angolo della pedivella (bici) o None (pedane fisse)"""
+    r = seated().resize(3); c = Clip(r.q[np.arange(n) % (r.n-1)], np.tile([0, M['y'], -.02], (n, 1)), True); f = {s: crank(a, s) for s in 'lr'} if a is not None else {s: (k*M['foot'][0], M['foot'][1], k*M['foot'][2], M['foot'][3]) for s, k in (('l', 1), ('r', -1))}
+    side = np.zeros(n) if a is None else np.sin(np.asarray(a)+np.pi/2)*0+2.2*np.sin(a); body(c, x=-.012*side/2.2, side=side, lean=lean, pel=.5, head=.75, feet=f)
+    for s, k in (('l', 1), ('r', -1)): hold(c, s, np.array(M['bar'])*[k, 1, 1])
     return c
 @clip
+def ride_bike(): c = riding(91, MOTO); return breathe(c, .7)
+@clip
+def pedal_cycle():
+    """un giro di pedali in 1,2 s; la pedivella destra parte a -28,6 gradi come nel modello e gira in avanti"""
+    n = 37; c = riding(n, CYCLE, -.5-2*np.pi*np.linspace(0, 1, n), 7.); c.q[-1], c.p[-1] = c.q[0], c.p[0]; return c
+def straddle(M, sec, end):
+    """dal lato sinistro: mani al manubrio, la gamba destra passa dietro la sella, piede a terra, poi in sella coi piedi sulle pedane"""
+    b = idle().resize(5); n = round(sec*FPS)+1; c = Clip(b.q[:n].copy(), b.p[:n].copy()); K = lambda *k: kf(n, k); t = np.linspace(0, 1, n); g = M['g']; st = g+.955; oz, oy = M['over']; y = M['y']; low = min(y, g+.93)
+    c.p = K((0, (.50, st, .06)), (.14, (.49, st-.01, .08)), (.34, (.40, st+.01, .10)), (.50, (.22, st+.03, .08)), (.66, (.05, max(low, st-.04), .02)), (.80, (0, y+.01, -.01)), (1, (0, y, -.02)))
+    e = end.at(np.zeros(1)); F = {}; _, X = e.fk()
+    for s in 'lr': f = crank(-.5, s) if M['foot'] is None else ((1 if s == 'l' else -1)*M['foot'][0], M['foot'][1], (1 if s == 'l' else -1)*M['foot'][2], M['foot'][3], 0); F[s] = [float(v) for v in f]
+    L = [(.60, g, .10, 4, 0)]*1; r0 = (.38, .02, -12, g, 0); lr = (-.30, .06, -10, g, 0); l0 = (.36, .10, 6, g, 0); l1 = (F['l'][0]+.10, (F['l'][1]+.10)/2, 6, max(g+.12, (g+F['l'][3])/2+.05), 8)
+    R = K((0, r0), (.18, r0), (.27, (.40, -.18, -14, g+.10, 40)), (.38, (.36, oz-.02, -20, oy-.18, 62)), (.47, (.10, oz, -14, oy+.03, 50)), (.55, (-.18, oz+.06, -12, oy-.05, 40)), (.66, (-.32, -.06, -10, g+.12, 14)), (.72, lr), (.86, lr), (.93, ((lr[0]+F['r'][0])/2-.06, (lr[1]+F['r'][1])/2, -8, max(g+.10, (g+F['r'][3])/2+.05), 6)), (1, F['r'])); l = K((0, l0), (.74, l0), (.81, l1), (.88, F['l']), (1, F['l']))
+    sw = K((0, 0), (.2, .15), (.40, 1), (.52, .9), (.70, .1), (1, 0)); body(c, lean=13*smooth(t, 0, .25)+17*sw, side=-17*sw, twist=-10*sw, pel=.62, head=.8, feet={'l': tuple(l.T), 'r': tuple(R.T)}, knees={'l': (.12, 0, 1), 'r': K((0, (-.1, 0, 1)), (.2, (-.15, -.1, 1)), (.36, (-.5, -.8, .5)), (.5, (-.6, -.5, .6)), (.68, (-.2, 0, 1)), (1, (-.15, 0, 1))).T})
+    B = np.array(M['bar']); _, X = c.fk(); hold(c, 'l', B, w=smooth(t, .03, .16), curl=.5+1.*smooth(t, .13, .18)); hold(c, 'r', B*[-1, 1, 1], w=smooth(t, .20, .40), curl=.4+1.1*smooth(t, .37, .43)); E_ = Clip(np.repeat(e.q, n, 0), c.p); c = mix(c, E_, smooth(t, .80, 1), UPPER); c.mark = {'hand_l': round(.16*(n-1)), 'hand_r': round(.40*(n-1)), 'foot_r_leaves_ground': round(.18*(n-1)), 'foot_r_over_seat': round(.47*(n-1)), 'foot_r_ground_right': round(.72*(n-1)), 'seated': round(.80*(n-1)), 'foot_l_rest': round(.88*(n-1)), 'foot_r_rest': n-1}
+    for s, k in (('l', 1), ('r', -1)): hold(c, s, B*[k, 1, 1], w=smooth(t, .8, .9))
+    return mix(c, E_, smooth(t, .88, 1))
+def back(c, sec):
+    """la discesa ripercorre la salita all'indietro"""
+    n = c.n; m = c.mark; r = c.at(np.linspace(n-1, 0, round(sec*FPS)+1)); r.mark = {k: round((n-1-v)/(n-1)*(r.n-1)) for k, v in m.items()}; r.loop = False; return r
+@clip
+def mount_bike(): return straddle(MOTO, 2.5, ride_bike())
+@clip
+def dismount_bike(): return back(mount_bike(), 2.2)
+@clip
+def mount_cycle(): return straddle(CYCLE, 2.3, pedal_cycle())
+@clip
+def dismount_cycle(): return back(mount_cycle(), 2.)
+@clip
+def mount_tractor():
+    """da terra a sinistra: piede sinistro sul gradino, destro sulla pedana, il destro scavalca il cambio, giu' sul sedile. Tronco da CMU 13_36 (scale)"""
+    n = 115; t = np.linspace(0, 1, n); K = lambda *k: kf(n, k); b = take('13_36', 1.7, 4.4); c = b.at(np.interp(t, [0, .55, 1], [0, b.n-1, b.n-1])); c = unyaw(c); g = -.62; c.p = K((0, (1.02, g+.955, .80)), (.12, (1.0, g+.95, .81)), (.24, (.86, g+.98, .82)), (.38, (.64, g+1.22, .78)), (.50, (.44, .80, .68)), (.60, (.38, .86, .56)), (.70, (.28, .84, .42)), (.82, (.10, .66, .16)), (.92, (0, .56, .01)), (1, (0, .555, 0)))
+    c.turn('pelvis', eul(y=K((0, -90), (.2, -88), (.40, -72), (.60, -42), (.76, -14), (.90, 0), (1, 0))))
+    l0, l1, l2, l3 = (1.03, .92, -84, g, 0), (.575, .87, -84, -.254, 4), (.38, .74, -20, -.058, 0), (.29, .60, 10, -.055, 0); r0, r1, r2 = (1.03, .69, -98, g, 0), (.33, .66, -58, -.058, 0), (-.29, .60, -10, -.055, 0)
+    l = K((0, l0), (.08, l0), (.15, (.86, .90, -84, -.30, 10)), (.22, l1), (.50, l1), (.56, (.50, .84, -50, .06, 20)), (.63, l2), (.84, l2), (.90, (.33, .67, -4, 0, 4)), (.96, l3), (1, l3)); r = K((0, r0), (.27, r0), (.33, (.90, .70, -94, -.40, 30)), (.40, (.58, .68, -80, .04, 20)), (.47, r1), (.66, r1), (.74, (.05, .64, -26, .16, 8)), (.82, r2), (1, r2))
+    body(c, lean=K((0, 2), (.20, 14), (.38, 22), (.55, 14), (.75, 26), (.90, 12), (1, 9)), pel=.45, head=.6, feet={'l': tuple(l.T), 'r': tuple(r.T)}); e = drive().at(np.zeros(1)); E_ = Clip(np.repeat(e.q, n, 0), np.repeat(e.p, n, 0)); W0, X0 = e.fk()
+    arm(c, 'l', [.17, .80, .57], K((0, (-.9, .1, .3)), (.5, (-.8, -.1, .5)), (1, (-.45, -.12, .9))), [-.4, -.8, -.1], pole=[.6, -1, -.2], w=smooth(t, .06, .20), curl=.4+1.*smooth(t, .17, .22), thumb=.9)
+    c = mix(c, E_, smooth(t, .80, .98), UPPER); arm(c, 'l', [.194, .782, .57], [-.45, -.12, .9], [-.55, -.75, -.1], pole=[.8, -.8, -.5], w=smooth(t, .7, .85)*(1-smooth(t, .93, 1)), curl=1.4, thumb=.9)
+    arm(c, 'r', [.61, .61, .44], [-.75, -.1, -.3], [.1, -1, 0], pole=[.3, -.6, -1], w=smooth(t, .14, .26)*(1-smooth(t, .50, .62)), curl=.8); c = mix(c, E_, smooth(t, .92, 1)); body(c, feet={'l': tuple(l.T), 'r': tuple(r.T)})
+    m = lambda x: round(x*(n-1)); c.mark = {'hand_l_wheel': m(.20), 'foot_l_step': m(.22), 'hand_r_fender': m(.26), 'foot_r_leaves_ground': m(.27), 'foot_r_platform_left': m(.47), 'hand_r_leaves_fender': m(.50), 'foot_l_platform': m(.63), 'foot_r_platform_right': m(.82), 'seated': m(.92), 'hand_r_wheel': m(.98)}; return c
+@clip
+def dismount_tractor(): return back(mount_tractor(), 3.3)
+def when(c, s, sign=-1, a=.15, b=.85):
+    """fotogramma in cui il palmo e' piu' in basso (sign -1) o piu' in alto"""
+    y = palmof(c, s)[0][:, 1]*sign; i, j = int(a*c.n), int(b*c.n); return i+int(np.argmax(y[i:j]))
+GLASS = dict(fd=[.62, .30, .55], pn=[.62, -.05, -.78])       # presa di un bicchiere nella destra
+@clip
 def pickup():
-    n = 43; t = np.linspace(0, 1, n); w = smooth(t, .02, .45)*(1-smooth(t, .55, .98)); c = rest(1.4, False); body(c, y=-.40*w, z=-.16*w, lean=58*w, pel=.5, head=.35, feet={'l': (.13, .10, 10), 'r': (-.14, -.12, -16)}); arm(c, 'r', kf(n, [(0, (-.25, .85, .15)), (.45, (-.12, .10, .42)), (.56, (-.12, .11, .42)), (1, (-.18, 1.0, .32))]), [.15, -.9, .35], [.6, -.1, -.5], w=smooth(t, .05, .35)*(1-smooth(t, .72, 1)), curl=kf(n, [(0, .4), (.42, .2), (.55, 1.4), (1, 1.4)]))
-    W, X = c.fk(); return arm(c, 'l', X[:, I['calf_l']]+np.array([-.02, .11, .0]), [-.3, -.4, .9], [0, -1, -.2], w=smooth(w, .5, 1), curl=.5)
+    """si piega e la destra prende da terra (CMU 137_27)"""
+    c = plant(unyaw(take('137_27', 4.6, 7.5), .85)); g = when(c, 'r'); t = np.arange(c.n); P = palmof(c, 'r')[0][g]; w = smooth(t, g-14, g-2)*(1-smooth(t, g+3, g+22)); grip(c, 'r', to=[P[0], .055, P[2]], wt=w, w=smooth(t, 0, 10)); fingers(c, .45+.0*t-.3*smooth(t, g-14, g-5)*(1-smooth(t, g-1, g+4))+1.*smooth(t, g-1, g+4), 'r'); c.mark = {'attach_r': g+2}; m = c.mark; c = ends(c, .12, .22); c.mark = m; return c
+@cached
+def table():
+    """prende un bicchiere dal tavolo (CMU 137_26, 'coffee mug')"""
+    c = plant(unyaw(take('137_26', 5.1, 7.6), .8)); t = np.arange(c.n); P = palmof(c, 'r')[0]; g = 8+int(np.argmax(P[8:45, 2])); grip(c, 'r', w=smooth(t, 2, g-4), to=[P[g][0], .93, max(P[g][2], .46)], wt=smooth(t, g-14, g-1)*(1-smooth(t, g+3, g+20)), **GLASS); grip(c, 'r', to=[-.17, 1.17, .34], wt=smooth(t, g+8, c.n-1), pole=[-.7, -1, -.2]); fingers(c, .5-.35*smooth(t, g-12, g-4)*(1-smooth(t, g-1, g+4))+.65*smooth(t, g-1, g+4), 'r'); r = ends(c, .15, 0); r.mark = {'attach_r': g+2}; print('   presa sul tavolo, palmo', palmof(r, 'r')[0][g].round(3)); return r
+@clip
+def pickup_table(): return table()
+@clip
+def put_down(): c = table(); r = c.at(np.arange(c.n)[::-1]); r.mark = {'detach_r': c.n-1-table().mark['attach_r']}; return r
+@clip
+def carry():
+    """fermo, tiene qualcosa davanti con due mani: stesse mani di carry_walk"""
+    c = idle(); _, X = c.fk(); b = X[:, I['spine_03']]-X[:, I['spine_03']].mean(0)
+    for s, k in (('l', 1), ('r', -1)): arm(c, s, V(c.n, k*.19, .98, .36)+b, [-k*.25, -.05, 1], [-k*.75, .65, 0], pole=[k*.6, -1, -.6], curl=.9)
+    return c
 @clip
 def carry_walk():
     c = walk_(); n = c.n; st = c.speed; W, X = c.fk(); b = X[:, I['spine_03']]-X[:, I['spine_03']].mean(0)
@@ -572,15 +738,14 @@ def feed():
     for s, k in (('l', 1), ('r', -1)): arm(c, s, V(n, k*.055, .92+.012*osc(n, 2), .58+.015*osc(n)), [-k*.35, .05, 1], [-k*.25, 1, 0], pole=[k*.6, -1, -.6], curl=.7)
     return c
 @clip
-def wave():
-    n = 61; t = np.linspace(0, 1, n); c = rest(2, False); o = np.sin(2*np.pi*t*2*2)*smooth(t, .12, .25)*(1-smooth(t, .78, .92)); body(c, lean=-2*smooth(t, 0, .2)*(1-smooth(t, .8, 1))); return arm(c, 'r', V(n, -.36-.10*o, 1.68-.02*abs(o), .20), V(n, -.42*o, 1, .05), [0, 0, 1], pole=[-1, -.9, -.1], w=smooth(t, 0, .24)*(1-smooth(t, .76, 1)), curl=.1, shrug=5)
+def wave(): return ends(plant(unyaw(take('141_16', 0, 2.1))).resize(2.8), .25, .25)
 @clip
 def namaste():
     c = rest(2.5); n = c.n; b = osc(n); body(c, lean=6+1.2*b, head=-.8)
     for s, k in (('l', 1), ('r', -1)): arm(c, s, V(n, k*.002, 1.25+.003*b, .27), [0, 1, .30], [-k, 0, 0], pole=[k*1., -.8, -.1], curl=.05, thumb=.3)
     return c
 @clip
-def talk(): return over(ual('Idle_Talking_Loop'), .6)
+def talk(): return gaze(plant(unyaw(standing('18_08', 6, 17, 4.5, 7))), 1)
 @clip
 def talk_b(): return over(ual('Sitting_Talking_Loop'), .35)
 @clip
@@ -589,7 +754,9 @@ def phone():
     c = rest(3); b = osc(c.n); body(c, lean=4, pel=.1, head=-3.6+.15*b); return arm(c, 'r', V(c.n, -.07, 1.24+.003*b, .33), [.34, .62, .52], [.22, .62, -.62], pole=[-.6, -1, -.3], curl=.8, thumb=.8+.5*np.maximum(0, osc(c.n, 2, .1))**2)
 @clip
 def drink():
-    n = 73; t = np.linspace(0, 1, n); c = rest(2.4, False); u = smooth(t, .28, .42)*(1-smooth(t, .70, .84)); body(c, lean=-9*u, pel=.1, head=-1.6); return arm(c, 'r', kf(n, [(0, (-.25, .9, .15)), (.24, (-.12, 1.28, .34)), (.42, (-.045, 1.60, .225)), (.70, (-.045, 1.63, .225)), (.86, (-.12, 1.28, .34)), (1, (-.2, .95, .25))]), V(n, .55, .35+.25*u, .15), V(n, .25, .1, -1), pole=[-1, -.7, .1], w=smooth(t, 0, .22)*(1-smooth(t, .82, 1)), curl=1.15)
+    """parte e finisce col bicchiere davanti al petto (fine di pickup_table); sorso registrato (CMU 13_08)"""
+    c = plant(take('13_08', 2.5, 6.6)); n = c.n; t = c.t(); a = table(); W, X = c.fk(); h = I['head']; m = X[:, h]+qr(qm(W[:, h], qi(T.W[h])), np.array([-.05, -.085, .155])); y = palmof(c, 'r')[0][:, 1]; u = smooth(y, np.percentile(y, 15), np.percentile(y, 80)); q = palmof(a, 'r')[0][-1]
+    grip(c, 'r', to=m*u[:, None]+q*(1-u)[:, None], wt=np.ones(n), curl=1.15, fd=nrm(np.array(GLASS['fd'])+u[:, None]*[.1, .25, -.35]), pn=GLASS['pn'], pole=[-.6, -1, .1]); e = Clip(np.repeat(a.q[-1:], n, 0), np.repeat(a.p[-1:], n, 0)); return mix(mix(e, c, smooth(t, 0, .2)), e, smooth(t, .82, 1))
 BEAT = 4        # battiti in 2,4 s a 100 bpm
 @clip
 def bhangra():
@@ -599,6 +766,17 @@ def bhangra():
     sw = np.cos(np.pi*t*BEAT); s1 = np.sin(np.pi*t*BEAT); body(c, y=-.075-.035*dip, x=-.045*s1, lean=4-3*dip, twist=9*s1, side=5*s1, feet=f, pel=.3)
     for s, k in (('l', 1), ('r', -1)): p = np.sin(2*np.pi*t*BEAT+(.6 if k > 0 else 0)); arm(c, s, V(n, k*(.36+.05*p)-.05*s1, 1.80+.07*p, .16+.05*sw*k), V(n, k*(.25+.35*p), 1, .05), V(n, -k*.25, .1, 1), pole=[k*1, -.6, .1], curl=.15, thumb=.4, shrug=12+7*p)
     return c
+def dance(name, t0, t1, lo=1.9, hi=3.):
+    """passo registrato di danza indiana (CMU, soggetto 94) chiuso a ciclo e portato a 4 battiti a 100 bpm"""
+    c = still(unyaw(cycle(take(name, t0, t1), lo, hi, start=12, vmin=0, path=False, over=12), .6)); r = c.resize(2.4); r.q[-1], r.p[-1] = r.q[0], r.p[0]; return nofloor(fingers(r, .25))
+@clip
+def bhangra_b(): return dance('94_01', 13, 29.5)
+@clip
+def bhangra_c(): return dance('94_05', 2, 22)
+@clip
+def bhangra_d(): return dance('94_10', 2, 27)
+@clip
+def bhangra_e(): return dance('94_13', 1, 14.5)
 @clip
 def gidha():
     """ondeggia a passi piccoli e batte le mani in alto a destra e a sinistra, sui battiti"""

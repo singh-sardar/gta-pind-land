@@ -28,7 +28,7 @@ export class Wedding {
     this.jaago = ['bebe', 'chachi', 'kudi', 'kudi'].map((s, i) => { const n = new Actor(cast(s), this.group); n.offset = i * 1.7; const j = spawn('jaago'); j.position.y = 1.62; if (i === 0) { n.root.add(j); const l = new THREE.PointLight(0xffa040, 14, 9, 1.8); l.position.y = 2.1; n.root.add(l); } n.root.visible = false; return n; });
     this.path = [[2, -10], [1.5, -40], [1.5, -62], [20, -69], [40, -72], [38, -96], [24, -104]]; this.walked = 0;
   }
-  pick(a) { return a in this.clips ? a : { bhangra: 'work', gidha: 'talk', dhol: 'work', carry: 'walk' }[a] ?? 'idle'; }
+  pick(a) { if (a === 'bhangra') { const v = ['bhangra', 'bhangra_b', 'bhangra_c', 'bhangra_d', 'bhangra_e'].filter(k => k in this.clips); if (v.length) return v[Math.floor(Math.random() * v.length)]; } return a in this.clips ? a : { bhangra: 'work', gidha: 'talk', dhol: 'work', carry: 'walk' }[a] ?? 'idle'; }
   spot(id) { return id === 'mithai' ? this.g.spots.shop : id === 'groom' ? this.groom.pos : W(0, 2.2); }
   label(id) { return t({ mithai: ['Buy a box of laddoo (₹500)', 'ਲੱਡੂਆਂ ਦਾ ਡੱਬਾ ਲਓ (₹500)'], dance: ['Dance bhangra', 'ਭੰਗੜਾ ਪਾਓ'], groom: ['Bless the couple', 'ਜੋੜੀ ਨੂੰ ਅਸੀਸ ਦਿਓ'], shagun: ['Give the shagun', 'ਸ਼ਗਨ ਪਾਓ'] }[id]); }
   /** Accende o spegne la festa (sera, luci, musica). */

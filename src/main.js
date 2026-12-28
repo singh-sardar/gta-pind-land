@@ -103,7 +103,7 @@ const g = {
   async sleepTo(s, text) { await ui.fade(t(text), async () => { await g.setSeason(s); if (s === 0) g.health = 1; if (s === 1) g.farm.clear('water'), g.farm.fillAll('water'); g.fieldChanged(); }, 2600); },
   setPump(v) { g.pump = v; village.setPump(v); village.setKhaal(v || g.front > 0); },
   carryLassi(v) { g.carrying = v; g.lassi = 1; glass.visible = v; ui.spill(v ? 1 : null); },
-  async dance() { const p = PLACES.shamiana; player.pos.set(p.x, 0, p.z + 2.2); player.root.rotation.y = 0; yaw = Math.PI; pitch = 0.12; vel = 0; mode = 'dance'; showBody(true); player.play('bhangra'); const k = await ui.dance(() => audio.beat, hit => { if (hit) audio.ui('good'); }); mode = 'walk'; player.play(null); showBody(!firstPerson); return k; },
+  async dance() { const p = PLACES.shamiana; player.pos.set(p.x, 0, p.z + 2.2); player.root.rotation.y = 0; yaw = Math.PI; pitch = 0.12; vel = 0; mode = 'dance'; showBody(true); player.play('bhangra'); let n = 0; const k = await ui.dance(() => audio.beat, hit => { if (hit) audio.ui('good'); n++; const s = ['bhangra', 'bhangra_b', 'bhangra_c', 'bhangra_d', 'bhangra_e'].filter(x => x in clipsKnown); player.play(s[(n >> 1) % s.length], 0.3); }); mode = 'walk'; player.play(null); showBody(!firstPerson); return k; },
   loadTrolley(v) { if (g.tractor.grain) g.tractor.grain.visible = v; },
   rani(mode) { g.cow.mode = mode; const p = mode === 'field' ? PLACES.mustard : mode === 'home' ? g.spots.shed : null; if (p) { g.cow.pos.set(p.x, 0, p.z); g.cow.obj.rotation.y = mode === 'home' ? g.spots.shedAngle : 1; } rope.visible = mode === 'lead'; },
 };
@@ -164,7 +164,7 @@ const interactions = [
   { at: () => g.tractor.pos, r: 2.9, label: ['Climb on the tractor', 'ਟਰੈਕਟਰ ’ਤੇ ਚੜ੍ਹੋ'], when: () => !g.carrying && !g.leading, act: mount },
   { at: () => g.explore.ladder ?? { x: 1e4, z: 0 }, r: 1.4, label: ['Climb up', 'ਉੱਪਰ ਚੜ੍ਹੋ'], when: () => player.pos.y < 1, act() { player.pos.set(g.explore.top.x, 2.62, g.explore.top.z); vel = 0; snap = true; } },
   { at: () => g.spar.pos, r: 2.2, label: ['Friendly bout with the pehlwan', 'ਪਹਿਲਵਾਨ ਨਾਲ ਦੋਸਤਾਨਾ ਮੁਕਾਬਲਾ'], when: () => !g.spar.on && !g.spar.over && !held && !g.carrying, act: () => g.spar.start() },
-  { at: () => { const m = nearest(manjis, p => ({ x: p[1], z: p[2] })); return { x: m[1], z: m[2], m }; }, r: 1.6, label: ['Sit on the manji', 'ਮੰਜੀ ’ਤੇ ਬੈਠੋ'], when: () => !g.carrying && !g.leading && !held, act() { const [, x, z, a] = this.at().m, p = player.pos, sx = Math.sin(a + Math.PI / 2), sz = Math.cos(a + Math.PI / 2), k = Math.sign((p.x - x) * sx + (p.z - z) * sz) || 1; sitting = { x: p.x, z: p.z }; p.set(x + sx * k * 0.22, 0, z + sz * k * 0.22); player.root.rotation.y = stance = a + Math.PI / 2 * k; vel = 0; player.play('sit', 0.35); } },
+  { at: () => { const m = nearest(manjis, p => ({ x: p[1], z: p[2] })); return { x: m[1], z: m[2], m }; }, r: 1.6, label: ['Sit on the manji', 'ਮੰਜੀ ’ਤੇ ਬੈਠੋ'], when: () => !g.carrying && !g.leading && !held, act() { const [, x, z, a] = this.at().m, p = player.pos, sx = Math.sin(a + Math.PI / 2), sz = Math.cos(a + Math.PI / 2), k = Math.sign((p.x - x) * sx + (p.z - z) * sz) || 1; sitting = { x: p.x, z: p.z }; p.set(x + sx * k * 0.22, 0, z + sz * k * 0.22); player.root.rotation.y = stance = a + Math.PI / 2 * k; vel = 0; player.play(clip('sit_down', 'sit'), 0.15); after(1.65, () => { if (sitting) player.play('sit', 0.25); }); } },
   { at: () => nearest(herd.list.filter(a => a !== g.cow && !a.air), a => a.pos).pos, r: 2, label: ['Stroke the animal', 'ਪਲੋਸੋ'], when: () => !held && !g.carrying, act() { const a = nearest(herd.list.filter(a => a !== g.cow), a => a.pos); a.to = null; a.tame = 4; gesture(a.pos.x, a.pos.z, 2.2, a.body.h > 1 ? 'pet' : clip('squat', 'pet')); if (a.body.h > 1) audio.moo(); } },
   { at: () => (nearest(crowd.list, n => n.pos)).pos, r: 1.8, label: ['Greet: Sat Sri Akal', 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ਬੁਲਾਓ'], when: () => !held && !g.carrying, act() { const n = nearest(crowd.list, n => n.pos); gesture(n.pos.x, n.pos.z, 1.8, 'namaste'); ui.toast(t(HELLO[Math.floor(Math.random() * HELLO.length)]), 3800); } },
   { at: () => g.bike.pos, r: 1.7, label: ['Ride the motorcycle', 'ਮੋਟਰਸਾਈਕਲ ’ਤੇ ਬੈਠੋ'], when: () => !g.carrying && !g.leading && !held, act: ride },
@@ -179,24 +179,35 @@ async function wardrobe() {
   Object.assign(save, await ui.wardrobe({ outfit: OUTFITS.some(([k]) => k === save.outfit) ? save.outfit : OUTFITS[0][0], cloth: save.cloth }, OUTFITS, wear)); mode = 'walk'; g.dressing = false; showBody(!firstPerson); audio.ui('good');
   if (!(who === 'f' && quests.emit('dastar'))) g.persist();
 }
+/** Mentre leghi: sotto la patka, le braccia girano attorno alla testa finché non finiscono i lar; poi la dastar scelta. */
+async function tying(on, style, color) {
+  if (!('tie_dastar' in clipsKnown)) return; if (on) { setDastar(player, 'patka', color); player.play('tie_dastar', 0.3); g.tying = true; return; }
+  g.tying = false; setDastar(player, style, color); player.actions.tie_dastar.time = 6.8; await new Promise(r => setTimeout(r, 2200)); player.play('idle', 0.4);
+}
 async function mirror() {
   if (who === 'f') return wardrobe();
   mode = 'mirror'; showBody(true); const sp = g.spots.mirror; player.pos.set(sp.x, 0, sp.z); player.root.rotation.y = sp.face; player.play('idle'); document.exitPointerLock?.();
-  const r = await ui.tieDastar({ style: save.style, color: save.color }, (s, c) => setDastar(player, s, c), k => audio.ui(k));
+  const r = await ui.tieDastar({ style: save.style, color: save.color }, (s, c) => setDastar(player, s, c), k => audio.ui(k), tying);
   Object.assign(save, r); mode = 'walk'; showBody(!firstPerson); audio.ui("good"); if (!quests.emit('dastar')) g.persist();
 }
 async function bathe() {
   if (bathing) return; bathing = 6.5; mode = 'bath'; showBody(true); const c = village.tankCenter; g.before = player.pos.clone();
   player.pos.set(c.x, Math.max(0, c.y - 0.62), c.z); player.root.rotation.y = -Math.PI / 2; vel = 0; player.play('sit'); audio.splash(); ui.toast(g.pump ? t(['Burrraah! Ice-cold, straight from the ground!', 'ਬੁਰਰਾਹ! ਠੰਢਾ ਠਾਰ ਪਾਣੀ!']) : t(['Ahh… sukoon.', 'ਆਹ… ਸਕੂਨ।']));
 }
-function ride() { mode = 'ride'; g.bike.driven = true; player.play('drive', 0.12); lookIdle = 9; ui.toast(t(['W/S ride, A/D steer, Space brake, H horn, M music, E get off', 'W/S ਚਲਾਓ, A/D ਮੋੜੋ, ਸਪੇਸ ਬ੍ਰੇਕ, H ਹਾਰਨ, M ਗਾਣਾ, E ਉੱਤਰੋ'])); }
+/** Cose da fare fra s secondi di gioco (contatti delle animazioni). */
+const later = []; const after = (s, fn) => later.push({ s, fn });
+const runLater = dt => { for (const x of later.splice(0)) (x.s -= dt) <= 0 ? x.fn() : later.push(x); };
+/** Salita e discesa: la clip parte e finisce accanto al mezzo, con la radice ferma sul sedile. */
+let boarding = false;
+function board(name, done) { const c = clipsKnown[name]; if (!c) return done(); boarding = true; player.play(name, 0); player.speed(1.25); after(c.duration / 1.25, () => { player.speed(1); boarding = false; done(); }); }
+function ride() { mode = 'ride'; g.bike.driven = true; board('mount_bike', () => player.play(clip('ride_bike', 'drive'), 0)); lookIdle = 9; ui.toast(t(['W/S ride, A/D steer, Space brake, H horn, M music, E get off', 'W/S ਚਲਾਓ, A/D ਮੋੜੋ, ਸਪੇਸ ਬ੍ਰੇਕ, H ਹਾਰਨ, M ਗਾਣਾ, E ਉੱਤਰੋ'])); }
 /** Scende di lato, dove c'è posto. */
-function stepOff(v, side) { mode = 'walk'; v.driven = false; ui.drive(''); const f = v.fwd; player.root.rotation.set(0, v.heading, 0); for (const k of [side, -side]) { player.pos.set(v.pos.x + f.z * k, 0, v.pos.z - f.x * k); const x = player.pos.x, z = player.pos.z; collide(player.pos, 0.32, 0, me); if (Math.hypot(player.pos.x - x, player.pos.z - z) < 0.6) break; } vel = 0; stance = v.heading; player.play(null, 0.15); if (source === 'tractor' && v === g.bike) stereo(-1); }
+function stepOff(v, side, ahead = 0, turn = 0) { mode = 'walk'; v.driven = false; ui.drive(''); const f = v.fwd; player.root.rotation.set(0, v.heading, 0); for (const k of [side, -side]) { player.pos.set(v.pos.x + f.z * k + f.x * ahead, 0, v.pos.z - f.x * k + f.z * ahead); const x = player.pos.x, z = player.pos.z; collide(player.pos, 0.32, 0, me); if (Math.hypot(player.pos.x - x, player.pos.z - z) < 0.6) break; } vel = 0; stance = player.root.rotation.y = v.heading + turn; player.play(null, turn ? 0 : 0.15); if (source === 'tractor' && v === g.bike) stereo(-1); }
 function riding(dt) {
-  const b = g.bike, busy = ui.talking || quests.busy; b.update(dt, busy ? { x: 0, y: 0, brake: true } : { x: axis('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'), y: axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), brake: keys.has('Space') });
+  const b = g.bike, busy = boarding || ui.talking || quests.busy; b.update(dt, busy ? { x: 0, y: 0, brake: true } : { x: axis('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'), y: axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), brake: keys.has('Space') });
   if (b.hit) crash(b.hit, 160);
-  (b.seat ?? b.obj).getWorldPosition(seatPos); player.pos.copy(seatPos); player.pos.y -= SEAT_DROP + 0.02; player.root.quaternion.copy(b.obj.quaternion);
-  if (!busy) { if (pressed.has('KeyE')) { if (Math.abs(b.speed) > 1) ui.toast(t(['Stop first.', 'ਪਹਿਲਾਂ ਰੁਕੋ।'])); else return stepOff(b, 0.8); } if (pressed.has('KeyH')) audio.horn(); if (pressed.has('KeyM')) stereo(); }
+  (b.seat ?? b.obj).getWorldPosition(seatPos); player.pos.copy(seatPos); player.pos.y -= SEAT_DROP; player.root.quaternion.copy(b.obj.quaternion); if (boarding && player.current?.startsWith('mount')) b.speed = 0;
+  if (!busy) { if (pressed.has('KeyE')) { if (Math.abs(b.speed) > 1) ui.toast(t(['Stop first.', 'ਪਹਿਲਾਂ ਰੁਕੋ।'])); else { const o = b.obj.worldToLocal(seatPos.clone()); return board('dismount_bike', () => stepOff(b, 0.5, o.z + 0.06)); } } if (pressed.has('KeyH')) audio.horn(); if (pressed.has('KeyM')) stereo(); }
   ui.drive(`<b>${Math.round(Math.abs(b.speed) * 3.6)}</b> km/h`);
 }
 /** Urto di un mezzo: spinge gli oggetti, crepa o abbatte i muretti, ammacca la carrozzeria. */
@@ -213,15 +224,16 @@ const me = { me: true }; let held = null, crouch = false, act = 0, blow = null;
 const clip = (...n) => n.find(k => k in clipsKnown);
 function hands(dt, busy) {
   act = Math.max(0, act - dt); const p = player.pos, r = player.root.rotation.y, fx = Math.sin(r), fz = Math.cos(r);
-  if (held) { (hand ?? player.root).getWorldPosition(v3); held.pos.set(p.x + fx * 0.52, p.y + 0.92, p.z + fz * 0.52); held.obj.rotation.y = r; }
+  if (held) { (hand ?? player.root).getWorldPosition(v3); held.rise = Math.min(1, (held.rise ?? 1) + dt / 0.6); const low = lifting ? (held.rise = Math.max(0, held.rise - dt * 3)) : held.rise; held.pos.set(p.x + fx * 0.52, p.y + 0.12 + 0.8 * low * low * (3 - 2 * low), p.z + fz * 0.52); held.obj.rotation.y = r; }
   if (busy || g.carrying || g.leading || sitting) return;
   if (g.spar.on && keys.has('KeyQ') && act <= 0) { player.play(clip('block', 'idle')); act = 0.05; g.blocking = true; } else g.blocking = keys.has('KeyQ') && g.blocking;
   if (pressed.has('KeyX')) crouch = !crouch;
   if (pressed.has('KeyF')) {
-    if (held) { held.held = false; held.body.x = held.pos.x; held.body.z = held.pos.z; movers.add(held.body); held.shove(fx * held.k.m * (vel + 0.4), 0, fz * held.k.m * (vel + 0.4)); held = null; }
-    else { const o = g.things.reach(p.x + fx * 0.5, p.z + fz * 0.5); if (o) { held = o; o.held = true; movers.delete(o.body); o.fallen = false; o.tip = 0; o.obj.rotation.set(0, r, 0); crouch = false; } }
+    if (lifting) return;
+    if (held) { g.hold(1.15, clip('put_down', 'pickup')); player.speed(1.6); lifting = true; after(0.8, () => { lifting = false; if (!held) return; held.held = false; held.body.x = held.pos.x; held.body.z = held.pos.z; movers.add(held.body); held.shove(fx * held.k.m * 0.4, 0, fz * held.k.m * 0.4); held = null; }); }
+    else { const o = g.things.reach(p.x + fx * 0.5, p.z + fz * 0.5); if (o) { player.face(o.pos.x, o.pos.z); stance = player.root.rotation.y; g.hold(1.5, clip('pickup', 'work')); player.speed(1.9); lifting = true; after(0.8, () => { lifting = false; if (o.gone || o.held) return; held = o; o.held = true; o.rise = 0; movers.delete(o.body); o.fallen = false; o.tip = 0; o.obj.rotation.set(0, player.root.rotation.y, 0); }); } }
   }
-  if (pressed.has('Hit') && act <= 0) {
+  if (pressed.has('Hit') && act <= 0 && !lifting) {
     if (held) { held.held = false; movers.add(held.body); held.body.x = held.pos.x; held.body.z = held.pos.z; const k = Math.min(held.k.m * 6.5, 95); held.shove(fx * k, k * 0.35, fz * k); held = null; act = 0.4; audio.swish(); return; }
     act = 0.7; const n = clip(['punch_l', 'punch_r', 'kick'][(hands.n = ((hands.n ?? -1) + 1) % 3)], 'work'); player.play(n, 0.08); blow = 0.3; audio.swish();
   }
@@ -230,17 +242,17 @@ function hands(dt, busy) {
     if (o.thing) o.hit(fx, fz, 26); else if (o.spar) o.spar.hurt(); else if (o.person) o.person.scold = 3, audio.hit(240, 0.9, 0.3, 0.1); else if (o.wall) audio.hit(300, 1, 0.3, 0.08); else if (o.animal) audio.moo(); else audio.hit(500, 1, 0.3, 0.08);
   }
 }
-let clipsKnown = {}, sitting = false;
+let clipsKnown = {}, sitting = false, lifting = false;
 /** Blocca il corpo in un gesto per s secondi. */
 g.hold = (s, name) => { act = s; still = s; vel = 0; crouch = false; player.play(name, 0.12); };
 let still = 0;
 const gesture = (x, z, s, name) => { player.face(x, z); stance = player.root.rotation.y; g.hold(s, name); };
 const manjis = props.filter(p => p[0] === 'manji');
 const nearest = (list, at) => list.reduce((b, o) => { const d = dist(at(o)); return d < b[1] ? [o, d] : b; }, [null, 1e9])[0];
-function mount() { mode = 'drive'; g.tractor.driven = true; player.play('drive', 0.1); lookIdle = 9; ui.toast(t(['W/S drive, A/D steer, G hitch, F lower, E get off', 'W/S ਅੱਗੇ-ਪਿੱਛੇ, A/D ਮੋੜੋ, G ਜੋੜੋ, F ਹੇਠਾਂ, E ਉੱਤਰੋ'])); }
+function mount() { mode = 'drive'; g.tractor.driven = true; board('mount_tractor', () => player.play('drive', 0)); lookIdle = 9; ui.toast(t(['W/S drive, A/D steer, G hitch, F lower, E get off', 'W/S ਅੱਗੇ-ਪਿੱਛੇ, A/D ਮੋੜੋ, G ਜੋੜੋ, F ਹੇਠਾਂ, E ਉੱਤਰੋ'])); }
 function dismount() {
   if (Math.abs(g.tractor.speed) > 0.6) return ui.toast(t(['Stop first.', 'ਪਹਿਲਾਂ ਰੁਕੋ।']));
-  stepOff(g.tractor, 1.75);
+  const o = g.tractor.obj.worldToLocal(seatPos.clone()); board('dismount_tractor', () => stepOff(g.tractor, 1.02, o.z + 0.8, -Math.PI / 2));
 }
 
 /* ---- Movimento: accelera, curva e frena con inerzia; i piedi seguono la velocità reale ---- */
@@ -248,7 +260,7 @@ let handJob = 'till';                                             // a mano: pri
 let vel = 0, cutT = 0, footDown = 0, vy = 0, air = false, slowWalk = false, stance = 0;
 function walk(dt) {
   still = Math.max(0, still - dt); const busy = ui.talking || quests.busy || still > 0, p = player.pos, rot = player.root.rotation;
-  if (sitting) { if (axis('KeyW', 'KeyA', 'KeyS', 'KeyD') || keys.has('KeyD') || keys.has('KeyS') || pressed.has('KeyE') || pressed.has('Space')) { p.set(sitting.x, 0, sitting.z); sitting = false; pressed.clear(); player.play(null, 0.3); } else { player.locomote(0, 0, 0, 0, 0, dt); return; } }
+  if (sitting) { if (axis('KeyW', 'KeyA', 'KeyS', 'KeyD') || keys.has('KeyD') || keys.has('KeyS') || pressed.has('KeyE') || pressed.has('Space')) { sitting = false; pressed.clear(); const r = rot.y; if ('stand_up' in clipsKnown) { g.hold(1.27, 'stand_up'); after(1.2, () => { p.x += Math.sin(r) * 0.38; p.z += Math.cos(r) * 0.38; act = still = 0; player.play(null, 0); }); } else player.play(null, 0.3); return; } else { player.locomote(0, 0, 0, 0, 0, dt); return; } }
   if (pressed.has('KeyC')) { slowWalk = !slowWalk; ui.toast(slowWalk ? t(['Walking', 'ਤੁਰ ਰਿਹਾ']) : t(['Jogging', 'ਤੇਜ਼ ਤੁਰ ਰਿਹਾ']), 1200); }
   const f = busy ? 0 : axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), s = busy ? 0 : axis('KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft');
   const ahead = [p.x + Math.sin(rot.y) * 0.8, p.z + Math.cos(rot.y) * 0.8], job = save.season === 2 ? 'cut' : save.season === 0 ? handJob : null;
@@ -275,7 +287,7 @@ function walk(dt) {
   if (cutting) {
     player.play(clip(...{ cut: ['reap', 'work'], sow: ['sow_throw', 'work'], till: ['dig', 'hoe', 'work'] }[job])); player.speed(job === 'till' ? 1.6 : 1.3); cutT -= dt;
     if (cutT <= 0) { cutT = job === 'till' ? 1.1 : 0.55; if (g.farm.work(job, ...ahead, job === 'till' ? 0.95 : 1.35)) { job === 'till' ? audio.hit(210, 0.8, 0.3, 0.14) : audio.swish(); g.fieldChanged(); } else if (save.season === 0) handJob = job === 'till' ? 'sow' : 'till'; }
-  } else if (!air && act <= 0) player.play(phoneOut && vel < 0.3 ? 'phone' : crouch ? clip(vel > 0.2 ? 'crouch_walk' : 'squat', 'crouch_idle') ?? null : held ? clip('carry_walk') ?? null : null); if (held) player.speed(vel / 1.386);
+  } else if (!air && act <= 0) player.play(phoneOut && vel < 0.3 ? 'phone' : crouch ? clip(vel > 0.2 ? 'crouch_walk' : 'squat', 'crouch_idle') ?? null : held ? clip(vel > 0.2 ? 'carry_walk' : 'carry') ?? null : null); if (held && act <= 0) player.speed(vel > 0.2 ? vel / 1.386 : 1);
   const lookY = Math.atan2(Math.sin(yaw - rot.y), Math.cos(yaw - rot.y)); player.locomote(vel, turn, (vel - before) / Math.max(dt, 1e-3), lookY, pitch - 0.1, dt);
   const foot = Math.floor(player.phase * 2); if (foot !== footDown && vel > 0.4 && !air) audio.step(vel > 3.2, ground.surfaceAt(p.x, p.z)); footDown = foot;
   if (g.carrying && !busy) { g.lassi = Math.max(0, g.lassi - dt * ((vel > 2 ? 0.16 : 0) + (hit && vel > 1 ? 0.12 : 0))); ui.spill(g.lassi); }
@@ -299,7 +311,7 @@ const GRIP = {
 function shoveAside(c, dt) { const o = c?.ref; if (o?.thing && o.k.m < 30 && vel > 0.6) { const k = o.k.m * Math.min(1, dt * 12) * vel * 0.9; o.shove(Math.sin(stance) * k, 0, Math.cos(stance) * k); } }
 const seatPos = new THREE.Vector3();
 function drive(dt) {
-  const tr = g.tractor, busy = ui.talking || quests.busy;
+  const tr = g.tractor, busy = boarding || ui.talking || quests.busy;
   tr.update(dt, busy ? { x: 0, y: 0, brake: true } : { x: axis('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'), y: axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), brake: keys.has('Space') });
   (tr.seat ?? tr.obj).getWorldPosition(seatPos); player.pos.copy(seatPos); player.pos.y -= SEAT_DROP; player.root.quaternion.copy(tr.obj.quaternion);
   if (tr.hit) crash(tr.hit, 2000);
@@ -340,6 +352,7 @@ function setFirstPerson(on) {
 function showBody(v) { player.body.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) { m.colorWrite = v; m.depthWrite = v; } }); }
 function moveCamera(dt) {
   if (mode === 'mirror') {
+    const a = g.tying && player.actions.tie_dastar; if (a && a.time > 6.6) a.time -= 5.23 / 5 * 4;   // un giro dura 1,046 s: il salto non si vede
     const r = player.root.rotation.y, full = g.dressing, h = full ? 1.02 : 1.66, d = full ? 2.7 : 1.25; want.set(player.pos.x + Math.sin(r - 0.28) * d, h + (full ? 0.25 : 0.06), player.pos.z + Math.cos(r - 0.28) * d);
     camera.position.lerp(want, Math.min(1, dt * 5)); look.lerp(new THREE.Vector3(player.pos.x - Math.cos(r) * 0.2, h, player.pos.z + Math.sin(r) * 0.2), Math.min(1, dt * 6)); camera.lookAt(look); snap = true; return;
   }
@@ -393,7 +406,7 @@ function tick(dt) {
       if (target && !sitting && still <= 0 && pressed.has('KeyE')) target.act();
     } else { ui.prompt(''); if (mode === 'drive') drive(dt); else g.tractor.update(dt, { x: 0, y: 0 }); if (onBike()) riding(dt); else g.bike.update(dt, { x: 0, y: 0 }); }
     g.spar.update(dt, g.blocking); g.things.update(dt); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.body ??= person(n); n.body.x = n.pos.x; n.body.z = n.pos.z; }
-    g.explore.update(dt, player.pos, g.tractor); if (pressed.has('KeyJ') && !ui.talking && !quests.busy) g.explore.journal();
+    runLater(dt); g.explore.update(dt, player.pos, g.tractor); if (pressed.has('KeyJ') && !ui.talking && !quests.busy) g.explore.journal();
     if (mode === 'bath') { bathing -= dt; if (Math.random() < dt * 1.4) audio.splash(); if (bathing <= 0) { bathing = 0; mode = 'walk'; showBody(!firstPerson); player.pos.copy(g.before); player.play('idle'); ui.toast(t(['Fresh as a morning field.', 'ਤਾਜ਼ਾ-ਤਾਜ਼ਾ!'])); } }
     if (g.pump && g.farm.fraction('sow') > 0.5 && save.season === 0) { g.front += dt * 0.62; if (g.farm.flood(g.front)) ground.updateField(); }
     g.leading = g.cow.mode === 'lead'; if (g.leading) leadCow(dt); wedding.update(dt);
