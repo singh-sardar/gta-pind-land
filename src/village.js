@@ -5,13 +5,8 @@ import { sky } from './weather.js';
 import { heightAt } from './ground.js';
 import { addBox, addCircle, floorAt as floor } from './physics.js';
 import { model, spawn, photoMaterial } from './assets.js';
-import { PLACES, POND, KHAAL, CANAL, WORLD, houses, trees, props, parked, poleLines } from './layout.js';
+import { toWorld, PLACES, POND, KHAAL, CANAL, WORLD, houses, trees, props, parked, poleLines } from './layout.js';
 
-/** Punto locale di un edificio ruotato di `rot` quarti di giro → mondo. */
-export function toWorld(place, lx, lz) {
-  const r = (place.rot ?? 0) & 3, [x, z] = r === 0 ? [lx, lz] : r === 1 ? [lz, -lx] : r === 2 ? [-lx, -lz] : [-lz, lx];
-  return { x: place.x + x, z: place.z + z };
-}
 /** Pavimento: terreno più tutto ciò su cui si può salire. */
 export const floorAt = (x, z, y = 0) => floor(x, z, y, heightAt(x, z));
 

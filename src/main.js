@@ -9,7 +9,7 @@ import { Weather, KINDS, sky } from './weather.js';
 import { Estate } from './estate.js';
 import { Crowd, cast } from './people.js';
 import { Wedding } from './wedding.js';
-import { createVillage, floorAt, toWorld } from './village.js';
+import { createVillage, floorAt } from './village.js';
 import { addBox, collide, clearDistance, inFront, movers } from './physics.js';
 import { Things, dent, undent } from './things.js';
 import { Actor, Player, registerClips, setDastar, dress } from './actors.js';
@@ -19,7 +19,7 @@ import { Explore } from './explore.js';
 import { Herd } from './herd.js';
 import { Spar } from './spar.js';
 import { Farm, FIELD, cropHealth } from './farm.js';
-import { PLACES, POND, fieldAt, plots, props, spots } from './layout.js';
+import { toWorld, PLACES, POND, fieldAt, plots, props, spots } from './layout.js';
 import { Quests, CHATTER, NAMES } from './quests.js';
 import { t, who, setLang, applyStatic } from './i18n.js';
 import { audio } from './audio.js';
@@ -27,6 +27,7 @@ import { ui } from './ui.js';
 import { settings, drawSettings } from './settings.js';
 import { drawSaves } from './saves.js';
 import { route } from './nav.js';
+import { milkRound, parcel, target as jobStop, deliver } from './jobs.js';
 import { advance, darkness, lowSun, hhmm, moment } from './clock.js';
 
 const $ = id => document.getElementById(id);
@@ -167,7 +168,29 @@ let bathing = 0;
 const onBike = () => mode === 'ride', vehicle = () => onBike() ? g.bike : g.tractor;
 const talk = id => ({ at: () => g.npc[id].pos, r: 2.4, label: () => t(['Talk to ', '']) + t(NAMES[id]) + t(['', ' ਨਾਲ ਗੱਲ ਕਰੋ']), act: () => { player.face(g.npc[id].pos.x, g.npc[id].pos.z); if (!quests.emit(id)) { const l = CHATTER[id]; ui.say([l[Math.floor(Math.random() * l.length)]]); } } });
 const night = () => save.clock > 19.5 || save.clock < 5;
+/* ---- Lavori pagati ---- */
+const JOBS = { milk: { model: 'milk_can', ch: ['Milk round', 'ਦੁੱਧ ਦਾ ਗੇੜਾ'], title: ['Take the milk to the door', 'ਦੁੱਧ ਦਰਵਾਜ਼ੇ ’ਤੇ ਪਹੁੰਚਾ'], act: ['Leave the milk', 'ਦੁੱਧ ਫੜਾਓ'] }, parcel: { model: 'mithai_box', ch: ['Delivery', 'ਸਮਾਨ ਪਹੁੰਚਾਉਣਾ'], title: ['Take the box from the shop', 'ਦੁਕਾਨ ਦਾ ਡੱਬਾ ਪਹੁੰਚਾ'], act: ['Hand over the box', 'ਡੱਬਾ ਫੜਾਓ'] } };
+const goal = () => jobStop(save.job) ?? (quests.busy ? null : quests.step.at(g)), idleHands = () => !save.job && !held && !g.carrying && !g.leading;
+function startJob(j) { save.job = j; audio.ui('good'); ui.toast(t(['Destination marked on the map (M)', 'ਥਾਂ ਨਕਸ਼ੇ ’ਤੇ ਲੱਗ ਗਈ (M)'])); nav = { mission: true }; navT = 0; g.persist(); }
+function handOver() {
+  const j = save.job, d = deliver(j); g.hold(1.1, clip('namaste', 'idle'), 0.3); save.money += d.money; audio.ui('good');
+  ui.toast(`+₹${d.money} · ` + t(!d.over ? ['Next door!', 'ਅਗਲਾ ਘਰ!'] : d.inTime ? ['On time, with a tip. Well done.', 'ਵੇਲੇ ਸਿਰ, ਨਾਲ ਬਖ਼ਸ਼ੀਸ਼। ਸ਼ਾਬਾਸ਼।'] : ['A bit late, but delivered.', 'ਥੋੜ੍ਹਾ ਲੇਟ, ਪਰ ਪਹੁੰਚ ਗਿਆ।']));
+  if (d.over) { save.job = null; nav = path = null; quests.show(); } else { nav = { mission: true }; navT = 0; } g.refreshStats(); g.persist();
+}
+const CANS = { x: 66.7, z: 43.2 };
+let jobT = 0;
+/** Tempo rimasto nel riquadro della missione e oggetto nella mano destra. */
+function working(dt) {
+  const j = save.job, name = j && JOBS[j.kind].model; for (const k in JOBS) { const o = kit[JOBS[k].model]; if (o) o.visible = false; }
+  if (!j) return; if (!ui.talking && !quests.busy) j.left = Math.max(0, j.left - dt);
+  if ((jobT -= dt) < 0) { jobT = 0.5; const s = Math.ceil(j.left); ui.progress(null); ui.quest(t(JOBS[j.kind].ch), t(JOBS[j.kind].title), `${j.n + 1}/${j.stops.length} · ₹${j.pay} · ` + (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : t(['late', 'ਲੇਟ']))); }
+  if (mode !== 'walk' || held || !hand || g.tool) return;
+  const o = kit[name] ??= (() => { const o = spawn(name); o.userData.h = new THREE.Box3().setFromObject(o).max.y; scene.add(o); return o; })(); o.visible = true; o.position.copy(inFist(fist('r'), 0.012)); o.position.y -= o.userData.h - 0.02; o.rotation.y = player.root.rotation.y;
+}
 const interactions = [
+  { at: () => CANS, r: 1.8, label: ['Start the milk round (₹60 a door)', 'ਦੁੱਧ ਦਾ ਗੇੜਾ ਸ਼ੁਰੂ ਕਰੋ (₹60 ਪ੍ਰਤੀ ਘਰ)'], when: () => idleHands() && save.clock > 4 && save.clock < 11 && save.milked !== save.day && quests.step.on !== 'rani', act() { save.milked = save.day; startJob(milkRound()); } },
+  { at: () => toWorld(PLACES.shop, -2.2, 2.8), r: 1.5, label: ['Take a delivery for the shop', 'ਦੁਕਾਨ ਦਾ ਸਮਾਨ ਪਹੁੰਚਾਓ'], when: () => idleHands() && save.clock > 7 && save.clock < 19 && quests.step.on !== 'mithai', act: () => startJob(parcel(toWorld(PLACES.shop, -2.2, 2.8))) },
+  { at: () => jobStop(save.job), label: () => t(JOBS[save.job.kind].act), when: () => save.job && dist(jobStop(save.job)) < jobStop(save.job).r, get r() { return jobStop(save.job).r; }, act: handOver },
   talk('bebe'), talk('bapu'), talk('yaar'), talk('arhtiya'), talk('taya'), talk('chacha'), talk('bibi'),
   { at: () => g.spots.mirror, r: 1.7, label: who === 'f' ? ['Get ready', 'ਤਿਆਰ ਹੋਵੋ'] : ['Tie your dastar', 'ਦਸਤਾਰ ਸਜਾਓ'], act: mirror },
   { at: () => g.spots.almirah, r: 1.4, label: ['Change clothes', 'ਕੱਪੜੇ ਬਦਲੋ'], act: wardrobe },
@@ -513,10 +536,10 @@ function tick(dt) {
 }
 let nav = null, path = null, navT = 0;
 const heading = () => mode === 'drive' || onBike() ? vehicle().heading : player.root.rotation.y, here = () => mode === 'drive' || onBike() ? vehicle().pos : player.pos;
-const plan = () => { const to = nav?.mission ? !quests.busy && quests.step.at(g) : nav; path = to ? route(here(), to) : null; return path; };
+const plan = () => { const to = nav?.mission ? goal() : nav; path = to ? route(here(), to) : null; return path; };
 async function openMap() {
   keys.clear(); const p = here();
-  await ui.fullMap({ x: p.x, z: p.z, heading: heading(), target: quests.step.at(g), path, places: spots.map(s => ({ x: s.x, z: s.z, open: g.explore.found(s.id), name: g.explore.found(s.id) ? t(s.name) : '???' })), pick(to) { nav = to; return plan(); } });
+  await ui.fullMap({ x: p.x, z: p.z, heading: heading(), target: goal(), path, places: spots.map(s => ({ x: s.x, z: s.z, open: g.explore.found(s.id), name: g.explore.found(s.id) ? t(s.name) : '???' })), pick(to) { nav = to; return plan(); } });
   if (playing) lock();
 }
 function navigate(dt) {
@@ -524,8 +547,8 @@ function navigate(dt) {
   if (path && Math.hypot(path.pts.at(-1)[0] - here().x, path.pts.at(-1)[1] - here().z) < 6) { nav = path = null; ui.toast(t(['You have arrived.', 'ਪਹੁੰਚ ਗਏ।'])); }
 }
 function hud(dt) {
-  navigate(dt);
-  const at = quests.busy ? null : quests.step.at(g), p = player.pos;
+  navigate(dt); working(dt);
+  const at = goal(), p = player.pos;
   if (at) {
     const d = Math.hypot(at.x - p.x, at.z - p.z); v3.set(at.x, 2.35, at.z).project(camera); const behind = v3.z > 1;
     let x = (v3.x * 0.5 + 0.5) * innerWidth, y = (-v3.y * 0.5 + 0.5) * innerHeight; if (behind) { x = innerWidth - x; y = innerHeight - 90; }
@@ -566,6 +589,7 @@ async function init() {
   const cow2 = hv(6, -0.6); an('cow', cow2.x, cow2.z, g.spots.shedAngle, true);
   for (const [n, x, z, a] of [['buffalo', 34, -78, 1], ['buffalo', 40, -76, 2.4], ['cow', 28, -74, -0.6], ['dog', 8.2, 12.6, 2], ['dog', -11, -5, 0.4], ['dog', 78, 36, 1], ['rooster', 67.8, 45, 1], ['rooster', -14, 10, 2], ['egret', 99, 57, 0], ['egret', 104, 60, 2], ['egret', 101, 63, 1], ['egret', 34, -90, 1], ['egret', -204, 18, 1],
     ['peacock', -228, 30, 1], ['peacock', -40, 108, 2], ['peacock', 98, -14, 0.4], ['goat', -60, 104, 0], ['goat', -58, 107, 1], ['goat', -63, 109, 2.4], ['goat', 160, -40, 3], ['goat', 162, -44, 1], ['cow', 178, -40, 2], ['cow', 181, -36, 0.5], ['buffalo', 176, -44, 1]]) an(n, x, z, a);
+  for (const [x, z] of [[0, 0], [0.1, 0.48]]) { const o = spawn('milk_can'); o.position.set(CANS.x + x, floorAt(CANS.x + x, CANS.z + z), CANS.z + z); o.rotation.y = z * 4; scene.add(o); }   // i bidoni pronti vicino al cancello
   glass = spawn('lassi_glass'); glass.visible = false; scene.add(glass);
   rope = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(39), 3)), new THREE.LineBasicMaterial({ color: 0xc8a86a })); rope.frustumCulled = false; rope.visible = false; scene.add(rope);
   ui.drawMap(); await g.setSeason(save.season); quests = new Quests(g, save.step);

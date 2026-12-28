@@ -110,5 +110,5 @@ export class Quests {
   }
   /** Ritorna true se l'evento serviva alla missione. */
   emit(ev) { if (this.busy || this.step.on !== ev) return false; this.finish(); return true; }
-  update() { if (this.busy) return; const s = this.step; if (s.progress) ui.progress(s.progress(this.g)); if (s.tick?.(this.g)) this.finish(); }
+  update() { if (this.busy) return; const s = this.step; if (s.progress && !this.g.save.job) ui.progress(s.progress(this.g)); if (s.tick?.(this.g)) this.finish(); }
 }

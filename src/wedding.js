@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { spawn } from './assets.js';
 import { Actor } from './actors.js';
 import { cast } from './people.js';
-import { PLACES } from './layout.js';
-import { toWorld } from './village.js';
+import { toWorld, PLACES } from './layout.js';
+
 import { addBox } from './physics.js';
 import { ui } from './ui.js';
 import { audio } from './audio.js';

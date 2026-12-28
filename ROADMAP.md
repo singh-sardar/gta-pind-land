@@ -6,7 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Paid jobs you can repeat: morning milk round and deliveries around the pind
+Nothing right now.
 
 ## To do
 
@@ -70,6 +70,7 @@ Updated with every push. `main` only holds playable versions.
 ## Done
 
 - [x] Day and night cycle: clock and day counter, amrit vela, sunrise, midday, evening and starry night, all saved; sleep on the manji until dawn
+- [x] Paid jobs you can repeat: morning milk round (4 doors) and shop deliveries, with a timer, tips and the destination on the map
 - [x] Trousers never show through the kurta or suit; tractor mirrors moved out of the driver's way; seeds fly when sowing
 - [x] Two-hand lifting, jump landing, kahi stroke, sowing while walking, a sheaf in hand when reaping, straighter idle, Sat Sri Akal
 - [x] Glass, kahi and daati held in the palm with closed fingers; steadier kahi stroke

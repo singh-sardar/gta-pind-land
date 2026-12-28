@@ -15,6 +15,12 @@ export const PLACES = {
   implements: { x: 86, z: 46 }, mustard: { x: -115, z: 22 },
 };
 
+/** Punto locale di un edificio ruotato di `rot` quarti di giro → mondo. */
+export function toWorld(place, lx, lz) {
+  const r = (place.rot ?? 0) & 3, [x, z] = r === 0 ? [lx, lz] : r === 1 ? [lz, -lx] : r === 2 ? [-lx, -lz] : [-lz, lx];
+  return { x: place.x + x, z: place.z + z };
+}
+
 const rnd = (s => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0) >>> 0) / 4294967296)(20261228);
 
 /* ---- Campi: griglia di killa (60 x 67 m) attorno all'abitato ---- */

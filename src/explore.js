@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { spawn, has } from './assets.js';
-import { spots, CANAL } from './layout.js';
+import { toWorld, spots, CANAL } from './layout.js';
 import { face, paintFace } from './estate.js';
-import { toWorld } from './village.js';
+
 import { addBox, addDeck } from './physics.js';
 import { audio } from './audio.js';
 import { ui } from './ui.js';
