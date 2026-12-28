@@ -25,6 +25,7 @@ import { Farm, FIELD, cropHealth } from './farm.js';
 import { toWorld, PLACES, POND, fieldAt, plots, props, spots } from './layout.js';
 import { Quests, CHATTER, NAMES, steps } from './quests.js';
 import { story } from './story.js';
+import { chat, persona } from './chatter.js';
 import { progress, drawProgress } from './progress.js';
 import { t, who, setLang, applyStatic } from './i18n.js';
 import { audio } from './audio.js';
@@ -171,7 +172,13 @@ function leadCow(dt) {
 const dist = p => Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
 let bathing = 0;
 const onBike = () => mode === 'ride', vehicle = () => onBike() ? g.bike : g.tractor;
-const talk = id => ({ at: () => g.npc[id].pos, r: 2.4, label: () => t(['Talk to ', '']) + t(NAMES[id]) + t(['', ' ਨਾਲ ਗੱਲ ਕਰੋ']), act: () => { player.face(g.npc[id].pos.x, g.npc[id].pos.z); if (!quests.emit(id)) { const l = CHATTER[id]; ui.say([l[Math.floor(Math.random() * l.length)]]); } } });
+/** Chiacchiera con chiunque: la memoria delle scene sentite sta nel salvataggio. */
+async function chatter(p) {
+  await ui.chat(chat(p, { hour: save.clock, day: save.day, season: save.season, weather: weather.kind, trust: save.trust, money: save.money, girl: who === 'f', job: save.job, sewa: save.sewa, wed: save.wed, gatka: save.gatka, fields: Object.keys(save.land ?? {}).length, place: dist(PLACES.sath) < 12 ? 'sath' : '' }, save.chat ??= {})); g.persist();
+}
+const folk = () => [...crowd.list, ...(g.langar ? [...g.langar.eaters, g.langar.cook] : []), ...(g.gatka?.list ?? [])];
+const someone = () => { const l = folk(), n = nearest(l, n => n.pos); n.who ??= persona(l.indexOf(n), n.kind ?? 'sevadar'); return n; };
+const talk = id => ({ at: () => g.npc[id].pos, r: 2.4, label: () => t(['Talk to ', '']) + t(NAMES[id]) + t(['', ' ਨਾਲ ਗੱਲ ਕਰੋ']), act: () => { player.face(g.npc[id].pos.x, g.npc[id].pos.z); if (!quests.emit(id)) { const l = CHATTER[id]; if (Math.random() < 0.25) ui.say([l[Math.floor(Math.random() * l.length)]]); else chatter({ type: id, name: NAMES[id] }); } } });
 const night = () => save.clock > 19.5 || save.clock < 5;
 /* ---- Lavori pagati ---- */
 const JOBS = { milk: { model: 'milk_can', ch: ['Milk round', 'ਦੁੱਧ ਦਾ ਗੇੜਾ'], title: ['Take the milk to the door', 'ਦੁੱਧ ਦਰਵਾਜ਼ੇ ’ਤੇ ਪਹੁੰਚਾ'], act: ['Leave the milk', 'ਦੁੱਧ ਫੜਾਓ'] }, parcel: { model: 'mithai_box', ch: ['Delivery', 'ਸਮਾਨ ਪਹੁੰਚਾਉਣਾ'], title: ['Take the box from the shop', 'ਦੁਕਾਨ ਦਾ ਡੱਬਾ ਪਹੁੰਚਾ'], act: ['Hand over the box', 'ਡੱਬਾ ਫੜਾਓ'] } };
@@ -215,7 +222,7 @@ const interactions = [
   { at: () => g.spar.pos, r: 2.2, label: ['Friendly bout with the pehlwan', 'ਪਹਿਲਵਾਨ ਨਾਲ ਦੋਸਤਾਨਾ ਮੁਕਾਬਲਾ'], when: () => !g.spar.on && !g.spar.over && !held && !g.carrying, act: () => g.spar.start() },
   { at: () => { const m = nearest(manjis, p => ({ x: p[1], z: p[2] })); return { x: m[1], z: m[2], m }; }, r: 1.6, label: ['Sit on the manji', 'ਮੰਜੀ ’ਤੇ ਬੈਠੋ'], when: () => !g.carrying && !g.leading && !held, act() { const [, x, z, a] = this.at().m, p = player.pos, sx = Math.sin(a + Math.PI / 2), sz = Math.cos(a + Math.PI / 2), k = Math.sign((p.x - x) * sx + (p.z - z) * sz) || 1; sitting = { x: p.x, z: p.z }; p.set(x + sx * k * 0.22, 0, z + sz * k * 0.22); player.root.rotation.y = stance = a + Math.PI / 2 * k; vel = 0; player.play(clip('sit_down', 'sit'), 0.15); after(1.65, () => { if (sitting) player.play('sit', 0.25); }); } },
   { at: () => nearest(herd.list.filter(a => a !== g.cow && !a.air), a => a.pos).pos, r: 2, label: ['Stroke the animal', 'ਪਲੋਸੋ'], when: () => !held && !g.carrying, act() { const a = nearest(herd.list.filter(a => a !== g.cow), a => a.pos); a.to = null; a.tame = 4; gesture(a.pos.x, a.pos.z, 2.2, a.body.h > 1 ? 'pet' : clip('squat', 'pet')); if (a.body.h > 1) audio.moo(); } },
-  { at: () => (nearest(crowd.list, n => n.pos)).pos, r: 1.8, label: ['Greet: Sat Sri Akal', 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ਬੁਲਾਓ'], when: () => !held && !g.carrying, act() { const n = nearest(crowd.list, n => n.pos); gesture(n.pos.x, n.pos.z, 1.8, 'namaste'); ui.toast(t(HELLO[Math.floor(Math.random() * HELLO.length)]), 3800); } },
+  { at: () => nearest(folk(), n => n.pos).pos, r: 1.8, label: () => { const n = someone().who.name; return t([`Talk to ${n[0]}`, `${n[1]} ਨਾਲ ਗੱਲ ਕਰੋ`]); }, when: () => !held && !g.carrying && !g.langar.serving && !g.gatka.on, act() { const n = someone(); gesture(n.pos.x, n.pos.z, 1.8, 'namaste'); chatter(n.who); } },
   { at: () => nearest(TEA, q => q.stand).stand, r: 1.1, label: () => { const q = nearest(TEA, q => q.stand); return q.price ? t([`Drink chaa (₹${q.price})`, `ਚਾਹ ਪੀਓ (₹${q.price})`]) : t(['Drink chaa', 'ਚਾਹ ਪੀਓ']); }, when: () => !held && !g.carrying && !g.leading && 'drink' in clipsKnown, act: () => drinkTea(nearest(TEA, q => q.stand)) },
   { at: () => g.bike.pos, r: 1.7, label: ['Ride the motorcycle', 'ਮੋਟਰਸਾਈਕਲ ’ਤੇ ਬੈਠੋ'], when: () => !g.carrying && !g.leading && !held, act: ride },
 ];
@@ -237,7 +244,6 @@ function drinkTea(q) {
   after(C.pickup_table.marks.attach_r / k, () => { q.hand = true; }); after(a, () => { player.play('drink', 0.1); player.speed(k); }); after(a + b, () => { player.play('put_down', 0.1); player.speed(k); });
   after(a + b + C.put_down.marks.detach_r / k, () => { q.hand = false; q.cup.position.copy(q.on); q.cup.quaternion.identity(); }); after(a + b + d, () => { player.play(null, 0.25); ui.toast(t(['Strong and sweet. The day can start.', 'ਕੜਕ ਤੇ ਮਿੱਠੀ। ਹੁਣ ਦਿਨ ਸ਼ੁਰੂ।'])); g.persist(); });
 }
-const HELLO = [['“Sat Sri Akal ji! How are the crops?”', '“ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ਜੀ! ਫ਼ਸਲ ਕਿਵੇਂ ਆ?”'], ['“Oye Bhangal! Come for tea some day.”', '“ਓਏ ਭੰਗਲਾ! ਕਦੇ ਚਾਹ ਪੀਣ ਆ।”'], ['“They say the old khuh across the nehr still turns.”', '“ਕਹਿੰਦੇ ਨਹਿਰੋਂ ਪਾਰ ਪੁਰਾਣਾ ਖੂਹ ਅਜੇ ਵੀ ਗਿੜਦਾ।”'], ['“Fresh gur is being made at the kulhari, go and try it.”', '“ਕੁਲ੍ਹਾੜੀ ’ਤੇ ਤਾਜ਼ਾ ਗੁੜ ਬਣਦਾ, ਖਾ ਕੇ ਆ।”'], ['“The pehlwan at the akhara is looking for a challenger.”', '“ਅਖਾੜੇ ਦਾ ਪਹਿਲਵਾਨ ਕਿਸੇ ਜੋੜੀਦਾਰ ਨੂੰ ਲੱਭਦਾ।”'], ['“My son in Canada wants a photo of your wheat.”', '“ਮੇਰਾ ਮੁੰਡਾ ਕੈਨੇਡਾ ਤੋਂ ਤੇਰੀ ਕਣਕ ਦੀ ਫ਼ੋਟੋ ਮੰਗਦਾ।”']];
 let target = null;
 const OUTFITS = who === 'f' ? [['outfit_suit', ['Punjabi suit', 'ਪੰਜਾਬੀ ਸੂਟ']], ['outfit_phulkari', ['Phulkari', 'ਫੁਲਕਾਰੀ']]] : [['outfit_kurta', ['Kurta pajama', 'ਕੁੜਤਾ ਪਜਾਮਾ']], ['outfit_waistcoat', ['Kurta and waistcoat', 'ਕੁੜਤਾ ਤੇ ਜਾਕਟ']], ['outfit_chadra', ['Kurta chadra', 'ਕੁੜਤਾ ਚਾਦਰਾ']], ['outfit_shirt', ['Shirt and jeans', 'ਕਮੀਜ਼ ਤੇ ਜੀਨਜ਼']]];
 const wear = (o, c) => dress(player, OUTFITS.some(([k]) => k === o) ? o : OUTFITS[0][0], c);

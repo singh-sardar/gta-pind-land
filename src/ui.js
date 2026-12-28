@@ -39,6 +39,9 @@ export const ui = {
     return answer;
   },
 
+  /** Scena di chatter.js: le battute, poi il finale della risposta scelta. */
+  async chat({ lines, ends }) { const k = await this.say(lines); if (ends) await this.say(ends[k]); },
+
   /** Minigioco della dastar. `preview(stile, colore)` aggiorna il modello. */
   async tieDastar(current, preview, sound, tying) {
     const STYLES = [['dastar_patiala', ['Patiala Shahi', 'ਪਟਿਆਲਾ ਸ਼ਾਹੀ']], ['dastar_morni', ['Morni', 'ਮੋਰਨੀ']], ['dastar_vattan', ['Vattan wali', 'ਵੱਟਾਂ ਵਾਲੀ']], ['dastar_amritsari', ['Amritsari', 'ਅੰਮ੍ਰਿਤਸਰੀ']], ['dastar_dumalla', ['Dumalla', 'ਦੁਮਾਲਾ']], ['parna', ['Work parna', 'ਪਰਨਾ']], ['patka', ['Patka', 'ਪਟਕਾ']]];

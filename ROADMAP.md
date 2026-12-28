@@ -6,8 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Vehicles and traffic: light in the pind, busier between the fields and on the main road; sugarcane trolleys, buses, tempu, rikshaw, trucks
-- [ ] Talk to anyone in the pind: a large set of dialogues and little scenes, different every time
+- [ ] Vehicles and traffic (paused, first drafts exist): light in the pind, busier between the fields and on the main road; sugarcane trolleys, buses, tempu, rikshaw, trucks
 
 ## To do
 
@@ -75,6 +74,7 @@ Updated with every push. `main` only holds playable versions.
 ## Done
 
 - [x] Day and night cycle: clock and day counter, amrit vela, sunrise, midday, evening and starry night, all saved; sleep on the manji until dawn
+- [x] Talk to anyone in the pind: 121 little scenes that follow hour, weather, season and progress, without repeats
 - [x] Weather that changes from day to day: morning fog, haze, clouds, rain, thunderstorms, dusty wind
 - [x] Saves you can overwrite and delete, with a confirmation
 - [x] Progress page in the menu, with the completion percentage
