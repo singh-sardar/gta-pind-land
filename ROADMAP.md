@@ -6,7 +6,6 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Loose clothes: kurta, chadra, suit and chunni hang free from the body and move with the wind, the walk and the ride
 - [ ] Watering: water flows in the khala from the source, along paths you shape with the kahi; build and repair the battan, a batt can break; realistic water
 
 ## To do
@@ -154,6 +153,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Loose clothes: kurta, chadra, suit hem and chunni move with the wind, the walk and the ride, and stay out of the legs, for the player and the pind
 - [x] Meshlet pipeline, first step on WebGL: trees, plants, walls and ground split into clusters drawn only when in view, smoother detail levels, plants visible from farther away (28–57% fewer triangles)
 - [x] The dastar step is called baaj, and you hold a baaj while you use it
 - [x] Vehicle horn you can hear: held two-tone, higher on the bike, deeper on the tractor

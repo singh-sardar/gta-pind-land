@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { model, has } from './assets.js';
+import { stepCloth } from './cloth.js';
 
 let clips = null;
 /** GLTFLoader rinomina gli ossa doppi (hips_1...): riportiamo i nomi originali così le clip valgono per tutti. */
@@ -47,7 +48,7 @@ export class Actor {
   }
   speed(v) { if (this.current) this.actions[this.current].timeScale = v; }
   face(x, z, k = 1) { const t = Math.atan2(x - this.pos.x, z - this.pos.z), r = this.root.rotation; r.y += Math.atan2(Math.sin(t - r.y), Math.cos(t - r.y)) * k; }
-  update(dt) { this.mixer.update(dt); }
+  update(dt) { this.mixer.update(dt); stepCloth(this, dt); }
   /** Aggiorna con meno frequenza chi è lontano e passa alla versione leggera. */
   updateAt(dt, d) {
     if (this.lo.length && (d > LOD_AT) !== this.far) { this.far = d > LOD_AT; for (const m of this.hi) if (!m.userData.off) m.visible = !this.far; for (const m of this.lo) m.visible = this.far; }
@@ -107,7 +108,7 @@ export class Player extends Actor {
     // Lunghezza del passo miscelata → frequenza esatta: i piedi non scivolano a nessuna velocità.
     const stride = sum > 0.01 ? cycle / sum : 1.5; this.phase = (this.phase + this.v * dt / stride) % 1; this.stride = stride;
     for (const x of g) { x.a.setEffectiveWeight(x.w * this.blend); if (x.k !== 'idle') { x.a.timeScale = 0; x.a.time = this.phase * x.len; } }
-    this.mixer.update(dt); this.arm = Math.max(0, Math.min(1, (this.arm ?? 0) + (this.holding ? dt : -dt) * 4));
+    this.mixer.update(dt); stepCloth(this, dt); this.arm = Math.max(0, Math.min(1, (this.arm ?? 0) + (this.holding ? dt : -dt) * 4));
     if (this.arm > 0) for (const [b, q] of this.armPose) b.quaternion.slerp(q, this.arm);
     if (this.current && !/^(phone|walk_st|turn_)/.test(this.current)) return;
     this.land = Math.max(0, this.land - dt * 3.4); const dip = Math.sin(this.land * Math.PI) * 0.09;
