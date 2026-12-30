@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { model, has } from './assets.js';
 import { stepCloth } from './cloth.js';
+import { garment } from './shop.js';
 
 let clips = null;
 /** GLTFLoader rinomina gli ossa doppi (hips_1...): riportiamo i nomi originali così le clip valgono per tutti. */
@@ -124,15 +125,37 @@ export class Player extends Actor {
   }
 }
 
-/** Vestito del giocatore: ne mostra uno solo e ne tinge il capo principale. */
+/** Vestito del giocatore: ne mostra uno solo e ne tinge il capo principale. I capi della hatti (wear_*) sono un vestito base più uno strato di lana. */
 export function dress(actor, outfit, color) {
+  const g = garment(outfit); if (g) outfit = g.base;
   const cloth = { outfit_kurta: 'cloth_kurta', outfit_waistcoat: 'cloth_waistcoat', outfit_shirt: 'cloth_shirt', outfit_chadra: 'cloth_chadra', outfit_suit: 'cloth_suit', outfit_phulkari: 'cloth_suit_festive' }[outfit];
-  const part = n => /^(outfit_[a-z]+|braid|chunni)/.exec(n ?? '')?.[1];
+  const part = n => /^(outfit_[a-z]+|braid|chunni)/.exec(n ?? '')?.[1], tint = g ? g.sleeves && (color ?? g.color) : color;
   actor.body.traverse(o => {
     const p = o.isMesh && (part(o.name) ?? part(o.parent?.name)); if (!p) return;
     const on = p.startsWith('outfit_') ? p === outfit : outfit === 'outfit_suit'; o.userData.off = !on; o.visible = on && !actor.far;
-    if (color && o.material.name === cloth) o.material.color.set(color);
+    if (o.material.name === cloth) { const m = o.material; m.userData.c0 ??= m.color.getHex(); m.color.set(tint || m.userData.c0); }   // senza tinta torna il colore di fabbrica
   });
+  const w = actor.wraps ??= {}; for (const k in w) w[k].visible = false;
+  if (g) { const m = w[g.layer] ??= wrap(actor, g.layer); if (m) { m.visible = true; m.material.color.set(color ?? g.color); } }
+}
+
+/*  Strato di lana: un guscio a tornio attorno al busto, figlio di spine_03 (rigido, segue il petto).
+    gap = apertura davanti (rad), hem = orlo rispetto al bacino, out = quanto sta fuori dalle spalle. */
+const WRAPS = { shawl: { gap: 0.55, hem: -0.24, out: 0.1, rib: 0 }, sweater: { gap: 0, hem: 0.02, out: 0.045, rib: 48 }, jacket: { gap: 0.3, hem: -0.02, out: 0.06, rib: 0 } };
+const woolMap = rib => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64);
+  if (rib) { x.fillStyle = '#c9c9c9'; for (let i = 0; i < 64; i += 4) x.fillRect(i, 0, 2, 64); x.fillStyle = '#b0b0b0'; x.fillRect(0, 0, 64, 6); }   // coste del maglione, polsino in basso
+  else { x.fillStyle = '#9a9a9a'; x.fillRect(0, 2, 64, 3); x.fillRect(0, 8, 64, 1); }   // bordo tessuto della loi
+  for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; x.fillRect(Math.random() * 64, Math.random() * 64, 1, 1); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(rib ? rib / 16 : 1, 1); return t; };
+function wrap(actor, kind) {
+  const chest = actor.bone(/^spine_03$/); actor.root.updateMatrixWorld(true);
+  const at = re => { const b = actor.bone(re); return b && actor.root.worldToLocal(b.getWorldPosition(new THREE.Vector3())); };
+  const l = at(/^upperarm_l$/), r = at(/^upperarm_r$/), neck = at(/^neck_01$/), hip = at(/^pelvis$/); if (!chest || !l || !r || !neck || !hip) return null;
+  const W = WRAPS[kind], R = l.distanceTo(r) / 2 + W.out, sh = (l.y + r.y) / 2, hem = hip.y + W.hem;
+  const pts = [[R + (kind === 'shawl' ? 0.13 : 0.03), hem], [R, sh - 0.1], [R * 0.82, sh + 0.03], [0.085, neck.y + 0.03]].map(([x, y]) => new THREE.Vector2(x, y));
+  const geo = new THREE.LatheGeometry(pts, 40, W.gap / 2, Math.PI * 2 - W.gap).scale(1, 1, 0.7).translate((l.x + r.x) / 2, 0, (l.z + r.z) / 2 + 0.04);
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: 'cloth_wool', map: woolMap(W.rib), roughness: kind === 'jacket' ? 0.6 : 1, side: THREE.DoubleSide }));
+  m.castShadow = true; actor.root.add(m); chest.attach(m); return m;
 }
 
 /** Dastar del giocatore: stoffa modellata nello spazio dell'osso della testa, tinta con il colore scelto. */

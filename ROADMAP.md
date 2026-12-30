@@ -6,7 +6,6 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Clothes shop with more classic and western wear (jackets, sweaters, shawls)
 - [ ] Water at the motor with realistic waves
 - [ ] Shower at the motor done for real: movements, wet clothes, soap and other actions while you shower, real water sound
 
@@ -151,6 +150,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Clothes shop beside the pind shop: sweater, jacket, woollen loi, cardigan and shawl for the man and the woman, worn from the almirah, cheaper in Vaisakh
 - [x] Watering for real: water flows from the motor along the khaal into the kiara; cut nakka and dig khala with the kahi (E), raise and repair battan (R); a batt can break and leak
 - [x] The kahi stays in your hands while you work the khet, no more popping in and out
 - [x] Loose clothes: kurta, chadra, suit hem and chunni move with the wind, the walk and the ride, and stay out of the legs, for the player and the pind

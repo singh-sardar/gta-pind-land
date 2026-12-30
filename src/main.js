@@ -13,6 +13,7 @@ import { createVillage, floorAt } from './village.js';
 import { addBox, collide, clearDistance, inFront, movers } from './physics.js';
 import { Things, dent, undent } from './things.js';
 import { Actor, HOLD, Player, registerClips, setDastar, dress } from './actors.js';
+import { CLOTHES, buy, price, stall } from './shop.js';
 import { Tractor } from './tractor.js';
 import { Bike } from './bike.js';
 import { Explore } from './explore.js';
@@ -208,6 +209,7 @@ const interactions = [
   talk('bebe'), talk('bapu'), talk('yaar'), talk('arhtiya'), talk('taya'), talk('chacha'), talk('bibi'),
   { at: () => g.spots.mirror, r: 1.7, label: who === 'f' ? ['Get ready', 'ਤਿਆਰ ਹੋਵੋ'] : ['Tie your dastar', 'ਦਸਤਾਰ ਸਜਾਓ'], act: mirror },
   { at: () => g.spots.almirah, r: 1.4, label: ['Change clothes', 'ਕੱਪੜੇ ਬਦਲੋ'], act: wardrobe },
+  { at: () => CLOTH_SHOP(), r: 1.6, label: ['Clothes shop: winter wear', 'ਕੱਪੜਿਆਂ ਦੀ ਹੱਟੀ: ਸਿਆਲ ਦੇ ਕੱਪੜੇ'], when: () => save.clock > 7 && save.clock < 20, act: clothShop },
   { at: () => g.spots.starter, r: 1.7, label: () => g.pump ? t(['Switch the motor off', 'ਮੋਟਰ ਬੰਦ ਕਰੋ']) : t(['Start the motor', 'ਮੋਟਰ ਚਲਾਓ']), act() { audio.click(); if (quests.emit('starter')) return; if (g.outage > 0) return ui.toast(t(['Batti nahi haigi. No power.', 'ਬੱਤੀ ਨਹੀਂ ਹੈਗੀ।'])); if (quests.step.filling) return ui.toast(t(['Wait, the field isn’t full yet.', 'ਰੁਕ, ਖੇਤ ਹਾਲੇ ਭਰਿਆ ਨਹੀਂ।'])); g.setPump(!g.pump); } },
   { at: () => g.spots.tank, r: 2.6, label: ['Bathe at the motor', 'ਮੋਟਰ ’ਤੇ ਨਹਾਓ'], act: bathe },
   { at: () => g.spots.bed, r: 1.8, label: ['Sleep on the manji', 'ਮੰਜੀ ’ਤੇ ਸੌਂਵੋ'], when: () => quests.step.on === 'sleep' && !night(), act: () => quests.emit('sleep') },
@@ -248,13 +250,24 @@ function drinkTea(q) {
 }
 let target = null;
 const OUTFITS = who === 'f' ? [['outfit_suit', ['Punjabi suit', 'ਪੰਜਾਬੀ ਸੂਟ']], ['outfit_phulkari', ['Phulkari', 'ਫੁਲਕਾਰੀ']]] : [['outfit_kurta', ['Kurta pajama', 'ਕੁੜਤਾ ਪਜਾਮਾ']], ['outfit_waistcoat', ['Kurta and waistcoat', 'ਕੁੜਤਾ ਤੇ ਜਾਕਟ']], ['outfit_chadra', ['Kurta chadra', 'ਕੁੜਤਾ ਚਾਦਰਾ']], ['outfit_shirt', ['Shirt and jeans', 'ਕਮੀਜ਼ ਤੇ ਜੀਨਜ਼']]];
-const wear = (o, c) => dress(player, OUTFITS.some(([k]) => k === o) ? o : OUTFITS[0][0], c);
+/** Vestiti della almirah: quelli di casa più quelli comprati alla hatti. */
+const outfits = () => [...OUTFITS, ...CLOTHES[who].filter(c => save.wardrobe?.includes(c.k)).map(c => [c.k, c.name])];
+const wear = (o, c) => dress(player, outfits().some(([k]) => k === o) ? o : OUTFITS[0][0], c);
+/** Hatti dei vestiti accanto alla dukaan: si prova davanti al banco, si paga, poi si indossa dalla almirah. */
+const CLOTH_SHOP = () => toWorld(PLACES.shop, -3.4, 2.1), STALL = toWorld(PLACES.shop, -3.4, 1.1), outward = () => { const a = CLOTH_SHOP(); return Math.atan2(a.x - STALL.x, a.z - STALL.z); };
+async function clothShop() {
+  g.dressing = true; mode = 'mirror'; showBody(true); const sp = CLOTH_SHOP(); player.pos.set(sp.x, floorAt(sp.x, sp.z), sp.z); player.root.rotation.y = stance = outward(); player.play('idle'); document.exitPointerLock?.();
+  const cost = c => price(c, save.season), own = c => !!save.wardrobe?.includes(c.k);
+  await ui.shop(CLOTHES[who], cost, own, k => dress(player, k), c => { const r = buy(save, c); g.refreshStats(); audio.ui(r === 'ok' ? 'good' : 'bad');
+    return r === 'ok' ? ['Packed in newspaper and paid. It is waiting at your almirah.', 'ਅਖ਼ਬਾਰ ’ਚ ਲਪੇਟ ਕੇ ਪੈਸੇ ਦੇ ਦਿੱਤੇ। ਅਲਮਾਰੀ ’ਚ ਪਿਆ ਮਿਲੂ।'] : r === 'poor' ? ['Not enough money. Shopkeeper: “Come back after the harvest.”', 'ਪੈਸੇ ਪੂਰੇ ਨਹੀਂ। ਦੁਕਾਨਦਾਰ: “ਫ਼ਸਲ ਤੋਂ ਬਾਅਦ ਆਈਂ।”'] : ['Already yours.', 'ਪਹਿਲਾਂ ਹੀ ਤੁਹਾਡਾ।']; });
+  wear(save.outfit, save.cloth); mode = 'walk'; g.dressing = false; showBody(!firstPerson); g.persist();
+}
 /** Colore della chunni sul capo (col completo punjabi; la phulkari copre già la testa). */
 const drape = c => c && player.body.traverse(o => { if (o.isMesh && o.material.name === 'cloth_chunni') o.material.color.set(c); });
 async function wardrobe() {
   g.dressing = true;
   mode = 'mirror'; showBody(true); const sp = g.spots.mirror; player.pos.set(sp.x, 0, sp.z); player.root.rotation.y = sp.face; player.play('idle'); document.exitPointerLock?.();
-  Object.assign(save, await ui.wardrobe({ outfit: OUTFITS.some(([k]) => k === save.outfit) ? save.outfit : OUTFITS[0][0], cloth: save.cloth }, OUTFITS, wear));
+  Object.assign(save, await ui.wardrobe({ outfit: outfits().some(([k]) => k === save.outfit) ? save.outfit : OUTFITS[0][0], cloth: save.cloth }, outfits(), wear));
   if (who === 'f' && save.outfit !== 'outfit_phulkari') {
     save.chunni = (await ui.wardrobe({ outfit: 'chunni', cloth: save.chunni ?? '#c4517a' }, [['chunni', ['Chunni', 'ਚੁੰਨੀ']]], (o, c) => drape(c), ['Set your chunni', 'ਚੁੰਨੀ ਸੰਵਾਰੋ'])).cloth;
     if ('tie_dastar' in clipsKnown) { player.play('tie_dastar', 0.3); await new Promise(r => setTimeout(r, 2600)); player.play('idle', 0.5); }   // le mani sistemano il velo sul capo
@@ -636,6 +649,7 @@ async function init() {
   npc('yaar', 'yaar', 88.6, 22.4, 2, 'talk').turns = true; npc('arhtiya', 'arhtiya', 24.6, 174.5, -1.4, 'idle').turns = true;
   npc('chacha', 'kisaan', 92.5, 29.2, 0.6, 'idle').turns = true; npc('bibi', 'chachi', 3.4, 31, -1.5, 'idle').turns = true;
   setTea({ ...hv(-7, 1.4), a: 0, price: 0 }, { ...toWorld(PLACES.shop, 2.2, 3.4), a: 0, price: 10 });
+  { const s = stall(), p = STALL, a = outward(); s.position.set(p.x, floorAt(p.x, p.z), p.z); s.rotation.y = a; scene.add(s); addBox(p.x, p.z, 1.7, 1.3, 1.9, a); }   // hatti dei vestiti
   clipsKnown = known; crowd = new Crowd(scene, known); g.spar = new Spar(scene, g); g.gatka = new Gatka(scene, g); g.langar = new Langar(scene, g); g.traffic = new TrafficView(scene, { audio, lamps: o => village.findLamps?.(o) }); interactions.push(...g.langar.actions(idleHands)); wedding = new Wedding(scene, g, known); village.findLamps(scene);
   herd = new Herd(clips.animals, scene); g.herd = herd; const an = (...a) => herd.add(...a);
   g.cow = an('buffalo', g.spots.shed.x, g.spots.shed.z, 0, true);

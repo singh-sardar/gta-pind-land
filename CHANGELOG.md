@@ -5,6 +5,7 @@ What changed in each release of Gta Pind Land. Newest first.
 ## Unreleased
 
 ### New
+- Clothes shop beside the pind shop: sweaters, jackets and a woollen loi or shawl for both characters, worn from the almirah. Cheaper in Vaisakh.
 - Watering for real: water flows from the motor along the khaal into each kiara. Cut a nakka or dig a khala with the kahi (E), raise and repair the battan (R). A batt can give way and leak.
 
 ### Better

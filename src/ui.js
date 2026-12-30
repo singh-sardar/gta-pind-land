@@ -86,6 +86,20 @@ export const ui = {
     draw(); go.focus(); await new Promise(r => { go.onclick = r; }); $('d-style').replaceChildren(); $('d-color').replaceChildren(); root.hidden = true; $('d-title').textContent = title; await wait(60); this.talking = false; return { outfit, cloth };
   },
 
+  /** Hatti dei vestiti: scegli, provi addosso (preview), compri (pay → messaggio [en, pa]). Finisce con "Leave". */
+  async shop(items, cost, owned, preview, pay) {
+    const root = $('dastar'), go = $('d-go'), title = $('d-title').textContent, leave = document.createElement('button'); let sel = items[0];
+    root.hidden = false; this.talking = true; $('d-title').textContent = tr(['Clothes shop', 'ਕੱਪੜਿਆਂ ਦੀ ਹੱਟੀ']); $('d-track').hidden = true; leave.textContent = tr(['Leave', 'ਚੱਲੀਏ']); go.after(leave);
+    $('d-step').textContent = tr(['Winter wear: try it on, then buy. It will wait at your almirah.', 'ਸਿਆਲ ਦੇ ਕੱਪੜੇ: ਪਾ ਕੇ ਵੇਖੋ, ਫਿਰ ਖ਼ਰੀਦੋ। ਅਲਮਾਰੀ ’ਚ ਪਏ ਮਿਲਣਗੇ।']);
+    const draw = () => {
+      $('d-style').replaceChildren(...items.map(c => { const b = document.createElement('button'); b.textContent = `${tr(c.name)} · ${owned(c) ? tr(['yours', 'ਤੁਹਾਡਾ']) : '₹' + cost(c)}`; b.className = c === sel ? 'sel' : ''; b.onclick = () => { sel = c; draw(); }; return b; }));
+      go.disabled = owned(sel); go.textContent = go.disabled ? tr(['Already yours', 'ਪਹਿਲਾਂ ਹੀ ਤੁਹਾਡਾ']) : `${tr(['Buy', 'ਖ਼ਰੀਦੋ'])} ₹${cost(sel)}`; preview(sel.k);
+    };
+    go.onclick = () => { $('d-step').textContent = tr(pay(sel)); draw(); (go.disabled ? leave : go).focus(); };
+    draw(); go.focus(); await new Promise(r => { leave.onclick = r; });
+    go.onclick = null; go.disabled = false; leave.remove(); $('d-style').replaceChildren(); $('d-step').textContent = ''; root.hidden = true; $('d-title').textContent = title; await wait(60); this.talking = false;
+  },
+
   /** Ballo a ritmo: premi la freccia giusta quando il cerchio si chiude. `beat()` = battito attuale della musica. Ritorna 0-1. */
   async dance(beat, onHit) {
     const root = $('dance'), KEYS = [['ArrowUp', 'KeyW', '↑'], ['ArrowLeft', 'KeyA', '←'], ['ArrowDown', 'KeyS', '↓'], ['ArrowRight', 'KeyD', '→']], ring = root.querySelector('i'), sym = root.querySelector('b'), msg = root.querySelector('p');
