@@ -4,6 +4,8 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+## 0.6.0 · 2026-12-30
+
 ### New
 - A real shower at the motor: wade in the tank, splash with Q, soap with F, rinse with R. Clothes get wet and dry slowly, with live water sound.
 - Water at the motor with waves, foam and spray.
