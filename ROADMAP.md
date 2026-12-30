@@ -7,6 +7,7 @@ Updated with every push. `main` only holds playable versions.
 ## In progress
 
 - [ ] Meshlet pipeline, first step on WebGL: big meshes split into clusters culled per frustum, distance LOD for vegetation and buildings
+- [ ] Loose clothes: kurta, chadra, suit and chunni hang free from the body and move with the wind, the walk and the ride
 
 ## To do
 
@@ -59,7 +60,6 @@ Updated with every push. `main` only holds playable versions.
 ### World
 - [ ] More textures and more types of houses
 - [ ] Better watering movement, pedals that turn on the cycle
-- [ ] Loose clothes: kurta, chadra, suit and chunni hang free from the body and move with the wind, the walk and the ride
 - [ ] Clothes shop with more classic and western wear (jackets, sweaters, shawls)
 - [ ] Manja in the house, courtyards and at the motor: sit and sleep
 - [ ] Repair damaged walls and vehicles
