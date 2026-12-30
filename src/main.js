@@ -266,10 +266,19 @@ async function tying(on, style, color) {
   if (!('tie_dastar' in clipsKnown)) return; if (on) { setDastar(player, 'patka', color); player.play('tie_dastar', 0.3); g.tying = true; return; }
   g.tying = false; setDastar(player, style, color); player.actions.tie_dastar.time = 6.8; await new Promise(r => setTimeout(r, 2200)); player.play('idle', 0.4);
 }
+/** Baaj: asticella appuntita nel pugno destro, figlia dell'osso della mano, solo durante l'ultimo passo. */
+function baaj(on) {
+  const h = player.bone(/^hand_r$/); if (!h) return;
+  const o = kit.baaj ??= new THREE.Mesh(new THREE.ConeGeometry(0.0035, 0.25, 6).translate(0, 0.055, 0), new THREE.MeshStandardMaterial({ color: 0x9a9ea3, metalness: 0.8, roughness: 0.35 }));
+  if (!on) { o.removeFromParent(); return; }
+  const s = h.getWorldScale(v3).x, [fd, pn, k] = HOLD.r, d = new THREE.Vector3(...fd), n = new THREE.Vector3(...pn);   // offset come inFist, ma nello spazio dell'osso
+  o.scale.setScalar(1 / s); o.position.copy(d).multiplyScalar(0.083 * player.scale / s).addScaledVector(n, 0.03 * player.scale / s);
+  o.quaternion.setFromUnitVectors(UP, d.clone().cross(n).multiplyScalar(k).normalize()); h.add(o);
+}
 async function mirror() {
   if (who === 'f') return wardrobe();
   mode = 'mirror'; showBody(true); const sp = g.spots.mirror; player.pos.set(sp.x, 0, sp.z); player.root.rotation.y = sp.face; player.play('idle'); document.exitPointerLock?.();
-  const r = await ui.tieDastar({ style: save.style, color: save.color }, (s, c) => setDastar(player, s, c), k => audio.ui(k), tying);
+  const r = await ui.tieDastar({ style: save.style, color: save.color }, (s, c) => setDastar(player, s, c), k => audio.ui(k), tying, baaj);
   Object.assign(save, r); mode = 'walk'; showBody(!firstPerson); audio.ui("good"); if (!quests.emit('dastar')) g.persist();
 }
 async function bathe() {
@@ -289,7 +298,7 @@ function riding(dt) {
   const b = g.bike, busy = boarding || ui.talking || quests.busy; b.update(dt, busy ? { x: 0, y: 0, brake: true } : { x: axis('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'), y: axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), brake: keys.has('Space') });
   if (b.hit) crash(b.hit, 160);
   (b.seat ?? b.obj).getWorldPosition(seatPos); player.pos.copy(seatPos); player.pos.y -= SEAT_DROP; player.root.quaternion.copy(b.obj.quaternion); if (boarding && player.current?.startsWith('mount')) b.speed = 0;
-  if (!busy) { if (pressed.has('KeyE')) { if (Math.abs(b.speed) > 1) ui.toast(t(['Stop first.', 'ਪਹਿਲਾਂ ਰੁਕੋ।'])); else { const o = b.obj.worldToLocal(seatPos.clone()); return board('dismount_bike', () => stepOff(b, 0.5, o.z + 0.06)); } } if (pressed.has('KeyH')) audio.horn(); if (pressed.has('KeyN')) stereo(); }
+  if (!busy) { if (pressed.has('KeyE')) { if (Math.abs(b.speed) > 1) ui.toast(t(['Stop first.', 'ਪਹਿਲਾਂ ਰੁਕੋ।'])); else { const o = b.obj.worldToLocal(seatPos.clone()); return board('dismount_bike', () => stepOff(b, 0.5, o.z + 0.06)); } } if (pressed.has('KeyH')) audio.horn('bike'); if (pressed.has('KeyN')) stereo(); }
   ui.drive(`<b>${Math.round(Math.abs(b.speed) * 3.6)}</b> km/h`);
 }
 /** Urto di un mezzo: spinge gli oggetti, crepa o abbatte i muretti, ammacca la carrozzeria. */
@@ -448,7 +457,7 @@ function drive(dt) {
   const tool = tr.attached, near = !tool && tr.nearestTool(), kmh = Math.abs(tr.speed) * 3.6;
   if (!busy) {
     if (pressed.has('KeyE')) return dismount();
-    if (pressed.has('KeyH')) audio.horn(); if (pressed.has('KeyN')) stereo();
+    if (pressed.has('KeyH')) audio.horn('tractor'); if (pressed.has('KeyN')) stereo();
     if (pressed.has('KeyG')) { if (tool) { if (Math.abs(tr.speed) < 0.6) { tr.detach(); audio.click(); } } else if (near) { tr.attach(near); audio.click(); quests.emit(`attach:${near.name}`); } else ui.toast(t(['Reverse up to an implement first.', 'ਪਹਿਲਾਂ ਸੰਦ ਕੋਲ ਪਿੱਛੇ ਕਰੋ।'])); }
     if (pressed.has('KeyF') && tool && tool.name !== 'trolley') { tr.lowered = !tr.lowered; audio.click(); }
   }

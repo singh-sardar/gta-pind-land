@@ -6,8 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Rename "salai" to "baaj" and hold a baaj while you use it
-- [ ] The car horn has no sound
+- [ ] Meshlet pipeline, first step on WebGL: big meshes split into clusters culled per frustum, distance LOD for vegetation and buildings
 
 ## To do
 
@@ -157,6 +156,8 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] The dastar step is called baaj, and you hold a baaj while you use it
+- [x] Vehicle horn you can hear: held two-tone, higher on the bike, deeper on the tractor
 - [x] Path recordings at the gurdwara loudspeakers: Japji Sahib, Rehras Sahib and Kirtan Sohila
 - [x] Day and night cycle: clock and day counter, amrit vela, sunrise, midday, evening and starry night, all saved; sleep on the manji until dawn
 - [x] Traffic engine: vehicles that drive on their own, with right of way, queues, bus stops, lighter or heavier by road, hour and season

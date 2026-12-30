@@ -4,6 +4,10 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+### Better
+- The horn can be heard: a held two-tone horn, higher on the bike and deeper on the tractor.
+- The last dastar step is now called baaj, and you hold a baaj while you neaten the folds.
+
 ## 0.5.1 · 2026-12-28
 
 ### Better

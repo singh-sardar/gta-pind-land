@@ -42,11 +42,11 @@ export const ui = {
   /** Scena di chatter.js: le battute, poi il finale della risposta scelta. */
   async chat({ lines, ends }) { const k = await this.say(lines); if (ends) await this.say(ends[k]); },
 
-  /** Minigioco della dastar. `preview(stile, colore)` aggiorna il modello. */
-  async tieDastar(current, preview, sound, tying) {
+  /** Minigioco della dastar. `preview(stile, colore)` aggiorna il modello; `baaj(on)` mette il baaj in mano all'ultimo passo. */
+  async tieDastar(current, preview, sound, tying, baaj) {
     const STYLES = [['dastar_patiala', ['Patiala Shahi', 'ਪਟਿਆਲਾ ਸ਼ਾਹੀ']], ['dastar_morni', ['Morni', 'ਮੋਰਨੀ']], ['dastar_vattan', ['Vattan wali', 'ਵੱਟਾਂ ਵਾਲੀ']], ['dastar_amritsari', ['Amritsari', 'ਅੰਮ੍ਰਿਤਸਰੀ']], ['dastar_dumalla', ['Dumalla', 'ਦੁਮਾਲਾ']], ['parna', ['Work parna', 'ਪਰਨਾ']], ['patka', ['Patka', 'ਪਟਕਾ']]];
     const COLORS = [['#7a1022', ['Maroon', 'ਮੈਰੂਨ']], ['#16264f', ['Navy', 'ਨੇਵੀ']], ['#f2b705', ['Basanti', 'ਬਸੰਤੀ']], ['#c8431b', ['Orange', 'ਸੰਤਰੀ']], ['#0f5a3c', ['Bottle green', 'ਬੋਤਲੀ ਹਰਾ']], ['#d6336c', ['Rani pink', 'ਰਾਣੀ ਗੁਲਾਬੀ']], ['#1b1b1d', ['Black', 'ਕਾਲਾ']], ['#f3efe6', ['White', 'ਚਿੱਟਾ']], ['#4c8fb8', ['Sky blue', 'ਅਸਮਾਨੀ']]];
-    const STEPS = [[['Pooni', 'ਪੂਣੀ'], ['Fold the cloth lengthwise, nice and tight.', 'ਕੱਪੜੇ ਦੀ ਲੰਬਾਈ ਵੱਲ ਕੱਸ ਕੇ ਤਹਿ ਲਾਓ।']], [['First larh', 'ਪਹਿਲਾ ਲੜ'], ['Start from the right and keep the tension.', 'ਸੱਜੇ ਪਾਸਿਓਂ ਸ਼ੁਰੂ ਕਰੋ, ਖਿੱਚ ਬਣਾਈ ਰੱਖੋ।']], [['Second larh', 'ਦੂਜਾ ਲੜ'], ['One finger higher than the first.', 'ਪਹਿਲੇ ਤੋਂ ਇੱਕ ਉਂਗਲ ਉੱਤੇ।']], [['Third larh', 'ਤੀਜਾ ਲੜ'], ['Keep the point centred on the forehead.', 'ਮੱਥੇ ’ਤੇ ਨੋਕ ਵਿਚਕਾਰ ਰਹੇ।']], [['Salai', 'ਸਲਾਈ'], ['Neaten the folds and cover the crown.', 'ਪੇਚ ਸੁਆਰੋ ਤੇ ਸਿਰ ਉੱਤੋਂ ਢਕੋ।']]];
+    const STEPS = [[['Pooni', 'ਪੂਣੀ'], ['Fold the cloth lengthwise, nice and tight.', 'ਕੱਪੜੇ ਦੀ ਲੰਬਾਈ ਵੱਲ ਕੱਸ ਕੇ ਤਹਿ ਲਾਓ।']], [['First larh', 'ਪਹਿਲਾ ਲੜ'], ['Start from the right and keep the tension.', 'ਸੱਜੇ ਪਾਸਿਓਂ ਸ਼ੁਰੂ ਕਰੋ, ਖਿੱਚ ਬਣਾਈ ਰੱਖੋ।']], [['Second larh', 'ਦੂਜਾ ਲੜ'], ['One finger higher than the first.', 'ਪਹਿਲੇ ਤੋਂ ਇੱਕ ਉਂਗਲ ਉੱਤੇ।']], [['Third larh', 'ਤੀਜਾ ਲੜ'], ['Keep the point centred on the forehead.', 'ਮੱਥੇ ’ਤੇ ਨੋਕ ਵਿਚਕਾਰ ਰਹੇ।']], [['Baaj', 'ਬਾਜ'], ['Neaten the folds with the baaj and cover the crown.', 'ਪੇਚ ਸੁਆਰੋ ਤੇ ਸਿਰ ਉੱਤੋਂ ਢਕੋ।']]];
     let { style, color } = current;
     const root = $('dastar'), go = $('d-go'); root.hidden = false; this.talking = true;
     const draw = () => {
@@ -62,7 +62,7 @@ export const ui = {
     tying?.(true, style, color); let clean = 0;
     for (let i = 0; i < STEPS.length; i++) {
       const [name, text] = STEPS[i], w = 0.24 - i * 0.025, z = 0.12 + Math.random() * (0.76 - w);
-      $('d-step').textContent = `${tr(name)}: ${tr(text)}`; $('d-zone').style.cssText = `left:${z * 100}%;width:${w * 100}%`;
+      baaj?.(i === STEPS.length - 1); $('d-step').textContent = `${tr(name)}: ${tr(text)}`; $('d-zone').style.cssText = `left:${z * 100}%;width:${w * 100}%`;
       let raf, p = 0; const t0 = performance.now();
       const tick = () => { p = 0.5 - 0.5 * Math.cos((performance.now() - t0) / 1000 * (2 + i * 0.35)); $('d-needle').style.left = `${p * 100}%`; raf = requestAnimationFrame(tick); }; tick();
       await new Promise(res => { const stop = () => { removeEventListener('keydown', key); res(); }, key = e => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); stop(); } }; addEventListener('keydown', key); go.onclick = stop; go.blur(); });
@@ -70,7 +70,7 @@ export const ui = {
       if (p >= z && p <= z + w) { clean++; sound('good'); } else { sound('bad'); $('d-step').textContent = tr(['Phir ton! A fold slipped, do this wrap again.', 'ਫਿਰ ਤੋਂ! ਪੇਚ ਖਿਸਕ ਗਿਆ, ਇਹ ਲੜ ਦੁਬਾਰਾ।']); await wait(1100); i--; clean -= 0.5; }
       await wait(180);
     }
-    root.hidden = true; await tying?.(false, style, color); await wait(60); this.talking = false;
+    baaj?.(false); root.hidden = true; await tying?.(false, style, color); await wait(60); this.talking = false;
     return { style, color, clean };
   },
 
