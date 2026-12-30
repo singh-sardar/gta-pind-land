@@ -6,7 +6,12 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-Nothing right now.
+- [ ] Kheti missions: ploughing, sowing, night watering, fertiliser, harvest, mandi
+- [ ] Field map while you farm: only the field, the percent covered, robot vacuum style view of where to go and what is done, with checkpoints
+- [ ] More realistic soil when you work the fields: tilled, workable, ready to sow (ask a game dev expert agent how)
+- [ ] Vehicles in a khet damage the crop, and handle differently by soil and by how wet it is
+- [ ] Grass and crop eaten by cows and other animals visibly disappear
+- [ ] Mission: kaddu time
 
 ## To do
 
@@ -28,7 +33,6 @@ Nothing right now.
 - [ ] Famous Punjabi memes recreated as funny scenes with NPCs around the pind, without real people's faces
 - [ ] Many more missions and much more dialogue, in the style of the existing ones
 - [ ] Pooni mission: stretch and fold the pagg cloth with a partner
-- [ ] Kheti missions: ploughing, sowing, night watering, fertiliser, harvest, mandi
 - [ ] Chaa time: make tea and drink it together
 - [ ] Lunch with typical food: makki di roti, sarson da saag, lassi, gur, achar
 - [ ] Missions at the places: dairy, gur, dhaba, school
@@ -99,14 +103,9 @@ Nothing right now.
 ### Kheti and the khet
 - [ ] Different kinds of kheti and different mandis depending on the season
 - [ ] At least 10 crops to grow, each with its own way of farming
-- [ ] More realistic soil when you work the fields: tilled, workable, ready to sow (ask a game dev expert agent how)
 - [ ] Dust, work and mud in the field look more realistic
-- [ ] Field map while you farm: only the field, the percent covered, robot vacuum style view of where to go and what is done, with checkpoints
 - [ ] When the khet is sown, birds like gulls come to eat the worms
 - [ ] Sometimes the tractor gets stuck (fasna) in the khet
-- [ ] Vehicles in a khet damage the crop, and handle differently by soil and by how wet it is
-- [ ] Grass and crop eaten by cows and other animals visibly disappear
-- [ ] Mission: kaddu time
 
 ### Physics and collisions
 - [ ] Vehicles get damaged and can break down when they crash into things
