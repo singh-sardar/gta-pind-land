@@ -6,7 +6,8 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-Nothing right now.
+- [ ] Rename "salai" to "baaj" and hold a baaj while you use it
+- [ ] The car horn has no sound
 
 ## To do
 
@@ -71,10 +72,8 @@ Nothing right now.
 
 ### Fixes from playing
 - [ ] The manja in your kothi sticks into the wall, and you sit in the middle of it: sit on its side, like on a real manja
-- [ ] Rename "silai" to "baaj" and hold a baaj while you use it
 - [ ] When you tie a dastar, parna and the like, the cloth is in your hands during the movements
 - [ ] Kahi: hold it in your hands while you use it in the khet; it pops in and out while you walk around the khet, and the prompt says "dig"
-- [ ] The car horn has no sound
 - [ ] NPCs change clothes when you come close: they should not
 - [ ] Trees and plants load only when you are already near: load them earlier
 - [ ] The rope of Rani and the other animals is held in your hand, not tied to your back, and has a set length
