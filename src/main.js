@@ -13,6 +13,7 @@ import { createVillage, floorAt } from './village.js';
 import { addBox, collide, clearDistance, inFront, movers } from './physics.js';
 import { Things, dent, undent } from './things.js';
 import { Actor, HOLD, Player, registerClips, setDastar, dress } from './actors.js';
+import { CLOTHES, buy, price, stall } from './shop.js';
 import { Tractor } from './tractor.js';
 import { Bike } from './bike.js';
 import { Explore } from './explore.js';
@@ -22,7 +23,8 @@ import { Spar } from './spar.js';
 import { Gatka } from './gatka.js';
 import { Langar } from './langar.js';
 import { TrafficView } from './traffic.js';
-import { Farm, FIELD, cropHealth } from './farm.js';
+import { Farm, FIELD, Khala, cropHealth } from './farm.js';
+import { createKhala } from './khala.js';
 import { toWorld, PLACES, POND, fieldAt, plots, props, spots } from './layout.js';
 import { Quests, CHATTER, NAMES, steps } from './quests.js';
 import { story } from './story.js';
@@ -105,9 +107,9 @@ const axis = (a, b, c, d) => (keys.has(a) || keys.has(b) ? 1 : 0) - (keys.has(c)
 
 /* ---- Stato del gioco ---- */
 const g = {
-  save, dt: 0, farm: new Farm(save.cells), front: save.front, npc: {}, outage: 0, lassi: 1,
+  save, dt: 0, farm: new Farm(save.cells), khala: new Khala(), npc: {}, outage: 0, lassi: 1,
   fieldChanged() { ground.updateField(); crops.dirty = true; },
-  persist() { Object.assign(save, { step: quests.i, cells: [...g.farm.cells], front: g.front, health: g.health, at: mode === 'walk' ? [player.pos.x, player.pos.z] : save.at }); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { ui.toast(t(['Could not save: browser storage is full', 'ਸੇਵ ਨਹੀਂ ਹੋਇਆ: ਬ੍ਰਾਊਜ਼ਰ ਦੀ ਥਾਂ ਭਰ ਗਈ'])); } },
+  persist() { Object.assign(save, { step: quests.i, cells: [...g.farm.cells], health: g.health, at: mode === 'walk' ? [player.pos.x, player.pos.z] : save.at }); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { ui.toast(t(['Could not save: browser storage is full', 'ਸੇਵ ਨਹੀਂ ਹੋਇਆ: ਬ੍ਰਾਊਜ਼ਰ ਦੀ ਥਾਂ ਭਰ ਗਈ'])); } },
   cropsChanged(f) { canopy.recrop(f); crops.dirty = true; },
   health: save.health, evening: 0,
   refreshStats() { ui.stats(`${t(['Day', 'ਦਿਨ'])} ${save.day}, ${hhmm(save.clock)} · ${t(SEASONS[save.season])} · ${t(KINDS[weather.kind].name)}` + (save.trust ? ` · ${t(['Trust', 'ਭਰੋਸਾ'])} ${save.trust}` : ''), save.money); },
@@ -118,13 +120,13 @@ const g = {
   quiet: text => ui.fade(t(text), null, 3200),
   setSeason(s) { save.season = s; crops.season = s; crops.dirty = true; canopy.set(...CANOPY[s]); weather.setSeason(s); sky.uLodge.value = 0; g.refreshStats(); return applyMood(s); },
   async sleepTo(s, text) { await ui.fade(t(text), async () => { await g.setSeason(s); save.clock = 6; save.day++; if (s === 0) g.health = 1; if (s === 1) g.farm.clear('water'), g.farm.fillAll('water'); g.fieldChanged(); }, 2600); },
-  setPump(v) { g.pump = v; village.setPump(v); village.setKhaal(v || g.front > 0); },
+  setPump(v) { g.pump = v; village.setPump(v); },
   carryLassi(v) { g.carrying = v; player.holdArm(v); g.lassi = 1; glass.visible = v; ui.spill(v ? 1 : null); },
   async dance() { const p = PLACES.shamiana; player.pos.set(p.x, 0, p.z + 2.2); player.root.rotation.y = 0; yaw = Math.PI; pitch = 0.12; vel = 0; mode = 'dance'; showBody(true); player.play('bhangra'); let n = 0; const k = await ui.dance(() => audio.beat, hit => { if (hit) audio.ui('good'); n++; const s = ['bhangra', 'bhangra_b', 'bhangra_c', 'bhangra_d', 'bhangra_e'].filter(x => x in clipsKnown); player.play(s[(n >> 1) % s.length], 0.3); }); mode = 'walk'; player.play(null); showBody(!firstPerson); return k; },
   loadTrolley(v) { if (g.tractor.grain) g.tractor.grain.visible = v; },
   rani(mode) { g.cow.mode = mode; const p = mode === 'field' ? PLACES.mustard : mode === 'home' ? g.spots.shed : null; if (p) { g.cow.pos.set(p.x, 0, p.z); g.cow.obj.rotation.y = mode === 'home' ? g.spots.shedAngle : 1; } rope.visible = mode === 'lead'; },
 };
-let weather, crowd, estate, wedding, ground, canopy, crops, forest, village, player, quests, glass, rope, mode = 'walk';
+let khalaView, weather, crowd, estate, wedding, ground, canopy, crops, forest, village, player, quests, glass, rope, mode = 'walk';
 const skies = {};
 let moodId = 0, mood = null;
 const GREY = new THREE.Color(0.42, 0.45, 0.48), FOG_W = new THREE.Color(0.6, 0.63, 0.66), DUST = new THREE.Color(0.62, 0.45, 0.27), NIGHT = new THREE.Color(0.03, 0.03, 0.055), WARM = new THREE.Color(1, 0.62, 0.35), tmpC = new THREE.Color();
@@ -207,6 +209,7 @@ const interactions = [
   talk('bebe'), talk('bapu'), talk('yaar'), talk('arhtiya'), talk('taya'), talk('chacha'), talk('bibi'),
   { at: () => g.spots.mirror, r: 1.7, label: who === 'f' ? ['Get ready', 'ਤਿਆਰ ਹੋਵੋ'] : ['Tie your dastar', 'ਦਸਤਾਰ ਸਜਾਓ'], act: mirror },
   { at: () => g.spots.almirah, r: 1.4, label: ['Change clothes', 'ਕੱਪੜੇ ਬਦਲੋ'], act: wardrobe },
+  { at: CLOTH_SHOP, r: 1.6, label: ['Clothes shop: winter wear', 'ਕੱਪੜਿਆਂ ਦੀ ਹੱਟੀ: ਸਿਆਲ ਦੇ ਕੱਪੜੇ'], when: () => save.clock > 7 && save.clock < 20, act: clothShop },
   { at: () => g.spots.starter, r: 1.7, label: () => g.pump ? t(['Switch the motor off', 'ਮੋਟਰ ਬੰਦ ਕਰੋ']) : t(['Start the motor', 'ਮੋਟਰ ਚਲਾਓ']), act() { audio.click(); if (quests.emit('starter')) return; if (g.outage > 0) return ui.toast(t(['Batti nahi haigi. No power.', 'ਬੱਤੀ ਨਹੀਂ ਹੈਗੀ।'])); if (quests.step.filling) return ui.toast(t(['Wait, the field isn’t full yet.', 'ਰੁਕ, ਖੇਤ ਹਾਲੇ ਭਰਿਆ ਨਹੀਂ।'])); g.setPump(!g.pump); } },
   { at: () => g.spots.tank, r: 2.6, label: ['Bathe at the motor', 'ਮੋਟਰ ’ਤੇ ਨਹਾਓ'], act: bathe },
   { at: () => g.spots.bed, r: 1.8, label: ['Sleep on the manji', 'ਮੰਜੀ ’ਤੇ ਸੌਂਵੋ'], when: () => quests.step.on === 'sleep' && !night(), act: () => quests.emit('sleep') },
@@ -247,13 +250,24 @@ function drinkTea(q) {
 }
 let target = null;
 const OUTFITS = who === 'f' ? [['outfit_suit', ['Punjabi suit', 'ਪੰਜਾਬੀ ਸੂਟ']], ['outfit_phulkari', ['Phulkari', 'ਫੁਲਕਾਰੀ']]] : [['outfit_kurta', ['Kurta pajama', 'ਕੁੜਤਾ ਪਜਾਮਾ']], ['outfit_waistcoat', ['Kurta and waistcoat', 'ਕੁੜਤਾ ਤੇ ਜਾਕਟ']], ['outfit_chadra', ['Kurta chadra', 'ਕੁੜਤਾ ਚਾਦਰਾ']], ['outfit_shirt', ['Shirt and jeans', 'ਕਮੀਜ਼ ਤੇ ਜੀਨਜ਼']]];
-const wear = (o, c) => dress(player, OUTFITS.some(([k]) => k === o) ? o : OUTFITS[0][0], c);
+/** Vestiti della almirah: quelli di casa più quelli comprati alla hatti. */
+const outfits = () => [...OUTFITS, ...CLOTHES[who].filter(c => save.wardrobe?.includes(c.k)).map(c => [c.k, c.name])];
+const wear = (o, c) => dress(player, outfits().some(([k]) => k === o) ? o : OUTFITS[0][0], c);
+/** Hatti dei vestiti accanto alla dukaan: si prova davanti al banco, si paga, poi si indossa dalla almirah. */
+const CLOTH_SHOP = () => toWorld(PLACES.shop, -3.4, 2.1);
+async function clothShop() {
+  g.dressing = true; mode = 'mirror'; showBody(true); const sp = CLOTH_SHOP(); player.pos.set(sp.x, 0, sp.z); player.root.rotation.y = stance = -Math.PI / 2 + ((PLACES.shop.rot ?? 0) - 3) * Math.PI / 2; player.play('idle'); document.exitPointerLock?.();
+  const cost = c => price(c, save.season), own = c => !!save.wardrobe?.includes(c.k);
+  await ui.shop(CLOTHES[who], cost, own, k => dress(player, k), c => { const r = buy(save, c); g.refreshStats(); audio.ui(r === 'ok' ? 'good' : 'bad');
+    return r === 'ok' ? ['Packed in newspaper and paid. It is waiting at your almirah.', 'ਅਖ਼ਬਾਰ ’ਚ ਲਪੇਟ ਕੇ ਪੈਸੇ ਦੇ ਦਿੱਤੇ। ਅਲਮਾਰੀ ’ਚ ਪਿਆ ਮਿਲੂ।'] : r === 'poor' ? ['Not enough money. Shopkeeper: “Come back after the harvest.”', 'ਪੈਸੇ ਪੂਰੇ ਨਹੀਂ। ਦੁਕਾਨਦਾਰ: “ਫ਼ਸਲ ਤੋਂ ਬਾਅਦ ਆਈਂ।”'] : ['Already yours.', 'ਪਹਿਲਾਂ ਹੀ ਤੁਹਾਡਾ।']; });
+  wear(save.outfit, save.cloth); mode = 'walk'; g.dressing = false; showBody(!firstPerson); g.persist();
+}
 /** Colore della chunni sul capo (col completo punjabi; la phulkari copre già la testa). */
 const drape = c => c && player.body.traverse(o => { if (o.isMesh && o.material.name === 'cloth_chunni') o.material.color.set(c); });
 async function wardrobe() {
   g.dressing = true;
   mode = 'mirror'; showBody(true); const sp = g.spots.mirror; player.pos.set(sp.x, 0, sp.z); player.root.rotation.y = sp.face; player.play('idle'); document.exitPointerLock?.();
-  Object.assign(save, await ui.wardrobe({ outfit: OUTFITS.some(([k]) => k === save.outfit) ? save.outfit : OUTFITS[0][0], cloth: save.cloth }, OUTFITS, wear));
+  Object.assign(save, await ui.wardrobe({ outfit: outfits().some(([k]) => k === save.outfit) ? save.outfit : OUTFITS[0][0], cloth: save.cloth }, outfits(), wear));
   if (who === 'f' && save.outfit !== 'outfit_phulkari') {
     save.chunni = (await ui.wardrobe({ outfit: 'chunni', cloth: save.chunni ?? '#c4517a' }, [['chunni', ['Chunni', 'ਚੁੰਨੀ']]], (o, c) => drape(c), ['Set your chunni', 'ਚੁੰਨੀ ਸੰਵਾਰੋ'])).cloth;
     if ('tie_dastar' in clipsKnown) { player.play('tie_dastar', 0.3); await new Promise(r => setTimeout(r, 2600)); player.play('idle', 0.5); }   // le mani sistemano il velo sul capo
@@ -368,15 +382,16 @@ function paceSpeed(dt) {   // velocità media nel fotogramma, dalla curva a 30 f
 /** Colpi dell'attrezzo a tempo con la clip: vero quando passa da uno dei momenti dati. */
 let stroke = 0;
 function struck(name, times) { const a = player.actions[name]; if (player.current !== name || !a) return true; const t = a.time, was = stroke; stroke = t; return times.some(m => was < m && t >= m || t < was && (m <= t || m > was)); }
-let handJob = 'till';                                             // a mano: prima si zappa, quando lì è finito si semina
+/** Lavoro a mano davanti ai piedi: si zappa, poi si semina, poi con la kahi si fa la strada all'acqua. Deciso dalla cella, non da uno stato che salta. */
+const handJob = (x, z) => !g.farm.has('till', x, z) ? 'till' : !g.farm.has('sow', x, z) ? 'sow' : 'khala';
 let vel = 0, footDown = 0, vy = 0, air = false, slowWalk = false, stance = 0;
 function walk(dt) {
   still = Math.max(0, still - dt); const busy = ui.talking || quests.busy || still > 0, p = player.pos, rot = player.root.rotation;
   if (sitting) { if (axis('KeyW', 'KeyA', 'KeyS', 'KeyD') || keys.has('KeyD') || keys.has('KeyS') || pressed.has('KeyE') || pressed.has('Space')) { sitting = false; pressed.clear(); const r = rot.y; if ('stand_up' in clipsKnown) { g.hold(1.27, 'stand_up'); after(1.2, () => { p.x += Math.sin(r) * 0.38; p.z += Math.cos(r) * 0.38; act = still = 0; player.play(null, 0); }); } else player.play(null, 0.3); return; } else { player.locomote(0, 0, 0, 0, 0, dt); return; } }
   if (pressed.has('KeyC')) { slowWalk = !slowWalk; ui.toast(slowWalk ? t(['Walking', 'ਤੁਰ ਰਿਹਾ']) : t(['Jogging', 'ਤੇਜ਼ ਤੁਰ ਰਿਹਾ']), 1200); }
   const f = busy ? 0 : axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), s = busy ? 0 : axis('KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft');
-  const ahead = [p.x + Math.sin(rot.y) * 0.8, p.z + Math.cos(rot.y) * 0.8], job = save.season === 2 ? 'cut' : save.season === 0 ? handJob : null;
-  const cutting = job && keys.has('KeyE') && !busy && !target && !held && g.farm.index(p.x, p.z) >= 0 && (job === 'sow' || !(f || s)), calm = slowWalk || (job && keys.has('KeyE')) || g.carrying || g.leading || held?.k.m > 12 || crouch || dist(g.spots.gurdwara) < 12;
+  const ahead = [p.x + Math.sin(rot.y) * 0.8, p.z + Math.cos(rot.y) * 0.8], job = save.season === 2 ? 'cut' : save.season === 0 ? handJob(...ahead) : null, raise = job === 'khala' && keys.has('KeyR');
+  const working = job && (keys.has('KeyE') || raise) && !busy && !target && !held && g.farm.index(p.x, p.z) >= 0, cutting = working && (job === 'sow' || !(f || s)), calm = slowWalk || working || g.carrying || g.leading || held?.k.m > 12 || crouch || dist(g.spots.gurdwara) < 12;
   const sprint = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && !cutting && !held && !crouch && dist(g.spots.gurdwara) >= 12;
   let off = 0, goal = f || s ? (cutting ? 1.25 : act > 0.1 && !held ? 0.5 : crouch ? 0.72 : sprint ? 5 : calm ? 1.4 : 3) : 0, turn = 0;
   const before = vel, r0 = rot.y;
@@ -404,10 +419,10 @@ function walk(dt) {
   const fl = floorAt(p.x, p.z, p.y);
   if (!air && !busy && !g.carrying && !cutting && !crouch && !held && pressed.has('Space')) { vy = 3.7; air = true; player.play('jump', 0.08); player.speed(0.68); }
   if (air || p.y > fl + 0.45) { air = true; vy -= 11.5 * dt; p.y += vy * dt; if (p.y <= fl) { p.y = fl; player.land = Math.min(1, -vy / 5); air = false; vy = 0; if (vel < 1 && 'jump_land' in clipsKnown) { act = 0.35; player.play('jump_land', 0.08); } else player.play(null, 0.16); audio.step(true, ground.surfaceAt(p.x, p.z)); } } else p.y = THREE.MathUtils.damp(p.y, fl, 13, dt);
-  tool(cutting && job !== 'sow' ? { cut: 'daati', till: 'kahi' }[job] : null);
+  tool(working && job !== 'sow' ? (job === 'cut' ? 'daati' : 'kahi') : null);   // l'attrezzo resta in mano anche fra un passo e l'altro
   if (cutting) {
-    player.play(clip(...{ cut: ['reap', 'work'], sow: [vel > 0.4 ? 'sow_walk' : 'sow_throw', 'sow_throw', 'work'], till: ['dig', 'hoe', 'work'] }[job])); player.speed(job === 'till' ? 1.45 : job === 'cut' ? 1.5 : player.current === 'sow_walk' ? vel / 1.386 : 1.3);
-    if (struck(player.current, job === 'sow' ? [clipsKnown[player.current]?.marks?.throw ?? 0.8] : job === 'till' ? [clipsKnown.dig?.marks?.strike ?? 0] : [clipsKnown.reap?.marks?.cut_1 ?? 0, clipsKnown.reap?.marks?.cut_2 ?? 0.75])) { if (job === 'sow') g.things.scatter(inFist(fist('r'), 0.03), player.root.rotation.y); if (g.farm.work(job, ...ahead, job === 'till' ? 1.1 : job === 'cut' ? 1.7 : 1.9)) { job === 'till' ? audio.hit(210, 0.8, 0.3, 0.14) : audio.swish(); g.fieldChanged(); } else if (save.season === 0) handJob = job === 'till' ? 'sow' : 'till'; }
+    player.play(clip(...{ cut: ['reap', 'work'], sow: [vel > 0.4 ? 'sow_walk' : 'sow_throw', 'sow_throw', 'work'], till: ['dig', 'hoe', 'work'], khala: ['dig', 'hoe', 'work'] }[job])); player.speed(job === 'till' || job === 'khala' ? 1.45 : job === 'cut' ? 1.5 : player.current === 'sow_walk' ? vel / 1.386 : 1.3);
+    if (struck(player.current, job === 'sow' ? [clipsKnown[player.current]?.marks?.throw ?? 0.8] : job === 'till' || job === 'khala' ? [clipsKnown.dig?.marks?.strike ?? 0] : [clipsKnown.reap?.marks?.cut_1 ?? 0, clipsKnown.reap?.marks?.cut_2 ?? 0.75])) { if (job === 'sow') g.things.scatter(inFist(fist('r'), 0.03), player.root.rotation.y); if (job === 'khala') { if (g.khala.shape(...ahead, raise)) audio.hit(raise ? 160 : 210, 0.7, 0.3, 0.14); } else if (g.farm.work(job, ...ahead, job === 'till' ? 1.1 : job === 'cut' ? 1.7 : 1.9)) { job === 'till' ? audio.hit(210, 0.8, 0.3, 0.14) : audio.swish(); g.fieldChanged(); } }
   } else if (!air && act <= 0) player.play(pace ? pace.name : turning ? (turning > 0 ? 'turn_l' : 'turn_r') : phoneOut && vel < 0.3 ? 'phone' : crouch ? clip(vel > 0.2 ? 'crouch_walk' : 'squat', 'crouch_idle') ?? null : held ? clip(vel > 0.2 ? 'carry_walk' : 'carry') ?? null : null); if (held && act <= 0) player.speed(vel > 0.2 ? vel / 1.386 : 1); if (player.current === 'crouch_walk') player.speed(vel / 0.724); if (turning) player.speed(3);
   const lookY = Math.atan2(Math.sin(yaw - rot.y), Math.cos(yaw - rot.y)); player.locomote(vel, turn, (vel - before) / Math.max(dt, 1e-3), lookY, pitch - 0.1, dt);
   const foot = Math.floor(player.phase * 2); if (foot !== footDown && vel > 0.4 && !air) audio.step(vel > 3.2, ground.surfaceAt(p.x, p.z)); footDown = foot;
@@ -437,17 +452,24 @@ function gripTool() {
     sheaf.visible = true; sheaf.scale.setScalar(0.75); sheaf.position.copy(inFist(fist('l'), 0.01)); sheaf.rotation.set(0.35, player.root.rotation.y, 0, 'YXZ'); sheaf.position.y -= 0.15; sheaf.left = 6;
   } else if ((sheaf.left -= g.dt) > 0) { sheaf.rotation.set(Math.PI / 2, sheaf.rotation.y, 0, 'YXZ'); sheaf.position.y = player.pos.y + 0.05; } else sheaf.visible = false;   // poi lo posa a terra
   if (!g.tool || !hand) return; const o = kit[g.tool], a = player.root.rotation.y, r = fist('r');
-  if (g.tool === 'kahi') {   // il manico passa per i due pugni; la lama guarda chi zappa
+  if (g.tool === 'kahi' && /^(dig|hoe|work)$/.test(player.current)) {   // il manico passa per i due pugni; la lama guarda chi zappa
     hA.copy(inFist(r, 0.018)); hB.copy(inFist(fist('l'), 0.018)); gY.subVectors(hA, hB).normalize(); gZ.set(-Math.sin(a), 0, -Math.cos(a)); gX.crossVectors(gY, gZ).normalize(); gZ.crossVectors(gX, gY);
     o.quaternion.setFromRotationMatrix(gM.makeBasis(gX, gY, gZ)); o.position.copy(hA).addScaledVector(gY, -0.88);
-  } else {                   // daati: manico nel pugno destro, la lama esce dalla parte del pollice
-    gY.copy(r.ax); gX.copy(r.d); gX.addScaledVector(gY, -gX.dot(gY)).normalize(); gZ.crossVectors(gX, gY); o.quaternion.setFromRotationMatrix(gM.makeBasis(gX, gY, gZ)); o.position.copy(inFist(r, 0.016)).addScaledVector(gY, -0.055);
+  } else {                   // daati (e kahi portata fra un colpo e l'altro): manico nel pugno destro, la lama esce dalla parte del pollice
+    gY.copy(r.ax); gX.copy(r.d); gX.addScaledVector(gY, -gX.dot(gY)).normalize(); gZ.crossVectors(gX, gY); o.quaternion.setFromRotationMatrix(gM.makeBasis(gX, gY, gZ)); o.position.copy(inFist(r, 0.016)).addScaledVector(gY, g.tool === 'kahi' ? -0.55 : -0.055);
   }
 }
 /** Bicchiere nella destra: dritto finché sta in basso, poi segue il polso e si inclina alla bocca. */
 const UP = new THREE.Vector3(0, 1, 0), gQ = new THREE.Quaternion();
 function gripCup(o, follow) { const f = fist('r'); o.position.copy(inFist(f, 0.036)); gQ.setFromUnitVectors(UP, f.ax); o.quaternion.identity().slerp(gQ, follow); gY.copy(UP).applyQuaternion(o.quaternion); o.position.addScaledVector(gY, -0.075); }
 function shoveAside(c, dt) { const o = c?.ref; if (o?.thing && o.k.m < 30 && vel > 0.6) { const k = o.k.m * Math.min(1, dt * 12) * vel * 0.9; o.shove(Math.sin(stance) * k, 0, Math.cos(stance) * k); } }
+/** Irrigazione: la motor riempie il khaal, l'acqua va dove la kahi le apre la strada; le celle raggiunte restano bagnate. */
+function water(dt) {
+  g.khala.step(dt, g.pump ? 0.2 : 0);   // shortcut: 200 l/s, dieci volte una tubewell vera, così una kiara si riempie in mezzo minuto
+  if (g.khala.soak(g.farm)) ground.updateField();
+  if (!g.khala.hinted && g.farm.fraction('water') > 0.12) { g.khala.hinted = true; ui.toast(t(['The first kiara is filling. Close its nakka with the kahi (R) and cut the next one open (E).', 'ਪਹਿਲੀ ਕਿਆਰੀ ਭਰ ਰਹੀ। ਕਹੀ ਨਾਲ ਇਹਦਾ ਨੱਕਾ ਬੰਦ ਕਰੋ (R) ਤੇ ਅਗਲਾ ਵੱਢੋ (E)।']), 7000); }
+  if (g.khala.broke.length) { g.khala.broke.length = 0; audio.splash(); ui.toast(t(['A batt gave way! Water is leaking: raise it again with the kahi (R).', 'ਵੱਟ ਟੁੱਟ ਗਈ! ਪਾਣੀ ਨਿਕਲ ਰਿਹਾ: ਕਹੀ ਨਾਲ ਮੁੜ ਪਾਓ (R)।'])); }
+}
 const seatPos = new THREE.Vector3();
 function drive(dt) {
   const tr = g.tractor, busy = boarding || ui.talking || quests.busy;
@@ -542,17 +564,17 @@ function tick(dt) {
       if (!ui.talking && !quests.busy) for (const i of interactions) { if (i.when && !i.when()) continue; const d = dist(i.at()) / i.r; if (d < 1 && d < bd) { bd = d; target = i; } }
       const grab = !target && !held && g.things.reach(player.pos.x + Math.sin(player.root.rotation.y) * 0.5, player.pos.z + Math.cos(player.root.rotation.y) * 0.5);
       const inField = save.season !== 1 && g.farm.index(player.pos.x, player.pos.z) >= 0 && !target;
-      if (ui.talking || quests.busy || still > 0) ui.prompt(''); else if (sitting) ui.prompt('E', t(['Stand up', 'ਉੱਠੋ'])); else if (g.spar.on) ui.prompt(''); else if (held) ui.prompt('F', t(['Put down (click to throw)', 'ਰੱਖੋ (ਸੁੱਟਣ ਲਈ ਕਲਿੱਕ)'])); else if (grab && !inField) ui.prompt('F', t(['Pick up', 'ਚੁੱਕੋ'])); else ui.prompt('E', target ? (typeof target.label === 'function' ? target.label() : t(target.label)) : inField ? t(save.season === 2 ? ['Hold to reap with the daati', 'ਦਾਤੀ ਨਾਲ ਵੱਢਣ ਲਈ ਦੱਬੀ ਰੱਖੋ'] : ['Hold to dig with the kahi and sow by hand', 'ਕਹੀ ਨਾਲ ਪੁੱਟਣ ਤੇ ਛੱਟਾ ਦੇਣ ਲਈ ਦੱਬੀ ਰੱਖੋ']) : '');
+      if (ui.talking || quests.busy || still > 0) ui.prompt(''); else if (sitting) ui.prompt('E', t(['Stand up', 'ਉੱਠੋ'])); else if (g.spar.on) ui.prompt(''); else if (held) ui.prompt('F', t(['Put down (click to throw)', 'ਰੱਖੋ (ਸੁੱਟਣ ਲਈ ਕਲਿੱਕ)'])); else if (grab && !inField) ui.prompt('F', t(['Pick up', 'ਚੁੱਕੋ'])); else ui.prompt('E', target ? (typeof target.label === 'function' ? target.label() : t(target.label)) : inField ? t(save.season === 2 ? ['Hold to reap with the daati', 'ਦਾਤੀ ਨਾਲ ਵੱਢਣ ਲਈ ਦੱਬੀ ਰੱਖੋ'] : handJob(player.pos.x, player.pos.z) === 'khala' ? ['Hold: cut a batt or dig the khala with the kahi · R: raise a batt', 'ਦੱਬੀ ਰੱਖੋ: ਕਹੀ ਨਾਲ ਵੱਟ ਵੱਢੋ ਜਾਂ ਖਾਲ਼ ਪੁੱਟੋ · R: ਵੱਟ ਪਾਓ'] : ['Hold to dig with the kahi and sow by hand', 'ਕਹੀ ਨਾਲ ਪੁੱਟਣ ਤੇ ਛੱਟਾ ਦੇਣ ਲਈ ਦੱਬੀ ਰੱਖੋ']) : '');
       if (target && !sitting && still <= 0 && pressed.has('KeyE')) target.act();
     } else { ui.prompt(''); if (mode === 'drive') drive(dt); else g.tractor.update(dt, { x: 0, y: 0 }); if (onBike()) riding(dt); else g.bike.update(dt, { x: 0, y: 0 }); }
     g.spar.update(dt, g.blocking); g.gatka.update(dt, camera.position, pressed); g.traffic.update(dt, player.pos, camera, save.clock, save.season); g.langar.update(dt, camera.position, () => inFist(fist('r'), 0.012)); g.things.update(dt); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.solid ??= person(n); n.solid.x = n.pos.x; n.solid.z = n.pos.z; }
     runLater(dt); g.explore.update(dt, player.pos, g.tractor); if (pressed.has('KeyJ') && !ui.talking && !quests.busy) g.explore.journal();
     if (mode === 'bath') { bathing -= dt; if (Math.random() < dt * 1.4) audio.splash(); if (bathing <= 0) { bathing = 0; mode = 'walk'; showBody(!firstPerson); player.pos.copy(g.before); player.play('idle'); ui.toast(t(['Fresh as a morning field.', 'ਤਾਜ਼ਾ-ਤਾਜ਼ਾ!'])); } }
-    if (g.pump && g.farm.fraction('sow') > 0.5 && save.season === 0) { g.front += dt * 0.62; if (g.farm.flood(g.front)) ground.updateField(); }
+    if (save.season !== 2 && (g.pump || g.khala.volume() > 0.01)) water(dt);
     g.leading = g.cow.mode === 'lead'; if (g.leading) leadCow(dt); wedding.update(dt);
     quests.update();
   }
-  player.update(dt); if (mode !== 'walk') tool(null); gripTool(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.face(player.pos.x, player.pos.z, Math.min(1, dt * 3)); } n.root.visible = d < 130; }
+  player.update(dt); if (mode !== 'walk') tool(null); gripTool(); khalaView.update(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.face(player.pos.x, player.pos.z, Math.min(1, dt * 3)); } n.root.visible = d < 130; }
   crowd.update(dt, player.pos, camera, w.rain); wedding.animate(dt, camera);
   herd.update(dt, playing ? player.pos : null, camera, w);
   for (const q of TEA) if (q.hand && hand) gripCup(q.cup, THREE.MathUtils.smoothstep(hand.getWorldPosition(v3).y - player.pos.y, 1.05, 1.35));
@@ -612,7 +634,7 @@ async function init() {
   const [clips, colliders, anims] = await Promise.all([loadModels(['buildings', 'props', 'trees', 'crops', 'vehicles', 'traffic', 'animals', 'people', 'places', 'dastars', 'anims']), fetch('models/buildings-colliders.json').then(r => r.json()).catch(() => ({})), fetch('models/anims.json').then(r => r.json()).catch(() => ({}))]);
  
   weather = new Weather(scene, audio); weather.onChange = k => { if (playing) ui.toast(t(KINDS[k].name)); g.refreshStats(); };
-  ground = await createGround(g.farm); village = createVillage(scene, colliders, camera); estate = new Estate(scene, g); canopy = createCanopy(); scene.add(ground.group, canopy.mesh);
+  ground = await createGround(g.farm); khalaView = createKhala(scene, ground.group.children[0].material, g.khala); village = createVillage(scene, colliders, camera); estate = new Estate(scene, g); canopy = createCanopy(); scene.add(ground.group, canopy.mesh);
   forest = new Forest(scene); crops = new CropScatter(scene, g.farm, ground.grassAt);
   g.tractor = new Tractor(scene); g.things = new Things(scene); g.bike = new Bike(scene, 69.4, 35.4, 0.3); g.explore = new Explore(scene, g, colliders);
   const known = registerClips([...clips.people, ...clips.anims]); for (const k in anims) if (known[k]) known[k].root = anims[k].root, known[k].marks = anims[k].marks;   // curve di avanzamento e contatti
@@ -627,6 +649,7 @@ async function init() {
   npc('yaar', 'yaar', 88.6, 22.4, 2, 'talk').turns = true; npc('arhtiya', 'arhtiya', 24.6, 174.5, -1.4, 'idle').turns = true;
   npc('chacha', 'kisaan', 92.5, 29.2, 0.6, 'idle').turns = true; npc('bibi', 'chachi', 3.4, 31, -1.5, 'idle').turns = true;
   setTea({ ...hv(-7, 1.4), a: 0, price: 0 }, { ...toWorld(PLACES.shop, 2.2, 3.4), a: 0, price: 10 });
+  { const s = stall(), p = toWorld(PLACES.shop, -3.4, 1.1), a = ((3 - (PLACES.shop.rot ?? 0)) & 3) * Math.PI / 2 - Math.PI / 2; s.position.set(p.x, floorAt?.(p.x, p.z) ?? 0, p.z); s.rotation.y = a; scene.add(s); addBox(p.x, p.z, 1.7, 1.3, 1.9, a); }   // hatti dei vestiti
   clipsKnown = known; crowd = new Crowd(scene, known); g.spar = new Spar(scene, g); g.gatka = new Gatka(scene, g); g.langar = new Langar(scene, g); g.traffic = new TrafficView(scene, { audio, lamps: o => village.findLamps?.(o) }); interactions.push(...g.langar.actions(idleHands)); wedding = new Wedding(scene, g, known); village.findLamps(scene);
   herd = new Herd(clips.animals, scene); g.herd = herd; const an = (...a) => herd.add(...a);
   g.cow = an('buffalo', g.spots.shed.x, g.spots.shed.z, 0, true);

@@ -6,7 +6,6 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Watering: water flows in the khala from the source, along paths you shape with the kahi; build and repair the battan, a batt can break; realistic water
 - [ ] Clothes shop with more classic and western wear (jackets, sweaters, shawls)
 - [ ] Water at the motor with realistic waves
 - [ ] Shower at the motor done for real: movements, wet clothes, soap and other actions while you shower, real water sound
@@ -73,7 +72,6 @@ Updated with every push. `main` only holds playable versions.
 ### Fixes from playing
 - [ ] The manja in your kothi sticks into the wall, and you sit in the middle of it: sit on its side, like on a real manja
 - [ ] When you tie a dastar, parna and the like, the cloth is in your hands during the movements
-- [ ] Kahi: hold it in your hands while you use it in the khet; it pops in and out while you walk around the khet, and the prompt says "dig"
 - [ ] NPCs change clothes when you come close: they should not
 - [ ] Trees and plants load only when you are already near: load them earlier
 - [ ] The rope of Rani and the other animals is held in your hand, not tied to your back, and has a set length
@@ -153,6 +151,8 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Watering for real: water flows from the motor along the khaal into the kiara; cut nakka and dig khala with the kahi (E), raise and repair battan (R); a batt can break and leak
+- [x] The kahi stays in your hands while you work the khet, no more popping in and out
 - [x] Loose clothes: kurta, chadra, suit hem and chunni move with the wind, the walk and the ride, and stay out of the legs, for the player and the pind
 - [x] Meshlet pipeline, first step on WebGL: trees, plants, walls and ground split into clusters drawn only when in view, smoother detail levels, plants visible from farther away (28–57% fewer triangles)
 - [x] The dastar step is called baaj, and you hold a baaj while you use it

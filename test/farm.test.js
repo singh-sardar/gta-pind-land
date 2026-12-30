@@ -20,8 +20,7 @@ test("l'acqua arriva ovunque e il raccolto pieno è YIELD_Q", () => {
   const f = new Farm();
   f.fillAll('till'); f.fillAll('sow');
   assert.equal(f.harvest(), YIELD_Q / 2);
-  f.flood(5); assert.ok(f.fraction('water') < 0.3);
-  f.flood(FIELD.h + 6); assert.equal(f.fraction('water'), 1);
+  f.fillAll('water');
   assert.equal(f.harvest(), YIELD_Q);
 });
 test('salva e ricarica', () => {
@@ -39,4 +38,27 @@ test('i terreni in vendita sono campi veri, distinti, con un prezzo', async () =
   const { plots } = await import('../src/layout.js');
   assert.equal(new Set(plots.map(p => p.field)).size, plots.length);
   for (const p of plots) assert.ok(p.price > 1000);
+});
+
+test('khala: acqua dal khaal alla prima kiara, le battan la tengono, la kahi apre il nakka', async () => {
+  const { Khala, KH } = await import('../src/farm.js');
+  const k = new Khala(() => 1), f = new Farm(), at = (i, j) => k.d[j * KH.w + i];
+  for (let s = 0; s < 60 * 30; s++) k.tick(1 / 30, 0.2);
+  assert.ok(at(30, 2) > 0.03, 'il khaal porta acqua verso est');
+  assert.ok(at(10, 10) > 0.01, 'la prima kiara si allaga dal nakka aperto');
+  assert.equal(at(35, 10), 0, 'la batt tiene asciutta la kiara accanto');
+  const v = k.volume(); assert.ok(v > 0.2 * 60 * 0.9 && v <= 0.2 * 60 + 1e-3, `massa conservata (${v})`);   // meno quel poco che la terra beve
+  assert.ok(k.soak(f) > 0 && f.fraction('water') < 0.5);
+  const x = KH.x + 35.5 * KH.s, z = KH.z + 3.5 * KH.s;    // nakka davanti alla seconda kiara
+  for (let s = 0; s < 10; s++) k.shape(x, z, false);
+  for (let s = 0; s < 30 * 30; s++) k.tick(1 / 30, 0.2);
+  assert.ok(at(35, 10) > 0.01, 'aperto il nakka, l\'acqua entra anche lì');
+  for (let s = 0; s < 10; s++) k.shape(x, z, true);
+  assert.equal(k.b[3 * KH.w + 35], Math.fround(0.22), 'la batt si rifà fino in cima');
+});
+test('khala: una batt che sta per tracimare cede', async () => {
+  const { Khala } = await import('../src/farm.js');
+  const k = new Khala(() => 0);
+  for (let s = 0; s < 90 * 30; s++) k.tick(1 / 30, 0.3);
+  assert.ok(k.broke.length > 0);
 });

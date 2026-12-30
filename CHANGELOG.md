@@ -4,7 +4,11 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+### New
+- Watering for real: water flows from the motor along the khaal into each kiara. Cut a nakka or dig a khala with the kahi (E), raise and repair the battan (R). A batt can give way and leak.
+
 ### Better
+- The kahi stays in your hands while you work the khet.
 - Loose clothes: kurta, chadra, suit hem and chunni sway with the wind, the walk and the ride, for you and the people of the pind.
 - Faster rendering: trees, plants, walls and ground are split into clusters drawn only when in view, with smoother detail levels; plants appear from farther away.
 - The horn can be heard: a held two-tone horn, higher on the bike and deeper on the tractor.
