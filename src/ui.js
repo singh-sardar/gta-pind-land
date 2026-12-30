@@ -1,5 +1,6 @@
 import { roads, houses, PLACES, POND, WORLD } from './layout.js';
-import { FIELD } from './farm.js';
+import { FIELD, Farm } from './farm.js';
+import { LANE, DONE as LANE_DONE } from './fieldmap.js';
 import { t as tr, getLang } from './i18n.js';
 
 const $ = id => document.getElementById(id);
@@ -163,6 +164,27 @@ export const ui = {
   },
   trail(g, pts, w) { g.lineCap = g.lineJoin = 'round'; for (const [c, b] of [['#0b3a57', w + 2], ['#38b6ff', w]]) { g.strokeStyle = c; g.lineWidth = b; g.beginPath(); pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...p)); g.stroke(); } },
   arrow(g, heading) { g.rotate(Math.PI - heading); g.lineWidth = 1; g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.beginPath(); g.moveTo(0, -8); g.lineTo(5.5, 6); g.lineTo(0, 3); g.lineTo(-5.5, 6); g.closePath(); g.fill(); g.stroke(); },
+  /** Mappa del campo mentre si lavora (stato da fieldmap.js): celle fatte, righe avanti e indietro, checkpoint, strada fatta, giocatore. */
+  fieldMap(s, x, z, heading) {
+    const c = $('fieldmap'); c.hidden = !s; if (!s) return;
+    const g = c.getContext('2d'), k = 6, ox = 6, oy = 40, px = v => ox + (v - FIELD.x) * k, pz = v => oy + (v - FIELD.z) * k, ci = Farm.CH[s.ch];
+    const NAME = { till: ['Tilling', 'ਵਾਹੀ'], sow: ['Sowing', 'ਬਿਜਾਈ'], khala: ['Watering', 'ਪਾਣੀ ਲਾਉਣਾ'], cut: ['Reaping', 'ਵਾਢੀ'] }, DONE = { till: '#8a5a2e', sow: '#7fa043', water: '#3f8fb0', cut: '#e0c070' }[s.ch];
+    g.clearRect(0, 0, c.width, c.height); g.font = '600 15px "Avenir Next","Segoe UI","Gurmukhi MN",sans-serif'; g.fillStyle = '#fbf3e2'; g.textAlign = 'left';
+    g.fillText(tr(NAME[s.job]), 8, 18); g.textAlign = 'right'; g.fillStyle = '#f2b705'; g.fillText(`${Math.floor(s.pct * 100)}%`, c.width - 8, 18);
+    g.font = '12px "Avenir Next","Segoe UI","Gurmukhi MN",sans-serif'; g.fillStyle = 'rgba(251,243,226,.8)'; g.textAlign = 'left';
+    g.fillText(s.next ? `${tr(['Next row', 'ਅਗਲੀ ਕਤਾਰ'])} ${s.next.lane + 1}/${s.lanes.length} ${s.next.east ? '→' : '←'}` : tr(['Field done', 'ਖੇਤ ਪੂਰਾ']), 8, 33);
+    for (let j = 0; j < FIELD.h; j++) for (let i = 0; i < FIELD.w; i++) { g.fillStyle = s.cells[(j * FIELD.w + i) * 4 + ci] ? DONE : 'rgba(251,243,226,.13)'; g.fillRect(ox + i * k, oy + j * k, k - 0.6, k - 0.6); }
+    s.lanes.forEach((v, l) => {   // checkpoint di ogni riga all'inizio del suo verso: spunta se fatta, oro se è la prossima
+      const cx = l % 2 ? px(FIELD.x + FIELD.w) - 3 : px(FIELD.x) + 3, cy = pz(FIELD.z + (l + 0.5) * LANE), now = s.next?.lane === l;
+      if (v < LANE_DONE) { g.strokeStyle = now ? 'rgba(242,183,5,.7)' : 'rgba(251,243,226,.22)'; g.setLineDash([3, 3]); g.lineWidth = 1; g.beginPath(); g.moveTo(px(FIELD.x) + 6, cy); g.lineTo(px(FIELD.x + FIELD.w) - 6, cy); g.stroke(); g.setLineDash([]); }
+      g.fillStyle = v >= LANE_DONE ? '#4caf50' : now ? '#f2b705' : 'rgba(24,17,10,.8)'; g.strokeStyle = '#000'; g.beginPath(); g.arc(cx, cy, 4, 0, 7); g.fill(); g.stroke();
+      if (v >= LANE_DONE) { g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(cx - 2, cy); g.lineTo(cx - 0.5, cy + 1.6); g.lineTo(cx + 2.2, cy - 1.8); g.stroke(); }
+    });
+    g.save(); g.beginPath(); g.rect(ox, oy, FIELD.w * k, FIELD.h * k); g.clip();
+    if (s.trail.length > 1) { g.strokeStyle = 'rgba(56,182,255,.75)'; g.lineWidth = 1.6; g.lineJoin = 'round'; g.beginPath(); s.trail.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo'](px(a), pz(b))); g.stroke(); }
+    if (s.next) { g.strokeStyle = '#f2b705'; g.setLineDash([2, 3]); g.lineWidth = 1.2; g.beginPath(); g.moveTo(px(x), pz(z)); g.lineTo(px(s.next.x), pz(s.next.z)); g.stroke(); g.setLineDash([]); g.fillStyle = '#f2b705'; g.strokeStyle = '#000'; g.beginPath(); g.arc(px(s.next.x), pz(s.next.z), 4.5, 0, 7); g.fill(); g.stroke(); }
+    g.translate(px(x), pz(z)); g.scale(0.9, 0.9); this.arrow(g, heading); g.restore();
+  },
   map(x, z, heading, target, path) {
     const g = $('map').getContext('2d'), k = 1.05; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 190, 190); g.setTransform(k, 0, 0, k, 95 - x * k, 95 - z * k);
     g.drawImage(this._map, -WORLD / 2, -WORLD / 2, WORLD, WORLD); if (path) this.trail(g, path.pts, 3.4); g.setTransform(1, 0, 0, 1, 95, 95);

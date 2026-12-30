@@ -35,6 +35,7 @@ import { audio } from './audio.js';
 import { makeLather, SPOTS, reach, turn } from './motor.js';
 import { dry, wetCloth } from './cloth.js';
 import { ui } from './ui.js';
+import { FieldMap } from './fieldmap.js';
 import { settings, drawSettings } from './settings.js';
 import { drawSaves } from './saves.js';
 import { route } from './nav.js';
@@ -493,6 +494,7 @@ function walk(dt) {
   const fl = floorAt(p.x, p.z, p.y);
   if (!air && !busy && !g.carrying && !cutting && !crouch && !held && pressed.has('Space')) { vy = 3.7; air = true; player.play('jump', 0.08); player.speed(0.68); }
   if (air || p.y > fl + 0.45) { air = true; vy -= 11.5 * dt; p.y += vy * dt; if (p.y <= fl) { p.y = fl; player.land = Math.min(1, -vy / 5); air = false; vy = 0; if (vel < 1 && 'jump_land' in clipsKnown) { act = 0.35; player.play('jump_land', 0.08); } else player.play(null, 0.16); audio.step(true, ground.surfaceAt(p.x, p.z)); } } else p.y = THREE.MathUtils.damp(p.y, fl, 13, dt);
+  g.farming = working && job;
   tool(working && job !== 'sow' ? (job === 'cut' ? 'daati' : 'kahi') : null);   // l'attrezzo resta in mano anche fra un passo e l'altro
   if (cutting) {
     player.play(clip(...{ cut: ['reap', 'work'], sow: [vel > 0.4 ? 'sow_walk' : 'sow_throw', 'sow_throw', 'work'], till: ['dig', 'hoe', 'work'], khala: ['dig', 'hoe', 'work'] }[job])); player.speed(job === 'till' || job === 'khala' ? 1.45 : job === 'cut' ? 1.5 : player.current === 'sow_walk' ? vel / 1.386 : 1.3);
@@ -562,6 +564,7 @@ function drive(dt) {
     for (const o of [-0.8, 0, 0.8]) n += g.farm.work(kind, p.x + sx * o, p.z + sz * o, 0.85);
     if (n) g.fieldChanged();
   }
+  g.farming = tool && tr.lowered && tool.name !== 'trolley' && (tool.name === 'cultivator' ? 'till' : 'sow');
   const names = { cultivator: t(['Cultivator', 'ਹਲ਼']), seed_drill: t(['Seed drill', 'ਬਿਜਾਈ ਮਸ਼ੀਨ']), trolley: t(['Trolley', 'ਟਰਾਲੀ']) };
   ui.drive(`<b>${Math.round(kmh)}</b> km/h<br>${tool ? names[tool.name] + (tool.name === 'trolley' ? '' : tr.lowered ? t([', down', ', ਹੇਠਾਂ']) : t([', up (F)', ', ਉੱਪਰ (F)'])) : near ? names[near.name] + t([': press G', ': G ਦੱਬੋ']) : t(['No implement', 'ਕੋਈ ਸੰਦ ਨਹੀਂ'])}`);
 }
@@ -693,8 +696,9 @@ function hud(dt) {
     let x = (v3.x * 0.5 + 0.5) * innerWidth, y = (-v3.y * 0.5 + 0.5) * innerHeight; if (behind) { x = innerWidth - x; y = innerHeight - 90; }
     ui.marker(...(d < 2.6 || marked ? [null] : [THREE.MathUtils.clamp(x, 40, innerWidth - 40), THREE.MathUtils.clamp(y, 150, innerHeight - 90), d]));
   } else ui.marker(null);
-  if ((mapT -= dt) < 0) { mapT = 0.05; ui.map(p.x, p.z, heading(), at, path); }
+  if ((mapT -= dt) < 0) { mapT = 0.05; ui.map(p.x, p.z, heading(), at, path); const h = here(); ui.fieldMap(fieldMap.update(0.05, g.farm, (mode === 'walk' || mode === 'drive') && g.farming, h.x, h.z), h.x, h.z, heading()); }
 }
+const fieldMap = new FieldMap();
 let titleT = 0;
 function titleCamera(dt) { titleT += dt; const a = 0.4 + Math.sin(titleT * 0.05) * 0.12; camera.position.set(96 + Math.sin(titleT * 0.04) * 1.5, 1.75, 57); camera.lookAt(80 + a * 4, 2.6, 24); }
 
