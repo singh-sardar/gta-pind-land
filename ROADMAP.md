@@ -7,6 +7,7 @@ Updated with every push. `main` only holds playable versions.
 ## In progress
 
 - [ ] Loose clothes: kurta, chadra, suit and chunni hang free from the body and move with the wind, the walk and the ride
+- [ ] Watering: water flows in the khala from the source, along paths you shape with the kahi; build and repair the battan, a batt can break; realistic water
 
 ## To do
 
@@ -106,7 +107,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Field map while you farm: only the field, the percent covered, robot vacuum style view of where to go and what is done, with checkpoints
 - [ ] When the khet is sown, birds like gulls come to eat the worms
 - [ ] Sometimes the tractor gets stuck (fasna) in the khet
-- [ ] Watering: water flows in the khala from the source, along paths you shape with the kahi; build and repair the battan, a batt can break; realistic water
 - [ ] Vehicles in a khet damage the crop, and handle differently by soil and by how wet it is
 - [ ] Grass and crop eaten by cows and other animals visibly disappear
 - [ ] Mission: kaddu time
