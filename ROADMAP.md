@@ -7,6 +7,9 @@ Updated with every push. `main` only holds playable versions.
 ## In progress
 
 - [ ] Watering: water flows in the khala from the source, along paths you shape with the kahi; build and repair the battan, a batt can break; realistic water
+- [ ] Clothes shop with more classic and western wear (jackets, sweaters, shawls)
+- [ ] Water at the motor with realistic waves
+- [ ] Shower at the motor done for real: movements, wet clothes, soap and other actions while you shower, real water sound
 
 ## To do
 
@@ -59,7 +62,6 @@ Updated with every push. `main` only holds playable versions.
 ### World
 - [ ] More textures and more types of houses
 - [ ] Better watering movement, pedals that turn on the cycle
-- [ ] Clothes shop with more classic and western wear (jackets, sweaters, shawls)
 - [ ] Manja in the house, courtyards and at the motor: sit and sleep
 - [ ] Repair damaged walls and vehicles
 - [ ] Bigger pind: at least 3 times larger, with more mohallas, lanes, houses, fields and people, still smooth
@@ -122,10 +124,8 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 - [ ] Bodies have weight and volume, not a skeleton under empty skin
 - [ ] Realistic clothes and cloth everywhere in the game
 - [ ] Weather: more realistic
-- [ ] Water at the motor with realistic waves
 - [ ] The sun moves and the light changes through the day
 - [ ] Lightning
-- [ ] Shower at the motor done for real: movements, wet clothes, soap and other actions while you shower, real water sound
 - [ ] Free memory from what the game no longer needs, so it stays smooth
 
 ### Sound
