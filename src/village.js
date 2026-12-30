@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sky } from './weather.js';
+import { makeMotor } from './motor.js';
 import { heightAt } from './ground.js';
 import { addBox, addCircle, floorAt as floor } from './physics.js';
 import { model, spawn, photoMaterial } from './assets.js';
@@ -136,7 +137,7 @@ export function createVillage(scene, colliders, camera) {
   const foam = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(140 * 3), 3)), new THREE.PointsMaterial({ color: 0xffffff, size: 0.045, transparent: true, opacity: 0.75 }));
   foam.frustumCulled = false;
   jet.visible = foam.visible = false; scene.add(jet, foam);
-  const drops = Array.from({ length: 140 }, () => ({ t: Math.random() }));
+  const motor = makeMotor({ scene, camera, tank, jet, foam, pts });
 
   // Tutte le lampadine (lamp_glow) si accendono con il buio.
   const lamps = new Set();
@@ -146,7 +147,7 @@ export function createVillage(scene, colliders, camera) {
 
   let on = false, amp = 0;
   return {
-    tankCenter: level, findLamps,
+    tankCenter: level, findLamps, motor,
     setPump(v) { on = v; },
     setKhaal(v) { khaal.visible = v; },
     update(dt, t, rain, light) {
@@ -154,13 +155,7 @@ export function createVillage(scene, colliders, camera) {
       animated.forEach((x, i) => { x.offset.x += dt * (i === 2 ? 1.6 : i === 1 ? (on ? 0.35 : 0.02) : on ? 0.25 : 0.012); x.offset.y += dt * 0.015; });
       nehrMap.offset.y += dt * 0.35;
       amp += ((on ? 1 : 0) - amp) * Math.min(1, dt * 2);
-      jet.visible = foam.visible = amp > 0.05;
-      jet.scale.setScalar(1); jet.material.opacity = 0.82 * amp;
-      if (foam.visible) {
-        const p = foam.geometry.attributes.position, e = pts[10];
-        drops.forEach((d, i) => { d.t += dt * 2.2; if (d.t > 1 || !d.v) { d.t = 0; const a = Math.random() * 6.28, s = Math.random() * 0.8; d.v = [Math.cos(a) * s, 0.6 + Math.random() * 1.3, Math.sin(a) * s]; } p.setXYZ(i, e.x + d.v[0] * d.t * 0.5, e.y + d.v[1] * d.t * 0.5 - 1.3 * d.t * d.t * 0.5, e.z + d.v[2] * d.t * 0.5); });
-        p.needsUpdate = true;
-      }
+      jet.visible = amp > 0.05; jet.material.opacity = 0.82 * amp; motor.update(dt, amp);
       const w = sky.uWind.value; if (flag) flag.rotation.y = Math.sin(t * (0.7 + w * 0.5)) * (0.12 + 0.2 * w) + Math.sin(t * (2.3 + w)) * 0.06;
       for (const m of lamps) m.emissiveIntensity = 0.15 + sky.uLamp.value * 5;
     },

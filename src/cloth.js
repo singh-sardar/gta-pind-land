@@ -76,3 +76,35 @@ export function stepCloth(actor, dt) {
   const u = Math.hypot(V.x, V.z), f = Math.min(0.035, 0.004 * u) / Math.max(u, 1e-3);
   c.U.uSway.value.set(c.s.x, 0, c.s.z); c.U.uFlut.value.set(V.x * f, 0, V.z * f);
 }
+
+/*  Stoffa bagnata: più scura e più lucida (meno ruvida) in base a uWet = (sotto, sopra, linea dell'acqua nello spazio
+    di bind). Pelle e capelli diventano solo più lucidi. */
+const WET_DARK = [[/^(cloth_|zari|tex_cotton|dastar_|kadhai)/, 0.42], [/^hair/, 0.25], [/^skin_/, 0]];
+
+/** Asciugatura (0..1) in dt secondi reali (1 s = 1 minuto di gioco): pochi minuti al sole, di più di notte; la pioggia bagna. */
+export function dry(w, dt, sun = 1, wind = 0.3, rain = 0) {
+  if (rain > 0.1) return Math.min(1, w + rain * dt / 60);
+  return Math.max(0, w - dt / 300 * (0.4 + 0.8 * sun + 0.5 * Math.min(wind, 2)));
+}
+
+/** Applica la bagnatura ai materiali propri del personaggio: lo = sotto la linea dell'acqua, hi = sopra, line = altezza
+    dell'acqua rispetto al bacino (1 = al bacino). Gli hook si montano una volta per materiale, poi basta il uniform. */
+export function wetCloth(actor, lo, hi, line = 0.64) {
+  const W = actor.wetU ??= { value: new THREE.Vector2() }; W.value.set(lo, hi);
+  if (lo + hi <= 0) return;   // la visita costa poco (decine di nodi) e prende anche i vestiti appena cambiati
+  actor.root.traverse(o => {
+    if (!o.isMesh || o.material?.userData?.wet || !o.material?.isMeshStandardMaterial) return;
+    const k = WET_DARK.find(([re]) => re.test(o.material.name)); if (!k) return;
+    let split = -1e3; const sk = o.skeleton, i = sk?.bones.findIndex(b => b.name === 'pelvis') ?? -1;
+    if (i >= 0) split = M.copy(sk.boneInverses[i]).invert().elements[13] * line;   // fuori dallo scheletro (dastar): sempre "sopra"
+    const m = o.material, prev = m.onBeforeCompile, key = m.customProgramCacheKey(), sp = { value: split };
+    m.onBeforeCompile = (s, r) => {
+      prev.call(m, s, r); Object.assign(s.uniforms, { uWet: W, uWetSplit: sp });
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWetY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWetY = position.y;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uWet; uniform float uWetSplit; varying float vWetY; float wetK;')
+        .replace('#include <color_fragment>', `#include <color_fragment>\nwetK = mix(uWet.x, uWet.y, smoothstep(uWetSplit - .03, uWetSplit + .03, vWetY)); diffuseColor.rgb *= 1. - ${k[1].toFixed(2)}*wetK;`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, min(roughnessFactor, .3), wetK);');
+    };
+    m.customProgramCacheKey = () => key + '|wet'; m.userData.wet = true; m.needsUpdate = true;
+  });
+}

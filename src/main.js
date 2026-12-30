@@ -32,6 +32,8 @@ import { chat, persona } from './chatter.js';
 import { progress, drawProgress } from './progress.js';
 import { t, who, setLang, applyStatic } from './i18n.js';
 import { audio } from './audio.js';
+import { makeLather, SPOTS, reach, turn } from './motor.js';
+import { dry, wetCloth } from './cloth.js';
 import { ui } from './ui.js';
 import { settings, drawSettings } from './settings.js';
 import { drawSaves } from './saves.js';
@@ -173,7 +175,6 @@ function leadCow(dt) {
 
 /* ---- Interazioni (E) ---- */
 const dist = p => Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
-let bathing = 0;
 const onBike = () => mode === 'ride', vehicle = () => onBike() ? g.bike : g.tractor;
 /** Chiacchiera con chiunque: la memoria delle scene sentite sta nel salvataggio. */
 async function chatter(p) {
@@ -295,9 +296,82 @@ async function mirror() {
   const r = await ui.tieDastar({ style: save.style, color: save.color }, (s, c) => setDastar(player, s, c), k => audio.ui(k), tying, baaj);
   Object.assign(save, r); mode = 'walk'; showBody(!firstPerson); audio.ui("good"); if (!quests.emit('dastar')) g.persist();
 }
+/* ---- Bagno alla motor: si guada, si sta sotto il getto, schizzi, sapone, risciacquo; i vestiti si bagnano e asciugano ---- */
+const bath = { act: null, actT: 0, soap: SPOTS.map(() => 0), wet: [0, 0], slosh: 0, under: false, dur: { splash: 1.1, soap: 6, rinse: 3 } }; let lather = null;
+const kb = k => `<kbd style="padding:0 6px;margin-right:4px;border-radius:4px;background:#f3e6c8;color:#2a1c0c;font-weight:700">${k}</kbd>`;
 async function bathe() {
-  if (bathing) return; bathing = 6.5; mode = 'bath'; showBody(true); const c = village.tankCenter; g.before = player.pos.clone();
-  player.pos.set(c.x, Math.max(0, c.y - 0.62), c.z); player.root.rotation.y = -Math.PI / 2; vel = 0; player.play('sit'); audio.splash(); ui.toast(g.pump ? t(['Burrraah! Ice-cold, straight from the ground!', 'ਬੁਰਰਾਹ! ਠੰਢਾ ਠਾਰ ਪਾਣੀ!']) : t(['Ahh… sukoon.', 'ਆਹ… ਸਕੂਨ।']));
+  if (mode === 'bath') return; mode = 'bath'; pressed.delete('KeyE'); showBody(true); const c = village.tankCenter, i = village.motor.impact; g.before = player.pos.clone(); lather ??= makeLather(scene);
+  player.pos.set(c.x, Math.max(0, c.y - 0.62), c.z); player.root.rotation.y = Math.atan2(i.x - c.x, i.z - c.z); vel = 0; player.play(null); bath.act = null; audio.splash(); village.motor.ripple(c.x, c.z, 1);
+  ui.toast(g.pump ? t(['Burrraah! Ice-cold, straight from the ground!', 'ਬੁਰਰਾਹ! ਠੰਢਾ ਠਾਰ ਪਾਣੀ!']) : t(['Ahh… sukoon.', 'ਆਹ… ਸਕੂਨ।']));
+}
+function leaveBath() {
+  mode = 'walk'; bath.act = null; showBody(!firstPerson); player.pos.copy(g.before); player.play('idle'); ui.drive(''); audio.bath(0); village.motor.body = village.motor.cut = null;
+  ui.toast(bath.soap.some(x => x > 0.2) ? t(['Still soapy… but fresh as a morning field.', 'ਹਾਲੇ ਸਾਬਣ ਲੱਗਾ… ਪਰ ਤਾਜ਼ਾ-ਤਾਜ਼ਾ!']) : t(['Fresh as a morning field.', 'ਤਾਜ਼ਾ-ਤਾਜ਼ਾ!']));
+}
+/** Ogni frame, dopo il mixer: fuori dall'acqua i vestiti asciugano; dentro, movimento, azioni e pose delle braccia. */
+function bathFrame(dt, w) {
+  const B = bath, M = village.motor, c = village.tankCenter, p = player.pos, rot = player.root.rotation, sun = 1 - darkness(save.clock);
+  if (mode !== 'bath') {
+    if (B.wet[0] + B.wet[1] > 0 || w.rain > 0.1) { B.wet = B.wet.map(x => dry(x, dt, sun, w.wind, w.rain)); wetCloth(player, ...B.wet); }
+    if (B.soap.some(x => x > 0)) { B.soap = B.soap.map(x => Math.max(0, x - dt * 0.05)); lather.update(player, B.soap); }
+    return;
+  }
+  const busy = ui.talking || quests.busy, f = busy ? 0 : axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), s = busy ? 0 : axis('KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft'); let v = 0;
+  if (!busy && pressed.has('KeyE')) return leaveBath();
+  if ((f || s) && !B.act) {   // si guada piano, dentro le pareti della vasca
+    const a = yaw + Math.atan2(-s, f); rot.y += Math.atan2(Math.sin(a - rot.y), Math.cos(a - rot.y)) * Math.min(1, dt * 6); v = 0.6;
+    p.x = THREE.MathUtils.clamp(p.x + Math.sin(rot.y) * v * dt, c.x - 1, c.x + 1); p.z = THREE.MathUtils.clamp(p.z + Math.cos(rot.y) * v * dt, c.z - 0.5, c.z + 0.5);
+    if ((B.slosh -= dt) < 0) { B.slosh = 0.55; audio.slosh(); M.ripple(p.x, p.z, 0.6); }
+  }
+  player.locomote(v, 0, 0, 0, 0, dt);
+  if (!busy && !B.act) for (const [k, a] of [['KeyQ', 'splash'], ['KeyF', 'soap'], ['KeyR', 'rinse']]) if (pressed.has(k) || (a === 'splash' && keys.has(k))) { B.act = a; B.actT = 0; break; }
+  const bn = B.bones ??= Object.fromEntries(['upperarm_l', 'lowerarm_l', 'hand_l', 'upperarm_r', 'lowerarm_r', 'hand_r', 'spine_01', 'spine_03', 'head'].map(n => [n, player.bone(new RegExp(`^${n}$`))]));
+  player.root.updateMatrixWorld(true);
+  const hit = g.pump ? M.hit(p.x, p.z, 0.24) : null, under = !!hit && hit.y > c.y + 0.15;   // il getto batte sul corpo sopra l'acqua
+  if (under && !B.under) { audio.splash(); M.ripple(p.x, p.z, 1); } B.under = under; B.lean = THREE.MathUtils.damp(B.lean ?? 0, under && !B.act ? 1 : 0, 3, dt);
+  M.cut = under ? hit : null; M.body = { x: p.x, z: p.z, under };
+  if (B.lean > 0.01) turn(bn.spine_01, new THREE.Vector3(Math.cos(rot.y), 0, -Math.sin(rot.y)), 0.38 * B.lean);   // ci si china nella dhaar: spalle e schiena sotto l'acqua
+  B.wet[0] = 1; B.wet[1] = under ? Math.min(1, B.wet[1] + dt * 1.5) : dry(B.wet[1], dt, sun, w.wind, w.rain);
+  const rinse = under ? 0.6 : 0.02; B.soap = B.soap.map(x => Math.max(0, x - dt * rinse));
+  if (B.act) {
+    const d = B.dur[B.act], T = B.actT, k = Math.min(1, T * 4, (d - T) * 4); B.actT += dt;
+    const fw = new THREE.Vector3(Math.sin(rot.y), 0, Math.cos(rot.y)), up = new THREE.Vector3(0, 1, 0), side = bn.upperarm_l.getWorldPosition(new THREE.Vector3()).sub(bn.upperarm_r.getWorldPosition(new THREE.Vector3())).setY(0).normalize();
+    const el = sgn => new THREE.Vector3().copy(sgn > 0 ? bn.upperarm_l.position : bn.upperarm_r.position).applyMatrix4((sgn > 0 ? bn.upperarm_l : bn.upperarm_r).parent.matrixWorld).addScaledVector(up, -0.5).addScaledVector(side, 0.35 * sgn).addScaledVector(fw, -0.15);
+    const both = (tl, tr) => { reach(bn.upperarm_l, bn.lowerarm_l, bn.hand_l, tl, el(1), k); reach(bn.upperarm_r, bn.lowerarm_r, bn.hand_r, tr, el(-1), k); };
+    const pour = (ph, to) => {   // dalle mani a coppa nell'acqua fino a `to`: ci si piega per raccoglierla
+      const dip = ph < 0.35 ? ph / 0.35 : ph < 0.5 ? 1 : Math.max(0, 1 - (ph - 0.5) / 0.3); player.body.position.y -= 0.22 * dip * k; turn(bn.spine_01, up.clone().cross(fw), 0.55 * dip * k);
+      const chest = bn.spine_03.getWorldPosition(new THREE.Vector3()), low = new THREE.Vector3(chest.x, c.y + 0.03, chest.z).addScaledVector(fw, 0.36), x = THREE.MathUtils.smootherstep(dip, 0, 1);
+      both(to.clone().lerp(low, x).addScaledVector(side, 0.09), to.clone().lerp(low, x).addScaledVector(side, -0.09));
+    };
+    const hd = bn.head.getWorldPosition(new THREE.Vector3());
+    if (B.act === 'splash' || B.act === 'rinse') {
+      const cyc = B.act === 'splash' ? 1.1 : 1, ph = (T % cyc) / cyc, ph0 = (T - dt) % cyc / cyc, to = B.act === 'splash' ? hd.clone().addScaledVector(fw, 0.13).addScaledVector(up, -0.05) : hd.clone().addScaledVector(up, -0.2).addScaledVector(fw, -0.02);
+      if (B.act === 'rinse' && under) { const o = Math.sin(T * 11) * 0.05; both(hd.clone().addScaledVector(up, -0.17).addScaledVector(side, 0.1 + o), hd.clone().addScaledVector(up, -0.17).addScaledVector(side, -0.1 - o)); B.soap = B.soap.map(x => Math.max(0, x - dt * 1.2)); }
+      else {
+        pour(ph, to);
+        if (ph >= 0.4 && ph0 < 0.4) { audio.slosh(0.8); M.ripple(p.x + fw.x * 0.36, p.z + fw.z * 0.36, 0.8); }
+        if (ph >= 0.82 && ph0 < 0.82) { audio.splash(); M.splash(to, B.act === 'splash' ? fw.clone().multiplyScalar(-0.3).add(up) : up.clone().multiplyScalar(0.3)); B.wet[1] = Math.min(1, B.wet[1] + 0.2); if (B.act === 'rinse') B.soap = B.soap.map(x => Math.max(0, x - 0.18)); }
+      }
+    } else {   // sapone: avambraccio sinistro, destro, poi collo e barba; la schiuma cresce dove strofinano le mani
+      const seg = Math.min(2, T / 2 | 0), chest = bn.spine_03.getWorldPosition(new THREE.Vector3()), rub = 0.5 + 0.4 * Math.sin(T * 10);
+      if (seg < 2) {
+        const sg = seg ? -1 : 1, [U, L, Hn] = seg ? [bn.upperarm_r, bn.lowerarm_r, bn.hand_r] : [bn.upperarm_l, bn.lowerarm_l, bn.hand_l], [U2, L2, H2] = seg ? [bn.upperarm_l, bn.lowerarm_l, bn.hand_l] : [bn.upperarm_r, bn.lowerarm_r, bn.hand_r];
+        reach(U, L, Hn, chest.clone().addScaledVector(fw, 0.3).addScaledVector(up, -0.12).addScaledVector(side, 0.04 * sg), el(sg), k);
+        const a = L.getWorldPosition(new THREE.Vector3()), tip = Hn.getWorldPosition(new THREE.Vector3());
+        reach(U2, L2, H2, a.lerp(tip, rub).addScaledVector(up, 0.05).addScaledVector(fw, 0.02), el(-sg), k);
+        B.soap[seg] = Math.min(1, B.soap[seg] + dt * 0.6); B.soap[seg + 2] = Math.min(1, B.soap[seg + 2] + dt * 0.25);
+      } else {
+        const o = new THREE.Vector3(Math.cos(T * 9) * 0.025, Math.sin(T * 9) * 0.025, 0);
+        both(hd.clone().addScaledVector(up, -0.14).addScaledVector(fw, 0.07).addScaledVector(side, 0.08).add(o), hd.clone().addScaledVector(up, -0.14).addScaledVector(fw, 0.07).addScaledVector(side, -0.08).sub(o));
+        B.soap[4] = Math.min(1, B.soap[4] + dt * 0.5); B.soap[5] = Math.min(1, B.soap[5] + dt * 0.35);
+      }
+      if (Math.random() < dt * 3) audio.hit(5200, 1.2, 0.03, 0.12);   // sfrigolio della schiuma
+    }
+    if (B.actT >= d && !(B.act === 'splash' && keys.has('KeyQ'))) B.act = null; else if (B.actT >= d) B.actT = 0;
+  }
+  wetCloth(player, ...B.wet); lather.update(player, B.soap); audio.bath(1, under, g.pump ? 1 : 0);
+  const soapy = B.soap.some(x => x > 0.15);
+  ui.drive(`<div style="font-size:13px">${under ? t(['Under the jet', 'ਧਾਰ ਹੇਠਾਂ']) : g.pump ? t(['Walk under the jet', 'ਧਾਰ ਹੇਠਾਂ ਜਾਓ']) : t(['The motor is off', 'ਮੋਟਰ ਬੰਦ ਹੈ'])}${soapy ? ' · ' + t(['soapy', 'ਸਾਬਣ ਲੱਗਾ']) : ''}</div>${kb('WASD')}${t(['wade', 'ਤੁਰੋ'])}<br>${kb('Q')}${t(['splash water', 'ਛਿੱਟੇ ਮਾਰੋ'])}<br>${kb('F')}${t(['soap', 'ਸਾਬਣ ਲਾਓ'])}<br>${kb('R')}${t(['rinse', 'ਪਾਣੀ ਪਾਓ'])}<br>${kb('E')}${t(['step out', 'ਬਾਹਰ ਨਿਕਲੋ'])}`);
 }
 /** Cose da fare fra s secondi di gioco (contatti delle animazioni). */
 const later = []; const after = (s, fn) => later.push({ s, fn });
@@ -569,12 +643,11 @@ function tick(dt) {
     } else { ui.prompt(''); if (mode === 'drive') drive(dt); else g.tractor.update(dt, { x: 0, y: 0 }); if (onBike()) riding(dt); else g.bike.update(dt, { x: 0, y: 0 }); }
     g.spar.update(dt, g.blocking); g.gatka.update(dt, camera.position, pressed); g.traffic.update(dt, player.pos, camera, save.clock, save.season); g.langar.update(dt, camera.position, () => inFist(fist('r'), 0.012)); g.things.update(dt); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.solid ??= person(n); n.solid.x = n.pos.x; n.solid.z = n.pos.z; }
     runLater(dt); g.explore.update(dt, player.pos, g.tractor); if (pressed.has('KeyJ') && !ui.talking && !quests.busy) g.explore.journal();
-    if (mode === 'bath') { bathing -= dt; if (Math.random() < dt * 1.4) audio.splash(); if (bathing <= 0) { bathing = 0; mode = 'walk'; showBody(!firstPerson); player.pos.copy(g.before); player.play('idle'); ui.toast(t(['Fresh as a morning field.', 'ਤਾਜ਼ਾ-ਤਾਜ਼ਾ!'])); } }
     if (save.season !== 2 && (g.pump || g.khala.volume() > 0.01)) water(dt);
     g.leading = g.cow.mode === 'lead'; if (g.leading) leadCow(dt); wedding.update(dt);
     quests.update();
   }
-  player.update(dt); if (mode !== 'walk') tool(null); gripTool(); khalaView.update(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.face(player.pos.x, player.pos.z, Math.min(1, dt * 3)); } n.root.visible = d < 130; }
+  player.update(dt); if (playing) bathFrame(dt, w); if (mode !== 'walk') tool(null); gripTool(); khalaView.update(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.face(player.pos.x, player.pos.z, Math.min(1, dt * 3)); } n.root.visible = d < 130; }
   crowd.update(dt, player.pos, camera, w.rain); wedding.animate(dt, camera);
   herd.update(dt, playing ? player.pos : null, camera, w);
   for (const q of TEA) if (q.hand && hand) gripCup(q.cup, THREE.MathUtils.smoothstep(hand.getWorldPosition(v3).y - player.pos.y, 1.05, 1.35));

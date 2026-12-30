@@ -5,6 +5,8 @@ What changed in each release of Gta Pind Land. Newest first.
 ## Unreleased
 
 ### New
+- A real shower at the motor: wade in the tank, splash with Q, soap with F, rinse with R. Clothes get wet and dry slowly, with live water sound.
+- Water at the motor with waves, foam and spray.
 - Clothes shop beside the pind shop: sweaters, jackets and a woollen loi or shawl for both characters, worn from the almirah. Cheaper in Vaisakh.
 - Watering for real: water flows from the motor along the khaal into each kiara. Cut a nakka or dig a khala with the kahi (E), raise and repair the battan (R). A batt can give way and leak.
 

@@ -75,6 +75,15 @@ export const audio = {
   step(run, ground = 'soil') { const [f, q, v, d] = { soil: [330, 0.7, 0.1, 0.1], grass: [1500, 0.5, 0.055, 0.13], hard: [900, 1.3, 0.08, 0.05], wet: [620, 0.6, 0.12, 0.14] }[ground], k = run ? 1.6 : 1; this.hit(f * (0.85 + Math.random() * 0.4), q, v * k, d); this.hit(f * 2.6, 0.8, v * 0.3 * k, d * 0.7, 0.05); },
   swish() { this.hit(3400, 0.7, 0.2, 0.16); this.hit(900, 0.7, 0.09, 0.2, 0.05); },
   splash() { this.hit(700, 0.4, 0.5, 0.7, 0, 'lowpass'); this.hit(2600, 0.5, 0.25, 0.9, 0.05); },
+  /** Bagno alla motor (0 = fuori). Il getto sul corpo è cupo e batte a colpi irregolari; sull'acqua è più chiaro e frizzante. */
+  bath(on, under = false, jet = 0) {
+    if (!ctx) return; const t = ctx.currentTime, set = (p, v, k = 0.15) => p.setTargetAtTime(v, t, k);
+    const B = N.bath ??= (() => { const b = { body: noise('bandpass', 480, 0.8), slap: noise('bandpass', 1700, 0.9), fizz: noise('highpass', 3800, 0.5), lfo: ctx.createOscillator(), lg: ctx.createGain() }; b.lg.gain.value = 0; b.lfo.connect(b.lg).connect(b.body.g.gain); b.lfo.start(); return b; })();
+    const u = on * jet * (under ? 1 : 0), w = on * jet * (under ? 0.25 : 1);
+    set(B.body.g.gain, u * 0.2 + on * 0.015); set(B.lg.gain, u * 0.09); set(B.lfo.frequency, 7 + Math.random() * 7, 0.4);
+    set(B.slap.g.gain, w * 0.09 + u * 0.03); set(B.fizz.g.gain, (w + u) * 0.04); set(B.body.f.frequency, under ? 420 : 650, 0.3);
+  },
+  slosh(k = 1) { this.hit(380 + Math.random() * 200, 0.6, 0.22 * k, 0.45, 0, 'lowpass'); this.hit(1400, 0.7, 0.06 * k, 0.3, 0.06); },
   click() { this.hit(2400, 3, 0.35, 0.03); this.hit(300, 1, 0.3, 0.08, 0.03); },
   /** Motore del mezzo di passaggio più vicino: più grave se è un trattore, un camion o un bus. */
   engineAt(type, d, v) {
