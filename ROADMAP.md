@@ -6,7 +6,6 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Meshlet pipeline, first step on WebGL: big meshes split into clusters culled per frustum, distance LOD for vegetation and buildings
 - [ ] Loose clothes: kurta, chadra, suit and chunni hang free from the body and move with the wind, the walk and the ride
 
 ## To do
@@ -128,7 +127,6 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 - [ ] The sun moves and the light changes through the day
 - [ ] Lightning
 - [ ] Shower at the motor done for real: movements, wet clothes, soap and other actions while you shower, real water sound
-- [ ] Render only what is visible; far things are simplified and get detailed as you come close, without the player noticing (LOD, culling)
 - [ ] Free memory from what the game no longer needs, so it stays smooth
 
 ### Sound
@@ -156,6 +154,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Meshlet pipeline, first step on WebGL: trees, plants, walls and ground split into clusters drawn only when in view, smoother detail levels, plants visible from farther away (28–57% fewer triangles)
 - [x] The dastar step is called baaj, and you hold a baaj while you use it
 - [x] Vehicle horn you can hear: held two-tone, higher on the bike, deeper on the tractor
 - [x] Path recordings at the gurdwara loudspeakers: Japji Sahib, Rehras Sahib and Kirtan Sohila

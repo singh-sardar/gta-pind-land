@@ -3,6 +3,7 @@ import { loadBitmap } from './assets.js';
 import { WORLD, POND, KHAAL, CANAL, spots, roads, fields, PLACES, houses, CROPS } from './layout.js';
 import { FIELD } from './farm.js';
 import { sky } from './weather.js';
+import { splitGrid } from './meshlets.js';
 
 const LAYERS = [['sparse_grass', 2], ['brown_mud_dry', 2.2], ['worn_brick_floor', 2], ['farm_soil', 2.4], ['road_damaged_clean', 4], ['raked_dirt', 2.4], ['grass_path_2', 2]];
 const RES = 2048, PX = RES / WORLD;
@@ -136,12 +137,12 @@ export async function createGround(farm) {
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) p.setY(i, heightAt(p.getX(i), p.getZ(i)));
   geo.computeVertexNormals();
-  const near = new THREE.Mesh(geo, mat); near.receiveShadow = true;
+  const near = splitGrid(geo, 400, 16).map(g => { const m = new THREE.Mesh(g, mat); m.receiveShadow = true; return m; });   // pezzi da 40 m: fuori vista non si disegnano; quelli piatti uniti in uno
   const far = new THREE.Mesh(new THREE.RingGeometry(WORLD / 2, 2600, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), mat);
   const outer = new THREE.Shape([[-2600, -2600], [2600, -2600], [2600, 2600], [-2600, 2600]].map(q => new THREE.Vector2(...q)));
   const half = WORLD / 2; outer.holes.push(new THREE.Path([[-half, -half], [-half, half], [half, half], [half, -half]].map(q => new THREE.Vector2(...q))));
   far.geometry = new THREE.ShapeGeometry(outer).rotateX(-Math.PI / 2);
-  const group = new THREE.Group(); group.add(near, far);
+  const group = new THREE.Group(); group.add(...near, far);
 
   const da = a.getImageData(0, 0, RES, RES).data, db = b.getImageData(0, 0, RES, RES).data;
   /** Quanta erba può crescere in un punto (0-1). */

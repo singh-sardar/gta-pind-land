@@ -5,6 +5,7 @@ What changed in each release of Gta Pind Land. Newest first.
 ## Unreleased
 
 ### Better
+- Faster rendering: trees, plants, walls and ground are split into clusters drawn only when in view, with smoother detail levels; plants appear from farther away.
 - The horn can be heard: a held two-tone horn, higher on the bike and deeper on the tractor.
 - The last dastar step is now called baaj, and you hold a baaj while you neaten the folds.
 

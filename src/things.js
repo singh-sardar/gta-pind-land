@@ -15,7 +15,7 @@ const TYPES = {
   drum: { r: 0.31, h: 0.9, m: 11, breakAt: 99, bounce: 0.35, sound: 320, topple: true },
   sack: { r: 0.36, h: 0.35, m: 40, breakAt: 99, lift: true, sound: 220 },
 };
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), E = new THREE.Euler(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0), Y = new THREE.Vector3(0, 1, 0), rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), E = new THREE.Euler(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0), M2 = new THREE.Matrix4(), Y = new THREE.Vector3(0, 1, 0), rnd = (a = 1) => (Math.random() - 0.5) * 2 * a;
 
 class Thing {
   constructor(world, type, x, z, a) {
@@ -47,8 +47,20 @@ const BIT = new THREE.TetrahedronGeometry(0.11);
 
 /** Copie di un modello disegnate insieme; ogni copia si può spostare o nascondere. */
 class Batch {
-  constructor(name, n, scene, fallback) { const parts = has(name) ? meshesOf(name) : fallback ? [fallback] : []; this.parts = parts.map(({ geometry, material }) => { const m = new THREE.InstancedMesh(geometry, material, n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; for (let i = 0; i < n; i++) m.setMatrixAt(i, ZERO); scene.add(m); return m; }); this.ok = parts.length > 0; }
-  set(i, m) { for (const p of this.parts) { p.setMatrixAt(i, m); p.instanceMatrix.needsUpdate = true; } }
+  constructor(name, n, scene, fallback) { const parts = has(name) ? meshesOf(name) : fallback ? [fallback] : []; this.parts = parts.map(({ geometry, material }) => { const m = new THREE.InstancedMesh(geometry, material, n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); return m; }); this.ok = parts.length > 0; this.slot = new Map(); this.who = []; }
+  /** Le copie nascoste (ZERO) escono dal disegno: l'ultima prende il loro posto, così si disegnano solo quelle vive. */
+  set(i, m) {
+    let k = this.slot.get(i);
+    if (m === ZERO) {
+      if (k === undefined) return;
+      const j = this.who.pop(); this.slot.delete(i);
+      if (j !== i) { for (const p of this.parts) p.setMatrixAt(k, p.getMatrixAt(this.who.length, M2)); this.who[k] = j; this.slot.set(j, k); }
+    } else {
+      if (k === undefined) { k = this.who.push(i) - 1; this.slot.set(i, k); }
+      for (const p of this.parts) p.setMatrixAt(k, m);
+    }
+    for (const p of this.parts) { p.count = this.who.length; p.instanceMatrix.needsUpdate = true; }
+  }
 }
 
 const GRAIN = [new THREE.SphereGeometry(0.009, 5, 4), new THREE.MeshStandardMaterial({ color: 0xd8b066, roughness: 0.8 })];

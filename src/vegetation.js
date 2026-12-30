@@ -3,6 +3,7 @@ import { meshesOf, has } from './assets.js';
 import { sky } from './weather.js';
 import { fieldAt, trees, farTrees, CROPS } from './layout.js';
 import { FIELD } from './farm.js';
+import { cluster, pickLod, frustumOf, inView, thinCards } from './meshlets.js';
 
 /** Aggiunge il vento: il peso sta in uv1.x (0 = fermo, 1 = punta). */
 export function windy(material, amount, flat = false) {
@@ -40,10 +41,11 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3
 
 /** Un insieme di InstancedMesh che condividono le stesse posizioni (es. corteccia + foglie). */
 class Pool {
-  constructor(name, capacity, scene, { layer = 0, amount = 0, shadow = false, flat = false, windOn = /leaves|far/i } = {}) {
+  constructor(name, capacity, scene, { layer = 0, amount = 0, shadow = false, flat = false, windOn = /leaves|far/i, thin = 0 } = {}) {
     this.n = 0; this.capacity = capacity;
     this.parts = meshesOf(name).map(({ geometry, material }) => {
       const leaf = windOn.test(material.name);
+      if (thin && /leaves/.test(material.name)) geometry = thinCards(geometry, thin);   // livello di mezzo: metà delle foglie, più grandi
       if (leaf && !geometry.attributes.uv1) geometry.setAttribute('uv1', new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count * 2), 2));
       const im = new THREE.InstancedMesh(geometry, leaf ? windy(material, amount, flat) : material, capacity);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -121,26 +123,39 @@ export class CropScatter {
   }
 }
 
-// Livelli di dettaglio: [modello, distanza massima, capienza, vento, ombra].
+// Livelli di dettaglio: [modello, distanza massima, vento, ombra, foglie diradate]. Distanze ampie: le piante ci sono già prima di arrivarci.
 const SPECIES = {
-  ...Object.fromEntries(['bohar', 'neem', 'tahli', 'safeda', 'kikkar'].map(k => [k, [[`${k}_lod0`, k === 'bohar' ? 60 : 30, 40, k === 'safeda' ? 0.35 : 0.18, true], [`${k}_lod1`, 115, 240, 0.18, true], [`${k}_far`, 1e9, 800, 0, false]]])),
-  kinnow: [['kinnow', 26, 60, 0.1, true], ['kinnow_lod1', 190, 900, 0.1, true]],
-  kela: [['kela', 90, 90, 0.35, true]], amrood: [['amrood', 100, 90, 0.14, true]], shrub: [['shrub', 48, 260, 0.1, false]], bougainvillea: [['bougainvillea', 80, 110, 0.08, true]], bel: [['bel', 60, 60, 0.05, false]],
-  hedge: [['hedge', 90, 30, 0.02, true]], flower_pot: [['flower_pot', 42, 90, 0.05, false]], tulsi_pot: [['tulsi_pot', 42, 60, 0.05, false]], reeds: [['reeds', 110, 230, 0.3, false]], lotus: [['lotus', 90, 60, 0, false]],
+  ...Object.fromEntries(['bohar', 'neem', 'tahli', 'safeda', 'kikkar'].map(k => [k, [[`${k}_lod0`, k === 'bohar' ? 75 : 40, k === 'safeda' ? 0.35 : 0.18, true], [`${k}_lod1`, 170, 0.18, true], [`${k}_far`, 1e9, 0, false]]])),
+  kinnow: [['kinnow', 32, 0.1, true], ['kinnow_lod1', 90, 0.1, true], ['kinnow_lod1', 220, 0.1, true, 2]],
+  kela: [['kela', 110, 0.35, true]], amrood: [['amrood', 45, 0.14, true], ['amrood', 120, 0.14, true, 2]], shrub: [['shrub', 30, 0.1, false], ['shrub', 70, 0.1, false, 2]], bougainvillea: [['bougainvillea', 120, 0.08, true]], bel: [['bel', 90, 0.05, false]],
+  hedge: [['hedge', 130, 0.02, true]], flower_pot: [['flower_pot', 60, 0.05, false]], tulsi_pot: [['tulsi_pot', 60, 0.05, false]], reeds: [['reeds', 150, 0.3, false]], lotus: [['lotus', 130, 0, false]],
 };
+const PAD = 22;                                             // altezza degli alberi + ombre che entrano da fuori campo
 export class Forest {
   constructor(scene) {
-    this.pools = {};
-    for (const k in SPECIES) this.pools[k] = SPECIES[k].map(([name, max, cap, amount, shadow]) => ({ max, pool: new Pool(name, cap, scene, { amount, shadow, windOn: k in { reeds: 1, shrub: 1 } ? /./ : /leaves|far|flower|crop|fruit/i }) }));
-    this.pos = new THREE.Vector3(1e9, 0, 0);
+    const all = [...trees, ...farTrees.map(t => ({ ...t, far: true }))], count = {};
+    for (const t of all) count[t.kind] = (count[t.kind] ?? 0) + 1;
+    this.pools = {}; this.max = {};
+    for (const k in SPECIES) {
+      this.pools[k] = SPECIES[k].map(([name, , amount, shadow, thin]) => new Pool(name, count[k] ?? 1, scene, { amount, shadow, thin, windOn: k in { reeds: 1, shrub: 1 } ? /./ : /leaves|far|flower|crop|fruit/i }));
+      this.max[k] = SPECIES[k].map(l => l[1]);
+    }
+    this.clusters = cluster(all, 32);
+    this.pos = new THREE.Vector3(1e9, 0, 0); this.dir = new THREE.Vector3(); this.frustum = new THREE.Frustum();
   }
   update(camera) {
-    const c = camera.position;
-    if (this.pos.distanceToSquared(c) < 9) return;
-    this.pos.copy(c);
-    for (const k in this.pools) for (const l of this.pools[k]) l.pool.begin();
-    for (const t of trees) { const d = Math.hypot(t.x - c.x, t.z - c.z); this.pools[t.kind].find(l => d < l.max)?.pool.add(t.x, t.y ?? 0, t.z, t.a ?? 0, t.s, t.s); }
-    for (const t of farTrees) this.pools[t.kind].at(-1).pool.add(t.x, 0, t.z, t.a, t.s, t.s);
-    for (const k in this.pools) for (const l of this.pools[k]) l.pool.end();
+    const c = camera.position, dir = camera.getWorldDirection(P);
+    if (this.pos.distanceToSquared(c) < 9 && this.dir.dot(dir) > 0.998) return;
+    this.pos.copy(c); this.dir.copy(dir);
+    camera.updateMatrixWorld(); const fr = frustumOf(camera, this.frustum);
+    for (const k in this.pools) for (const p of this.pools[k]) p.begin();
+    for (const k of this.clusters) {
+      if (!inView(fr, k, PAD)) continue;
+      for (const t of k.items) {
+        const pools = this.pools[t.kind], i = t.far ? pools.length - 1 : (t.lod = pickLod(Math.hypot(t.x - c.x, t.z - c.z), this.max[t.kind], t.lod));
+        pools[i]?.add(t.x, t.y ?? 0, t.z, t.a ?? 0, t.s, t.s);
+      }
+    }
+    for (const k in this.pools) for (const p of this.pools[k]) p.end();
   }
 }
