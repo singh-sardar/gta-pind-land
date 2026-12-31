@@ -6,6 +6,12 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
+- [ ] Fix: on PC some moments show flat yellow/green colours, as if the graphics weren't loaded
+- [ ] Every vehicle can be borrowed with permission or taken without it (the owner complains, reputation drops)
+- [ ] Take a vehicle without permission: the owner complains and your reputation in the pind drops
+- [ ] Press any vehicle into use that you find around the map (with the light consequences already planned)
+- [ ] Many more nature sounds with variations, more dynamic, changing with the weather
+- [ ] Realistic horns, different per vehicle, and realistic animal sounds
 - [ ] Bigger pind: at least 3 times larger, with more mohallas, lanes, houses, fields and people, still smooth
 - [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
 - [ ] Bodies have weight and volume, not a skeleton under empty skin
@@ -54,12 +60,10 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Missions tied to the time of day
 
 ### Traffic and vehicles
-- [ ] Every vehicle can be borrowed with permission or taken without it (the owner complains, reputation drops)
 - [ ] Races with tractors and trolleys
 - [ ] Races with race cars
 - [ ] Passengers on buses, tempu and rikshaw, and rides you can take
 - [ ] Borrow a vehicle by talking to villagers, and give it back
-- [ ] Take a vehicle without permission: the owner complains and your reputation in the pind drops
 - [ ] Bullet style motorcycle
 - [ ] Thar style off-roader
 - [ ] Old Punjabi bicycle to ride
@@ -84,7 +88,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Buttons to start and stop the music
 - [ ] Climb steps, jump over walls, climb on top of things
 - [ ] Drifting with vehicles
-- [ ] Press any vehicle into use that you find around the map (with the light consequences already planned)
 - [ ] Map markers to find your own vehicles again
 - [ ] A torch to carry and switch on at night
 - [ ] Pressing a button in the world plays the action: the arm reaches out and presses
@@ -110,8 +113,6 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 - [ ] Free memory from what the game no longer needs, so it stays smooth
 
 ### Sound
-- [ ] Many more nature sounds with variations, more dynamic, changing with the weather
-- [ ] Realistic horns, different per vehicle, and realistic animal sounds
 - [ ] Spoken voices for the people, not just written text
 - [ ] Lots of free Punjabi songs and kirtan, on the phone and in vehicles
 
