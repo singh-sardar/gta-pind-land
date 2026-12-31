@@ -6,7 +6,7 @@ import { collide, movers } from './physics.js';
 
 /* Animali vivi: ognuno gira attorno al suo posto, pascola, riposa e reagisce al giocatore. Velocità in m/s a cui le zampe non scivolano. */
 const KIND = {
-  buffalo: { walk: 0.95, rest: ['eat', 'idle'], r: 0.7, h: 1.4, roam: 5 }, cow: { walk: 0.95, rest: ['eat', 'idle'], r: 0.65, h: 1.4, roam: 5 }, goat: { walk: 0.85, rest: ['eat', 'idle', 'eat'], r: 0.3, h: 0.8, roam: 7 },
+  buffalo: { walk: 0.95, rest: ['eat', 'idle'], r: 0.7, h: 1.4, roam: 5, grazes: true }, cow: { walk: 0.95, rest: ['eat', 'idle'], r: 0.65, h: 1.4, roam: 5, grazes: true }, goat: { walk: 0.85, rest: ['eat', 'idle', 'eat'], r: 0.3, h: 0.8, roam: 7, grazes: true },
   dog: { walk: 0.9, run: 4, rest: ['sit', 'idle', 'sit'], r: 0.22, h: 0.5, roam: 14 }, rooster: { walk: 0.5, rest: ['peck', 'idle', 'peck'], r: 0.14, h: 0.35, roam: 5 },
   peacock: { walk: 0.6, rest: ['idle', 'dance', 'idle'], r: 0.3, h: 0.8, roam: 9 }, egret: { walk: 0.4, rest: ['idle'], r: 0.12, h: 0.5, roam: 8, flies: true }, parrot: { rest: ['idle'], r: 0.05, h: 0.1 },
 };
@@ -26,6 +26,7 @@ export class Animal {
   live(dt, me, wet) {
     const k = this.k, p = this.pos, d = Math.hypot(me.x - p.x, me.z - p.z);
     if (this.name === 'egret' && this.air) return this.fly(dt);
+    this.graze(dt);
     if (k.flies && d < 4.5 && this.actor.anim.fly) { const a = Math.atan2(p.x - me.x, p.z - me.z) + (Math.random() - 0.5); this.air = { t: 0, x: p.x, z: p.z, tx: this.home.x + Math.sin(a) * 16, tz: this.home.z + Math.cos(a) * 16 }; return; }
     // Il cane viene a salutare e per un po' segue; le capre e i galli si scansano.
     if (this.name === 'dog') { if (d < 9 && this.calm <= 0 && !this.friend) this.friend = 22; if (this.friend > 0) { this.friend -= dt; if (this.friend <= 0) { this.friend = 0; this.calm = 40; } else if (d > 2.6) this.go(me.x, me.z, d > 5 ? k.run : 1.3); else this.to = null; } this.calm -= dt; }
@@ -40,6 +41,12 @@ export class Animal {
       if ((this.wait -= dt) < 0) { this.pick = null; this.wait = 4 + Math.random() * 9; if (!this.tied && k.walk) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * k.roam; this.go(this.home.x + Math.sin(a) * r, this.home.z + Math.cos(a) * r, k.walk); } }
     }
   }
+  /** Grazing: every couple of seconds of the eat clip a bite comes off the grass or crop at the mouth (Wear mask, regrows in days). */
+  graze(dt) {
+    const k = this.k, w = this.grazed; if (!w || !k.grazes || this.tied || this.to || this.actor.now !== 'eat' || (this.bite = (this.bite ?? 0) + dt) < 2) return;
+    this.bite = 0; const r = this.obj.rotation.y, m = k.r * 1.7;
+    w.mark(this.pos.x + Math.sin(r) * m, this.pos.z + Math.cos(r) * m, k.r * 0.6, 0.3);
+  }
   fly(dt) { const a = this.air, p = this.pos; a.t = Math.min(1, a.t + dt / 4.2); const e = a.t * a.t * (3 - 2 * a.t); p.set(a.x + (a.tx - a.x) * e, Math.sin(a.t * Math.PI) * 5.5, a.z + (a.tz - a.z) * e); this.actor.face(a.tx, a.tz, Math.min(1, dt * 5)); this.actor.play('fly', 0.3); if (a.t >= 1) { this.air = null; this.to = null; p.y = floorAt(p.x, p.z); } }
 }
 
@@ -53,7 +60,7 @@ class Flock {
 }
 export class Herd {
   constructor(clips, scene) { this.clips = clips; this.scene = scene; this.list = []; this.flock = new Flock(clips, scene); }
-  add(n, x, z, a, tied) { if (!has(n)) return null; const o = new Animal(n, x, z, a, this.clips, this.scene, tied); this.list.push(o); return o; }
+  add(n, x, z, a, tied) { if (!has(n)) return null; const o = new Animal(n, x, z, a, this.clips, this.scene, tied); o.grazed = this.grazed; this.list.push(o); return o; }
   update(dt, me, camera, w) {
     this.flock.update(dt, camera, w.rain);
     for (const a of this.list) { const d = a.pos.distanceTo(camera.position); a.obj.visible = d < 120; if (d > 90) continue; if (a.mode === 'home' && me) a.live(dt, me, w.rain); a.body.x = a.pos.x; a.body.z = a.pos.z; a.body.y = a.pos.y; a.actor.updateAt(dt, d); }
