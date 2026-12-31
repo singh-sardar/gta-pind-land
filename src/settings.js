@@ -5,7 +5,6 @@ const KEY = 'pind-settings';
 const PCT = [0, 0.25, 0.5, 0.75, 1].map(v => [v, `${v * 100}%`]);
 const DEF = [
   { id: 'quality', name: ['Graphics', 'ਗ੍ਰਾਫ਼ਿਕਸ'], def: 'medium', opts: [['low', ['Smooth', 'ਹਲਕਾ']], ['medium', ['Balanced', 'ਦਰਮਿਆਨਾ']], ['high', ['Beautiful', 'ਵਧੀਆ']]] },
-  { id: 'blur', name: ['Motion blur', 'ਮੋਸ਼ਨ ਬਲਰ'], def: 1, opts: [[0, ['Off', 'ਬੰਦ']], [1, ['On', 'ਚਾਲੂ']]] },
   { id: 'nature', name: ['Volume: nature', 'ਆਵਾਜ਼: ਕੁਦਰਤ'], def: 1, opts: PCT },
   { id: 'music', name: ['Volume: music', 'ਆਵਾਜ਼: ਗਾਣੇ'], def: 0.75, opts: PCT },
   { id: 'path', name: ['Volume: gurdwara path', 'ਆਵਾਜ਼: ਗੁਰਦੁਆਰੇ ਦਾ ਪਾਠ'], def: 0.75, opts: PCT },

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { IndirectStorageBufferAttribute, StorageBufferAttribute } from 'three/webgpu';
-import { Fn, If, atomicAdd, atomicStore, dot, float, instanceIndex, int, length, normalLocal, positionLocal, positionPrevious, select, storage, transformNormal, uint, uniform, uniformArray, vec4 } from 'three/tsl';
+import { Fn, If, atomicAdd, atomicStore, dot, float, instanceIndex, int, length, normalLocal, positionLocal, select, storage, transformNormal, uint, uniform, uniformArray, vec4 } from 'three/tsl';
 import { toNode } from './tsl.js';
 
 /* Culling sulla GPU (solo WebGPU): un compute shader prova ogni istanza contro i piani della camera,
@@ -17,7 +17,6 @@ export function fromStorage(material, matrices, base) {
   const m = material.isNodeMaterial ? material.clone() : toNode(material), wind = m.positionNode;
   m.positionNode = Fn(() => {
     const w = matrices.element(base.add(instanceIndex)).toVar();
-    positionPrevious.assign(w.mul(vec4(positionPrevious, 1)).xyz);   // alberi fermi: niente scie nel motion blur
     normalLocal.assign(transformNormal(normalLocal, w));
     positionLocal.assign(w.mul(vec4(positionLocal, 1)).xyz);
     return wind ?? positionLocal;

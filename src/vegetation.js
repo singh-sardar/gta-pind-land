@@ -79,6 +79,14 @@ const SEASON_CROPS = [
 const STAND_IN = { grass_tall: 'grass_tuft' };             // finché un modello non esiste
 const usable = n => has(n) ? n : STAND_IN[n] ?? 'wheat_green';
 const RINGS = [{ cell: 0.5, from: 0, to: 12 }, { cell: 1, from: 12, to: 30 }, { cell: 2, from: 30, to: 58 }];
+// Anelli annidati: le piante dei passi grossi sono un sottoinsieme di quelle fini (stesso punto del mondo), quindi al confine
+// le fini in più si rimpiccioliscono fino a sparire mentre le grosse crescono. Niente cambio netto che segue la camera.
+const ss = (x, a, b) => THREE.MathUtils.smoothstep(x, a, b);
+/** Livello di una pianta a (x, z) relativi a un centro pari: 2 se sta anche sul passo di 2 m, 1 su quello di 1 m, 0 solo fine. Fattori { v: visibile 0-1, grow } alla distanza d. */
+export function ringBlend(x, z, d) {
+  const lvl = x % 2 === 0 && z % 2 === 0 ? 2 : x % 1 === 0 && z % 1 === 0 ? 1 : 0, t1 = ss(d, 7.5, 10.5), t2 = ss(d, 24.5, 28.5);
+  return lvl === 0 ? { v: 1 - t1, grow: 1 } : lvl === 1 ? { v: 1 - t2, grow: 1 + t1 } : { v: 1, grow: 1 + t1 + 0.3 * t2 };
+}
 
 export class CropScatter {
   constructor(scene, farm, grassAt, renderer) {
@@ -112,9 +120,11 @@ export class CropScatter {
     for (const k in pools) pools[k].begin();
     for (const { cell, from, to } of RINGS) for (let z = -to; z < to; z += cell) for (let x = -to; x < to; x += cell) {
       if (from && x >= -from && x < from && z >= -from && z < from) { x = from - cell; continue; }
-      const wx = cx + x + cell / 2, wz = cz + z + cell / 2, vx = wx - cp.x, vz = wz - cp.z, d = Math.hypot(vx, vz);
+      const wx = cx + x + 0.25, wz = cz + z + 0.25, vx = wx - cp.x, vz = wz - cp.z, d = Math.hypot(vx, vz);
       if (d > 5 && (vx * dx + vz * dz) / d < cosHalf) continue;
-      const h = hash(wx, wz), grow = Math.min(cell / 0.5, 2.3);
+      const { v, grow } = ringBlend(x, z, d); if (v < 0.04) continue;
+      const h = hash(wx, wz);
+      let fade = v;
       let name, sx = grow, sy = 0.86 + h * 0.28, a = h > 0.5 ? Math.PI : 0;
       if (wx > FIELD.x && wx < FIELD.x + FIELD.w && wz > FIELD.z && wz < FIELD.z + FIELD.h) { name = this.own(wx, wz); a += Math.PI / 2; } else {
         const f = fieldAt(wx, wz);
@@ -123,7 +133,7 @@ export class CropScatter {
           if (g < 0.2 || h > g * 1.05) continue;
           const h2 = hash(wz + 91, wx - 37);
           name = h2 < [0.06, 0.03, 0.14][this.season] ? 'grass_dry' : h2 > 0.62 && g > 0.7 ? tall : 'grass_tuft'; a = h2 * 40; sx = Math.min(grow, 1.7) * (0.8 + h2 * 0.5); sy = 0.45 + h2 * 0.75;
-          if (cell === 2 && d > 44) continue;
+          fade *= 1 - ss(d, 40, 48);   // l'erba lontana sfuma prima delle colture
         }
       }
       if (name && name !== 'wheat_stubble') {                // wear masks (farm.js Wear): wheels lay the crop down, animals bite it off
@@ -132,7 +142,7 @@ export class CropScatter {
         sy *= (1 - 0.75 * t) * (1 - e); sx *= 1 - 0.6 * e;
       }
       if (name === 'sunflower') a = 0;                      // i girasoli guardano tutti dalla stessa parte
-      if (name) pools[name].add(wx + (h - 0.5) * 0.05, 0, wz, a, sx, sy);
+      if (name && fade > 0.04) pools[name].add(wx + (h - 0.5) * 0.05, 0, wz, a, sx * fade, sy * fade);
     }
     for (const k in pools) pools[k].end();
   }
