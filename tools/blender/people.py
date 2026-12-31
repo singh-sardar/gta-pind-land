@@ -45,7 +45,7 @@ P = {
  'player_f': dict(sex=0, age=.48, muscle=.48, weight=.42, h=1.67, seed=12, race=PB, skin='young_caucasian_female2/young_lightskinned_female_diffuse2.png', tone=(205, 155, 117), beard=None, hair=(20, 15, 13), atlas=2048, skin_tris=10500, shoe=(140, 44, 48),
     kurta=(1, 1, 1), pajama=(1, 1, 1), hem=.54, targets={'head/head-oval': .5, 'eyes/l-eye-scale-incr': .35, 'eyes/r-eye-scale-incr': .35}),
  'bapu': dict(sex=1, age=.82, muscle=.42, weight=.66, h=1.74, seed=2, race=PB, skin=SK % ('old_caucasian_male', 'old', 'male'), tone=(182, 130, 94),
-    beard=dict(color=(226, 222, 214), n=470, chin=.085, jaw=.045, cheek=.018), kurta=(240, 238, 230), pajama=(240, 238, 230), hem=.51, vest=(134, 104, 74), dastar=('patiala', (238, 236, 228), (150, 40, 40)),
+    beard=dict(color=(226, 222, 214), n=470, chin=.085, jaw=.045, cheek=.018), kurta=(240, 238, 230), pajama=(240, 238, 230), hem=.51, vest=(134, 104, 74), dastar=('patiala', (212, 210, 202), (150, 40, 40)),
     targets={'nose/nose-hump-incr': .5, 'nose/nose-scale-vert-incr': .4, 'nose/nose-volume-incr': .3}),
  'yaar': dict(YAAR, h=1.77, beard=dict(color=(26, 20, 17), n=430, chin=.020, jaw=.014, cheek=.009), kurta=(126, 178, 214), pajama=(236, 236, 230), hem=.54, dastar=('morni', (28, 40, 84), (190, 60, 40))),
  'bebe': dict(sex=0, age=.78, muscle=.4, weight=.66, h=1.58, seed=4, race=PB, skin=SK % ('old_caucasian_female', 'old', 'female'), tone=(186, 134, 98), beard=None, hair=(150, 146, 142),
@@ -973,65 +973,24 @@ def head_field(bo, f):
         u = (a/(2*math.pi) % 1)*NA; j = int(u) % NA; fu = u-int(u); v = min(NZ-1.001, max(0, (z-z0)/(z1-z0)*(NZ-1))); i = int(v); fv = v-i
         return (G[i, j]*(1-fu)+G[i, (j+1) % NA]*fu)*(1-fv)+(G[i+1, j]*(1-fu)+G[i+1, (j+1) % NA]*fu)*fv
     return r, yc
-STYLE = {  # n larh per lato; passo tra i larh davanti/lato/dietro; labbro; gonfiore; altezza sopra la testa; larghezza banda
- 'patiala': dict(n=8, df=.0112, ds=.0158, db=.0180, lip=.0078, flare=.027, top=.056, w=.046, rough=.0005, peak=.020, lean=.016),
- 'morni': dict(n=12, df=.0066, ds=.0104, db=.0122, lip=.0050, flare=.021, top=.050, w=.036, rough=.0003, peak=.012, lean=.020),
- 'patka': dict(n=3, df=.0170, ds=.0230, db=.0260, lip=.0045, flare=.004, top=.030, w=.052, rough=.0014, peak=.026, lean=-.004),
- 'parna': dict(n=5, df=.0150, ds=.0210, db=.0230, lip=.0095, flare=.020, top=.030, w=.056, rough=.0045, peak=.0, lean=.004)}
-def make_dastar(bo, f, style, matname, fifty=None, M=46):
-    """ogni larh e' una banda piegata che gira attorno alla testa: sale verso la fronte (Λ), incrocia al centro e sparisce sotto quella opposta"""
-    s = STYLE[style]; rh, yc = head_field(bo, f); zf = f['nz'][2]+(f['top']-f['nz'][2])*.60; zs = f['ear_top']-.012; zb = f['lobe']+.016; ztop = f['top']+s['top']; objs = []; loose = style == 'parna'; tail = loose and (matname == 'dastar_cloth' or matname.endswith('kisaan'))
-    if loose: zs += .004; zb += .02; zf += .004
-    hx = max(rh(math.pi/2, zf+k*.01) for k in range(4)); hf = rh(0, zf+.01); hb = rh(math.pi, zf)
-    def surf(a, z, off):
-        t = min(1, max(0, (z-zs)/(ztop-zs))); e = s['flare']*smooth(-.20, .42, t)*(1.0 if abs(math.sin(a)) > .5 else .55+.9*abs(math.sin(a))**2)+.004
-        A = hx; Bq = hf if math.cos(a) > 0 else hb; el = 1/math.sqrt((math.sin(a)/A)**2+(math.cos(a)/Bq)**2)
-        dome = (1-max(0, (t-.40)/.60)**2.5)**.5 if t < 1 else 0; zin = min(z, f['top']-.02); base = max(rh(a, zin)+.0045 if z < f['top']-.03 else 0, (el+e)*dome) if t < .55 else (el+e)*dome
-        if t < .2: base = max(base, rh(a, zin)+.0045)
-        q = Vector((math.sin(a)*(base+off*min(1, dome*1.6)), yc-math.cos(a)*(base+off*min(1, dome*1.6)), z+off*.5*smooth(.6, 1, t)))
-        q.y += s['lean']*t*t; q.z += s['peak']*smooth(.55, 1, t)*(1-min(1, abs(q.x)/.09)); q.x += .006*t*(1 if not loose else -1); return q
-    prof = [(.0060, -.006), (.0016, -.0012), (0, .45), (.0012, .92), (.0055, 1.), (.018, .80), (None, -.45)]
-    ease = lambda x: .55*smooth(0, 1.45, x)+.45*min(1, x/1.45)*(2-min(1, x/1.45))
-    zlow = lambda k, a, side: (lambda x: zf+k*s['df']-x*.046 if x < 0 else (zf+k*s['df'])*(1-ease(x))+(zs+k*s['ds'])*ease(x) if x < 1.45 else (zs+k*s['ds'])*(1-smooth(1.45, math.pi, x))+(zb+k*s['db'])*smooth(1.45, math.pi, x))(a*side)
-    order = [(k, sd) for k in range(s['n']) for sd in (1, -1)]
-    for q, (k, sd) in enumerate(order):
-        a0, a1 = -1.05-.05*k, math.pi+.55; seed = q*7.3; rows = []; dz0 = (.0035 if sd < 0 else 0)
-        for dz, of in prof:
-            row = []
-            for j in range(M+1):
-                x = a0+(a1-a0)*(j/M); a = x*sd; j1 = s['rough']*(noise.noise(Vector((x*2.2, seed, 0)))*1.6+noise.noise(Vector((x*6, seed, 3)))*.5)
-                z = zlow(k, a, sd)+dz0+j1*(1.2 if not loose else 2.2); d = s['w'] if dz is None else dz*(1 if not loose else 1.9); fade = smooth(.0, .62, -x)+smooth(math.pi-.02, math.pi+.42, x)
-                pl = s['lip']*(1+.18*noise.noise(Vector((x*3, seed, dz or 9))))*of if abs(of) > .01 else of
-                pl += (.0006 if not loose else .004)*noise.noise(Vector((x*1.6+seed, (dz or .05)*(260 if not loose else 90), seed)))*(of > .3)
-                row.append(surf(a, min(z+d, ztop-.0005), pl*(1-min(1, fade))+(.0011 if sd > 0 else 0)-.024*fade))
-            rows.append(row)
-        ds = [0, .005, .008, .010, .014, .027, .055]; o = grid('larh', rows, flip=sd > 0, uv=lambda r, c, q=q: ((c/M*.42+q*.13)/.14, (ds[r]+q*.37)/.14)); objs.append(o)
-    # calotta (poon): telo teso sulla cima con pieghe diagonali
-    rows = []; NR, NC = 11, 44; zc0 = zs+(ztop-zs)*.55
-    for i in range(NR+1):
-        t = i/NR; z = zc0+(ztop-zc0)*math.sin(t*math.pi/2); row = []
-        for j in range(NC):
-            a = 2*math.pi*j/NC; p = surf(a, min(z, ztop-1e-5), -.001); q = p.x*.8+p.y*.55; fold = abs(math.sin(q*95+2.2*noise.noise(p*14)))**.6; p.z += (.0030 if not loose else .006)*fold*smooth(0, .5, t); row.append(p)
-        rows.append(row)
-    objs.append(grid('poon', rows, closed_u=True, uv=lambda r, c: (c/NC*.6/.14, r/NR*.16/.14)))
-    # chiusura interna: dal bordo basso alla testa
-    rows = [[surf(a, min(zlow(0, a, 1), zlow(0, a, -1))+dz, of) for a in np.linspace(-math.pi, math.pi, 40, endpoint=False)] for dz, of in ((.004, .001), (.006, -.004), (.010, -.012))]
-    objs.append(grid('orlo', rows, closed_u=True, flip=True))
-    if tail:   # coda del parna sulla nuca, a sinistra
-        rows = []
-        for i in range(11):
-            t = i/10; w = .030+.030*t; c0 = surf(2.45, zb+.035, .006); d = Vector((math.sin(2.45), -math.cos(2.45), 0)); u = Vector((-d.y, d.x, 0)); base = c0+d*(.010*math.sin(t*2.6)+.006)+Vector((0, 0, -.20*t+.01))
-            rows.append([base+u*w*x+d*(.006*math.sin(x*5+t*2)*(.3+t))+Vector((0, 0, .012*x*t)) for x in np.linspace(-1, 1, 7)])
-        o = grid('coda', rows, uv=lambda r, c: (r*.02/.14, c*.016/.14)); g = grid('coda2', [[p-Vector((math.sin(2.45), -math.cos(2.45), 0))*.0015 for p in r] for r in rows], flip=True, uv=lambda r, c: (r*.02/.14, c*.016/.14)); objs += [o, g]
-    m = mat(matname, STYLE.get('_c', (1, 1, 1)), .78, nor=tex_voile())
-    for o in objs:
-        o.data.materials.append(m); X = co(o.data); N = normals(o.data)
-        if o.name[:4] in ('larh', 'poon') and np.mean(np.sum((X-[0, yc, (zs+ztop)/2])*N, 1)) < 0: o.data.flip_normals()
-    if fifty:
-        rows = [[surf(a, zf-.013+.0008*math.sin(a*9)+h, 0)+Vector((math.sin(a), -math.cos(a), 0))*(o2-.003) for a in np.linspace(-.72, .72, 20)] for h, o2 in ((.002, -.003), (0, .0005), (.0015, .0022), (.012, .0024), (.030, .0))]
-        o = grid('fifty', rows, uv=lambda r, c: (c*.01/.14, r*.008/.14)); N = normals(o.data)
-        if N[:, 1].mean() > 0: o.data.flip_normals()
-        o.data.materials.append(mat('dastar_fifty' if matname == 'dastar_cloth' else matname+'_fifty', fifty, .75, nor=tex_voile())); objs.append(o)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import dastars as D   # stessa costruzione della dastar del player
+D.uvrect = lambda p, m=3: (0, 0, p['size'][0]/.14, p['size'][1]/.14)   # UV in metri/0.14 per la trama voile ripetuta, invece dell'atlante cotto
+STYLE = {'patiala': 'dastar_patiala', 'morni': 'dastar_morni', 'parna': 'parna', 'patka': 'patka'}
+REF = {}
+def make_dastar(bo, f, style, matname, fifty=None, M=24):
+    """dastar di tools/blender/dastars.py (larh, telo, capo, turla) adattata alla testa di chi la porta; niente texture cotte: trama voile e AO ai vertici"""
+    X = co(bo.data); hv = (vgroup_w(bo, 'head')+vgroup_w(bo, 'neck_01')) > .4; F = [p.vertices[:] for p in bo.data.polygons if all(hv[i] for i in p.vertices)]
+    top = max(X[i, 2] for q in F for i in q); sc = X[vgroup_w(bo, 'scalp') > .5]; yc = (sc[:, 1].min()+sc[:, 1].max())/2
+    REF.setdefault('yc', yc); D.Head.YC = -.052+yc-REF['yc']   # dastars.py e' tarato sul player (YC = -.052)
+    h = D.Head(BVHTree.FromPolygons([tuple(v) for v in X], F), top); g = h.G[20:40].mean(); REF.setdefault('g', g); k = g/REF['g']
+    st = dict(D.STYLE[STYLE[style]], M=M, K=16); st.update(W=st['W']*k, Df=st['Df']*k, Db=st['Db']*k); S = D.Shape(st, h)
+    parts = [D.band(S, i, sd) for i in range(S.n) for sd in ((1,) if S.one else (1, -1))]+([D.sheet(S)] if S.one else [])+[D.cap(S), D.rim(S, 40)]+([D.tuck(S)] if S.tuck else [])+([D.fan(S)] if S.fan else [])
+    if S.tail: parts += [D.hang(S, 2.25, .030, .235, .042, (.022, .012), 3)]
+    if S.joora: parts += [D.hang(S, D.PI-.10, .020, .075, .012, (.018, .012), 1), D.hang(S, D.PI+.10, .020, .060, .012, (-.018, .012), 5)]
+    o = D.mesh('dastar', parts, S); o.data.materials.append(mat(matname, STYLE.get('_c', (1, 1, 1)), .78, nor=tex_voile())); objs = [o]
+    if fifty and style in ('patiala', 'morni'):
+        q = D.mesh('fifty', [D.fifty(S)], S); q.data.materials.append(mat('dastar_fifty' if matname == 'dastar_cloth' else matname+'_fifty', fifty, .75, nor=tex_voile())); objs.append(q)
+    print(f'## dastar {style} {matname}: testa x{k:.3f}, yc {yc:.4f}', sum(len(p.vertices)-2 for x in objs for p in x.data.polygons), 'tri')
     o = join(objs, 'dastar_'+style); bind_all(o, 'head'); return o
 
 # ------------------------------------------------------------------ accessori
@@ -1360,8 +1319,8 @@ def build(name, leg=None):
         bm = bmesh.new(); bm.from_mesh(ku.data); vs = [v for v in bm.verts if abs(v.co.x) < .32]; q = set(vs); bmesh.ops.bisect_plane(bm, geom=vs+[e for e in bm.edges if q.issuperset(e.verts)]+[g for g in bm.faces if q.issuperset(g.verts)], plane_co=(0, 0, c['hem']+.045), plane_no=(0, 0, 1)); bm.to_mesh(ku.data); bm.free(); shade(ku)
         to_zari(ku, lambda q, uv: q.z < c['hem']+.045 and abs(q.x) < .32)
 
-    if name == 'player': tur = [make_dastar(bo, f, st, 'dastar_cloth', srgb(196, 92, 30) if st != 'parna' else None, M=m) for st, m in (('patiala', 42), ('morni', 30), ('parna', 46))]
-    elif c.get('dastar'): st, col, fif = c['dastar']; STYLE['_c'] = srgb(*col); t = make_dastar(bo, f, st, 'dastar_cloth_'+name, srgb(*fif) if fif else None, M=20 if st != 'morni' else 13); STYLE['_c'] = (1, 1, 1); objs.append(t)
+    if name == 'player': tur = [make_dastar(bo, f, st, 'dastar_cloth', srgb(196, 92, 30) if st != 'parna' else None, M=32) for st in ('patiala', 'morni', 'parna')]
+    elif c.get('dastar'): st, col, fif = c['dastar']; STYLE['_c'] = srgb(*col); t = make_dastar(bo, f, st, 'dastar_cloth_'+name, srgb(*fif) if fif else None); STYLE['_c'] = (1, 1, 1); objs.append(t)
     if c.get('kalgi'): objs += make_kalgi(t)
     bv = bvh_of(*solid); hv = bvh_of(sk, *([tur[0]] if tur else [o for o in objs if o.name[:6] == 'dastar']), *([ch] if ch else []), ku)
     for o in [ku, pj]: bake_ao(o, bv, .12, .8)
@@ -1395,7 +1354,7 @@ def build_hero(name, c, rig, J, bo, ti, f, sk, objs):
     for kind, q in OUTFITS[name].items():
         o, full = make_outfit(name, kind, q, bo, ti, J, f, fore); outs.append(o); back = back or full; print(f'## {kind}: {sum(len(p.vertices)-2 for p in o.data.polygons)} tri', [m.name for m in o.data.materials])
     tur = []; shell = []
-    if c['sex']: tur = [make_dastar(bo, f, st, 'dastar_cloth', srgb(196, 92, 30) if st != 'parna' else None, M=m) for st, m in (('patiala', 42), ('morni', 30), ('parna', 46))]
+    if c['sex']: tur = [make_dastar(bo, f, st, 'dastar_cloth', srgb(196, 92, 30) if st != 'parna' else None, M=32) for st in ('patiala', 'morni', 'parna')]
     else:
         cap = hair_cap(bo, f, c['hair'], c['tone']); objs += [cap, *make_jhumke(bo)]; outs.append(join(make_braid(bo, back, f, J, srgb(*c['hair'])), 'braid')); d = make_dupatta(back, J, (240, 190, 96)); outside(d, bvh_of(outs[0]), .006); bake_ao(d, bvh_of(d, back), .05, .7); outs.append(d)
     bake_ao(sk, bvh_of(sk, *tur[:1], outs[0]), .05, .5)
