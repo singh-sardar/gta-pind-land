@@ -4,6 +4,7 @@ import { MeshBasicNodeMaterial } from 'three/webgpu';
 import { Fn, attribute, cameraPosition, cameraViewMatrix, clamp, color, cos, floor, fract, instancedBufferAttribute, length, materialColor, materialRoughness, max, min, mix, mod, normalWorldGeometry, output, positionGeometry, positionWorld, screenDPR, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { vnoise } from './tsl.js';
 import { Lightning } from './lightning.js';
+import { WORLD } from './layout.js';
 
 /*  Meteo del Punjab. Ogni stato è un insieme di valori 0-1 verso cui la scena scivola dolcemente.
     cloud: copertura; fog: foschia aggiunta; rain; wind; dust: polvere (andhi). */
@@ -75,7 +76,7 @@ export function wet(m) {
 }
 
 /** Mappa dei tetti: altezza della superficie più alta vista dall'alto (0 = cielo aperto), per non far piovere sotto tetti e chiome. */
-const ROOF = 300, roofTex = texture(new THREE.DataTexture(new Uint16Array(4), 1, 1, THREE.RedFormat, THREE.HalfFloatType));
+const ROOF = WORLD / 2, roofTex = texture(new THREE.DataTexture(new Uint16Array(4), 1, 1, THREE.RedFormat, THREE.HalfFloatType));
 const roofAt = p => roofTex.sample(vec2(p.x.add(ROOF).div(2 * ROOF), p.z.add(ROOF).div(2 * ROOF).oneMinus())).r;
 
 /** Particelle: sprite istanziati di PointsNodeMaterial (WebGPU non ha punti più grandi di un pixel). */
@@ -145,7 +146,7 @@ export class Weather {
       const c = crown[t.kind]; if (!c) continue;
       const p = new THREE.Mesh(cyl, mat), s = t.s ?? 1; p.scale.set(c[0] * s, c[1] * s * 0.45, c[0] * s); p.position.set(t.x, (t.y ?? 0) + c[1] * s * 0.72, t.z); rs.add(p);
     }
-    const rt = new THREE.RenderTarget(1024, 1024, { type: THREE.HalfFloatType, format: THREE.RedFormat, depthBuffer: true }), cam = new THREE.OrthographicCamera(-ROOF, ROOF, ROOF, -ROOF, 1, 400);
+    const rt = new THREE.RenderTarget(2048, 2048, { type: THREE.HalfFloatType, format: THREE.RedFormat, depthBuffer: true }), cam = new THREE.OrthographicCamera(-ROOF, ROOF, ROOF, -ROOF, 1, 400);
     cam.position.set(0, 300, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
     const clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), was = renderer.getRenderTarget();
     renderer.setClearColor(0x000000, 1); renderer.setRenderTarget(rt); renderer.render(rs, cam); renderer.setRenderTarget(was); renderer.setClearColor(clear, alpha);

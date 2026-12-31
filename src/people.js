@@ -15,6 +15,11 @@ const FOLK = [
   ['chachi', 38.6, 30, 0, 'carry', [[38.6, 58], [38.6, 8]]], ['munda', -38.6, 30, 0, 'walk', [[-38.6, 58], [-38.6, 6]]], ['kudi', 38.6, -30, 0, 'walk', [[38.6, -60], [38.6, -8]]],
   ['kisaan', 98, 60, 1, 'hoe'], ['kisaan', 111, 8, 4, 'hoe'], ['kudi', 134, 20, 2, 'work'], ['chachi', 131, 26, 5, 'work'], ['kisaan', 106, 80, 3, 'hoe'], ['kisaan', -100, 12, 1, 'work'],
   ['kisaan', 27.5, 171.5, 2, 'talk'], ['munda', 29, 172.5, -1, 'talk'], ['yaar', 6.6, 13.6, 2.6, 'phone'], ['munda', 5.2, 12.6, 1, 'talk'], ['chachi', 14, -4.2, 0.4, 'sweep'], ['kudi', 40.9, -20, 0.5, 'talk'], ['chachi', 41.6, -18.9, 3.4, 'talk'], ['sevadar', -28, -12.8, 0.3, 'idle'],
+  // Il pind grande: Nawan Pind, la basti, l'adda, i dere e i campi nuovi (lontano non costano: oltre FAR non si animano).
+  ['kudi', 394.9, -440, 0, 'carry', [[394.9, -480], [394.9, -362]]], ['munda', 360, -418.6, 0, 'walk', [[340, -418.6], [378, -418.6]]], ['kisaan', 397.6, -411, 0.4, 'talk'], ['yaar', 397.9, -409.5, 2.6, 'talk'], ['sevadar', 436, -421.4, 0, 'sweep'],
+  ['chachi', -83.2, -380, 0, 'walk', [[-83.2, -360], [-83.2, -480]]], ['munda', -110, -419.4, 0, 'walk', [[-136, -419.4], [-100, -419.4]]], ['chachi', -70, -433, 1, 'sweep'], ['kudi', -89, -406, 0.5, 'talk'], ['chachi', -88.4, -404.6, 3.6, 'talk'],
+  ['arhtiya', 44.6, 450, 0, 'walk', [[44.6, 425], [44.6, 550]]], ['munda', -44.6, 520, 0, 'walk', [[-44.6, 552], [-44.6, 424]]], ['kisaan', 20, 487.4, 1.6, 'talk'], ['yaar', 21.4, 488.4, -1.6, 'phone'],
+  ['kisaan', 430, 60, 1, 'hoe'], ['kudi', -300, -440, 2, 'work'], ['kisaan', 250, 380, 3, 'hoe'], ['chachi', 420, 185, 4, 'work'], ['kisaan', -470, 100, 1, 'hoe'],
 ];
 const BASE = { kisaan: 'yaar', kudi: 'bebe', chachi: 'bebe', sevadar: 'bapu', munda: 'yaar' };
 export const cast = n => [n, BASE[n], 'player'].find(k => k && has(k));

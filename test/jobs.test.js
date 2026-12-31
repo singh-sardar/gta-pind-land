@@ -8,5 +8,5 @@ test('giro del latte: quattro porte, paga a ogni porta e premio solo se in tempo
   assert.equal(run(10), 340); assert.equal(run(0), 240);
 });
 test('consegna: paga e tempo crescono con la strada', () => {
-  for (let i = 0; i < 60; i++) { const j = parcel(PLACES.shop); assert.ok(j.pay >= 80 && j.pay < 400, `paga ${j.pay}`); assert.ok(j.left > 60); assert.equal(deliver(j).over, true); }
+  for (let i = 0; i < 60; i++) { const j = parcel(PLACES.shop); assert.ok(j.pay >= 80 && j.pay < 650, `paga ${j.pay}`); assert.ok(j.left > 60); assert.equal(deliver(j).over, true); }
 });

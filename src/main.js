@@ -35,7 +35,7 @@ import { Langar } from './langar.js';
 import { TrafficView } from './traffic.js';
 import { Farm, FIELD, Khala, cropHealth, Wear, trample, soil, WET } from './farm.js';
 import { createKhala } from './khala.js';
-import { toWorld, PLACES, POND, fieldAt, plots, props, spots, trees } from './layout.js';
+import { toWorld, PLACES, POND, fieldAt, plots, props, spots, trees, animals } from './layout.js';
 import { Quests, CHATTER, NAMES, steps } from './quests.js';
 import { story } from './story.js';
 import { chat, persona } from './chatter.js';
@@ -943,7 +943,7 @@ async function init() {
   g.cow = an('buffalo', g.spots.shed.x, g.spots.shed.z, 0, true);
   const cow2 = hv(6, -0.6); an('cow', cow2.x, cow2.z, g.spots.shedAngle, true);
   for (const [n, x, z, a] of [['buffalo', 34, -78, 1], ['buffalo', 40, -76, 2.4], ['cow', 28, -74, -0.6], ['dog', 8.2, 12.6, 2], ['dog', -11, -5, 0.4], ['dog', 78, 36, 1], ['rooster', 67.8, 45, 1], ['rooster', -14, 10, 2], ['egret', 99, 57, 0], ['egret', 104, 60, 2], ['egret', 101, 63, 1], ['egret', 34, -90, 1], ['egret', -204, 18, 1],
-    ['peacock', -228, 30, 1], ['peacock', -40, 108, 2], ['peacock', 98, -14, 0.4], ['goat', -60, 104, 0], ['goat', -58, 107, 1], ['goat', -63, 109, 2.4], ['goat', 160, -40, 3], ['goat', 162, -44, 1], ['cow', 178, -40, 2], ['cow', 181, -36, 0.5], ['buffalo', 176, -44, 1]]) an(n, x, z, a);
+    ['peacock', -228, 30, 1], ['peacock', -40, 108, 2], ['peacock', 98, -14, 0.4], ['goat', -60, 104, 0], ['goat', -58, 107, 1], ['goat', -63, 109, 2.4], ['goat', 160, -40, 3], ['goat', 162, -44, 1], ['cow', 178, -40, 2], ['cow', 181, -36, 0.5], ['buffalo', 176, -44, 1], ...animals]) an(n, x, z, a);
   for (const [x, z] of [[0, 0], [0.1, 0.48]]) { const o = spawn('milk_can'); o.position.set(CANS.x + x, floorAt(CANS.x + x, CANS.z + z), CANS.z + z); o.rotation.y = z * 4; scene.add(o); }   // i bidoni pronti vicino al cancello
   glass = spawn('lassi_glass'); glass.visible = false; scene.add(glass);
   {   // kaddu time: tre kaddu sulla vel lungo il muro del vehra; si colgono solo durante la missione
