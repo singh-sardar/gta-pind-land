@@ -255,7 +255,7 @@ const talk = id => ({ at: () => g.npc[id].pos, r: 2.4, label: () => t(['Talk to 
 const night = () => save.clock > 19.5 || save.clock < 5;
 /* ---- Lavori pagati ---- */
 const JOBS = { milk: { model: 'milk_can', ch: ['Milk round', 'ਦੁੱਧ ਦਾ ਗੇੜਾ'], title: ['Take the milk to the door', 'ਦੁੱਧ ਦਰਵਾਜ਼ੇ ’ਤੇ ਪਹੁੰਚਾ'], act: ['Leave the milk', 'ਦੁੱਧ ਫੜਾਓ'] }, parcel: { model: 'mithai_box', ch: ['Delivery', 'ਸਮਾਨ ਪਹੁੰਚਾਉਣਾ'], title: ['Take the box from the shop', 'ਦੁਕਾਨ ਦਾ ਡੱਬਾ ਪਹੁੰਚਾ'], act: ['Hand over the box', 'ਡੱਬਾ ਫੜਾਓ'] } };
-const goal = () => g.gatka?.on ? null : jobStop(save.job) ?? g.lend?.stop() ?? (quests.busy ? null : quests.step.at(g)), idleHands = () => !save.job && !g.langar?.serving && !held && !g.carrying && !g.leading;
+const goal = () => g.gatka?.on ? null : jobStop(save.job) ?? (quests.busy ? null : quests.step.at(g)), idleHands = () => !save.job && !g.langar?.serving && !held && !g.carrying && !g.leading;
 function startJob(j) { save.job = j; audio.ui('good'); ui.toast(t(['Destination marked on the map (M)', 'ਥਾਂ ਨਕਸ਼ੇ ’ਤੇ ਲੱਗ ਗਈ (M)'])); nav = { mission: true }; navT = 0; g.persist(); }
 function handOver() {
   const j = save.job, d = deliver(j); g.hold(1.1, clip('namaste', 'idle'), 0.3); save.money += d.money; audio.ui('good');
@@ -895,7 +895,7 @@ const heading = () => mode === 'drive' || onBike() || lent ? vehicle().heading :
 const plan = () => { const to = nav?.mission ? goal() : nav; path = to ? route(here(), to) : null; return path; };
 async function openMap() {
   keys.clear(); const p = here();
-  await ui.fullMap({ x: p.x, z: p.z, heading: heading(), target: goal(), path, places: spots.map(s => ({ x: s.x, z: s.z, open: g.explore.found(s.id), name: g.explore.found(s.id) ? t(s.name) : '???' })), pick(to) { nav = to; return plan(); } });
+  await ui.fullMap({ x: p.x, z: p.z, heading: heading(), target: goal(), back: g.lend?.stop(), path, places: spots.map(s => ({ x: s.x, z: s.z, open: g.explore.found(s.id), name: g.explore.found(s.id) ? t(s.name) : '???' })), pick(to) { nav = to; return plan(); } });
   if (playing) lock();
 }
 function navigate(dt) {
@@ -916,13 +916,14 @@ function hud(dt) {
     const far = headAt.distanceTo(camera.position), k = THREE.MathUtils.clamp(far * 0.065, 0.34, 2.6); mark.scale.setScalar(k); mark.position.set(headAt.x, headAt.y + 0.42 + k / 2 + Math.sin(performance.now() / 420) * 0.04, headAt.z);
     mark.visible = far < 25; marked = mark.visible && Math.abs(v3.copy(mark.position).project(camera).x) < 0.95 && v3.z < 1;   // da vicino basta il segno: via la freccia sullo schermo
   }
-  if (at) {
-    const d = Math.hypot(at.x - p.x, at.z - p.z); v3.set(at.x, 2.35, at.z).project(camera); const behind = v3.z > 1;
+  const back = g.lend?.stop(), pin = (at, id, hide) => {   // segno della missione e, in oro-azzurro, dove riportare il mezzo in prestito
+    const d = at ? Math.hypot(at.x - p.x, at.z - p.z) : 0; if (!at || d < 2.6 || hide) return ui.marker(null, 0, 0, id); v3.set(at.x, 2.35, at.z).project(camera); const behind = v3.z > 1;
     let x = (v3.x * 0.5 + 0.5) * innerWidth, y = (-v3.y * 0.5 + 0.5) * innerHeight; if (behind) { x = innerWidth - x; y = innerHeight - 90; }
-    ui.marker(...(d < 2.6 || marked ? [null] : [THREE.MathUtils.clamp(x, 40, innerWidth - 40), THREE.MathUtils.clamp(y, 150, innerHeight - 90), d]));
-  } else ui.marker(null);
-  if ((mapT -= dt) < 0) { mapT = 0.05; ui.map(p.x, p.z, heading(), at, path); const h = here(), moving = mode === 'walk' || mode === 'drive' || mode === 'ride' || mode === 'borrow';
-    const fm = fieldMap.update(0.05, g.farm, moving && g.farming, h.x, h.z, moving && !quests.busy && !g.side() ? stepJob(quests.step) : null);
+    ui.marker(THREE.MathUtils.clamp(x, 40, innerWidth - 40), THREE.MathUtils.clamp(y, 150, innerHeight - 90), d, id);
+  };
+  pin(at, 'marker', marked); pin(back, 'back');
+  if ((mapT -= dt) < 0) { mapT = 0.05; ui.map(p.x, p.z, heading(), at, path, back); const h = here(), moving = mode === 'walk' || mode === 'drive' || mode === 'ride' || mode === 'borrow';
+    const work = moving && g.farming, fm = fieldMap.update(0.05, g.farm, work && mode === 'walk' && save.season === 0 ? handJob(h.x, h.z) : work, h.x, h.z, moving && !quests.busy && !g.side() ? stepJob(quests.step) : null);   // a mano: il lavoro sotto i piedi, come il prompt (la cella davanti passa a khala appena seminata)
     if (fm) fm.hints = fm.job === 'khala' ? battanHints(g.khala, g.farm) : null; hintMarks.set(fm?.hints); ui.fieldMap(fm, h.x, h.z, heading()); }
   hintMarks.tick(performance.now() / 1000);
 }
@@ -934,7 +935,7 @@ function titleCamera(dt) { if (perf?.at) { camera.position.set(...perf.at[0]); c
 let hand, herd; const body = { x: 0, z: 0, r: 0.3, h: 1.75, y: 0, ref: me }; movers.add(body);
 const person = n => { const b = { x: n.pos.x, z: n.pos.z, r: 0.3, h: 1.7, ref: { person: n } }; movers.add(b); return b; };
 async function init() {
-  manager.onProgress = (_, n, tot) => { $('load').firstElementChild.style.width = `${n / tot * 100}%`; if (!g.titleShot) $('b-play').textContent = t(['Loading', 'ਲੋਡ ਹੋ ਰਿਹਾ']) + ` ${Math.round(n / tot * 100)}%`; };
+  manager.onProgress = (_, n, tot) => { $('load').firstElementChild.style.width = `${n / tot * 100}%`; if (!g.titleShot) $('b-play').textContent = n < tot ? t(['Loading', 'ਲੋਡ ਹੋ ਰਿਹਾ']) + ` ${Math.round(n / tot * 100)}%` : t(['Preparing the pind…', 'ਪਿੰਡ ਤਿਆਰ ਹੋ ਰਿਹਾ…']); };
   const TIPS = [['Doaba is the land between the Beas and the Sutlej.', 'ਦੁਆਬਾ ਬਿਆਸ ਤੇ ਸਤਲੁਜ ਦੇ ਵਿਚਕਾਰਲੀ ਧਰਤੀ ਹੈ।'], ['Winter rain helps the wheat. April storms flatten it.', 'ਸਿਆਲ ਦਾ ਮੀਂਹ ਕਣਕ ਲਈ ਚੰਗਾ, ਵਿਸਾਖ ਦਾ ਝੱਖੜ ਮਾੜਾ।'], ['Music plays only from your phone or a vehicle. The rest is nature.', 'ਗਾਣੇ ਸਿਰਫ਼ ਫ਼ੋਨ ਜਾਂ ਗੱਡੀ ’ਤੇ। ਬਾਕੀ ਸਭ ਕੁਦਰਤ।'], ['Press J to see which places you still have to discover.', 'J ਦੱਬ ਕੇ ਵੇਖੋ ਕਿਹੜੀਆਂ ਥਾਂਵਾਂ ਲੱਭਣੀਆਂ ਬਾਕੀ ਨੇ।'], ['Hold E in your field to work it by hand.', 'ਹੱਥੀਂ ਵਾਹੀ ਲਈ ਆਪਣੇ ਖੇਤ ਵਿੱਚ E ਦੱਬੀ ਰੱਖੋ।']]; let tip = Math.floor(Math.random() * TIPS.length); const showTip = () => { $('tip').textContent = t(TIPS[tip++ % TIPS.length]); }; showTip(); const tips = setInterval(showTip, 4000);
   const [clips, colliders, anims] = await Promise.all([loadModels(['buildings', 'props', 'trees', 'crops', 'vehicles', 'traffic', 'animals', 'people', 'places', 'dastars', 'anims']), fetch('models/buildings-colliders.json').then(r => r.json()).catch(() => ({})), fetch('models/anims.json').then(r => r.json()).catch(() => ({}))]);
  
@@ -972,10 +973,10 @@ async function init() {
   }
   rope = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(39), 3)), new THREE.LineBasicMaterial({ color: 0xc8a86a })); rope.frustumCulled = false; rope.visible = false; scene.add(rope, tieCloth);
   ui.drawMap(); await g.setSeason(save.season); quests = new Quests(g, save.step);
-  Object.assign(g, { weather, crowd, estate, wedding, post, sky, fx, audio, scene, camera, renderer, player, ui, village, crops, forest, get quests() { return quests; }, get mode() { return mode; }, view(y, p) { yaw = y; pitch = p; snap = true; }, mount, dismount, ride, keys, pressed, tick, things: g.things, clips: known, get held() { return held; } });
+  Object.defineProperties(g, Object.getOwnPropertyDescriptors({ weather, crowd, estate, wedding, post, sky, fx, audio, scene, camera, renderer, player, ui, village, crops, forest, get quests() { return quests; }, get mode() { return mode; }, view(y, p) { yaw = y; pitch = p; snap = true; }, mount, dismount, ride, keys, pressed, tick, things: g.things, clips: known, get held() { return held; } }));   // descrittori, non Object.assign: i getter restano vivi per window.game
   window.game = g;
   { const at = (x, z) => { const p = hv(x, z); return new THREE.Vector3(p.x, floorAt(p.x, p.z), p.z); }; cloths = hangCloth(scene, renderer, { tractor: g.tractor?.obj, line: [at(2.6, 5.6), at(5.6, 5.6)] }); await cloths?.warm(renderer); g.cloths = cloths; }   // stoffa libera sulla GPU (clothsim.js)
-  await texturesReady(); await warmUp(); audio.prepare();   // never show a material before its photo textures arrive
+  const busy = s => { $('b-play').textContent = t(s); }; busy(['Preparing textures…', 'ਟੈਕਸਚਰ ਤਿਆਰ ਹੋ ਰਹੇ…']); await texturesReady(); busy(['Preparing shaders…', 'ਸ਼ੇਡਰ ਤਿਆਰ ਹੋ ਰਹੇ…']); await warmUp(); audio.prepare();   // never show a material before its photo textures arrive
   clearInterval(tips); $('tip').hidden = $('load').hidden = true; const b = $('b-play'); b.disabled = false; playLabel(); b.focus(); $('b-new').hidden = !saved;
   g.titleShot = true; frame();
 }

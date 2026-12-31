@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null };
-const { answer, due, verdict, bump, TAKE, handling, HANDLING, NAMES } = await import('../src/borrow.js');
+const { answer, due, verdict, bump, TAKE, USE, handling, HANDLING, NAMES } = await import('../src/borrow.js');
 const { TYPES } = await import('../src/traffic.js');
 
 test('la risposta dipende dalla fiducia: chi è stimato riceve un sì, chi ha fama di prendere senza chiedere un no', () => {
@@ -24,13 +24,24 @@ test('scadenza della restituzione', () => {
 });
 
 test('fiducia alla restituzione: puntuale sale, in ritardo o ammaccato scende un poco', () => {
-  assert.deepEqual(verdict({ asked: true, due: 50, now: 49 }), { late: false, damaged: false, d: 2 });
-  assert.equal(verdict({ asked: true, due: 50, now: 51 }).d, -2);
-  assert.equal(verdict({ asked: true, due: 50, now: 49, hits: 1 }).d, 1);
-  assert.equal(verdict({ asked: true, due: 50, now: 49, hits: 9 }).d, -1);   // al massimo -3 per i danni
-  assert.equal(verdict({ asked: false, due: 50, now: 49 }).d, 1);            // le scuse recuperano poco: la lamentela costa TAKE
-  assert.ok(TAKE + verdict({ asked: false, due: 50, now: 49 }).d < 0);
+  const u = { dist: USE.m, secs: USE.s };   // usato davvero
+  assert.deepEqual(verdict({ asked: true, due: 50, now: 49, ...u }), { late: false, damaged: false, used: true, d: 2 });
+  assert.equal(verdict({ asked: true, due: 50, now: 51, ...u }).d, -2);
+  assert.equal(verdict({ asked: true, due: 50, now: 49, hits: 1, ...u }).d, 1);
+  assert.equal(verdict({ asked: true, due: 50, now: 49, hits: 9, ...u }).d, -1);   // al massimo -3 per i danni
+  assert.equal(verdict({ asked: false, due: 50, now: 49, ...u }).d, 1);            // le scuse recuperano poco: la lamentela costa TAKE
+  assert.ok(TAKE + verdict({ asked: false, due: 50, now: 49, ...u }).d < 0);
   assert.equal(bump(0, TAKE), -5); assert.equal(bump(-28, TAKE), -30); assert.equal(bump(98, 5), 100);
+});
+
+test('niente fiducia gratis: riportarlo subito o dopo due passi non vale niente, il ritardo e i danni contano lo stesso', () => {
+  assert.equal(verdict({ asked: true, due: 50, now: 49 }).d, 0);                                   // chiesto e riportato sul posto
+  assert.equal(verdict({ asked: true, due: 50, now: 49, dist: USE.m * 4, secs: 5 }).d, 0);         // troppo poco tempo
+  assert.equal(verdict({ asked: true, due: 50, now: 49, dist: 20, secs: USE.s * 5 }).d, 0);        // fermo sul posto
+  assert.equal(verdict({ asked: false, due: 50, now: 49 }).d, 0);
+  assert.equal(verdict({ asked: true, due: 50, now: 49, hits: 1 }).d, -1);
+  assert.equal(verdict({ asked: true, due: 50, now: 51 }).d, -2);
+  let trust = 0; for (let i = 0; i < 5; i++) trust = bump(trust, verdict({ asked: true, due: 50, now: 49 }).d); assert.equal(trust, 0);   // non si accumula ripetendo
 });
 
 test('ogni mezzo del traffico si può guidare, con nome in due lingue', () => {
