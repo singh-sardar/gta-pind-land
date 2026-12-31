@@ -128,12 +128,13 @@ export function wetCloth(actor, lo, hi, line = 0.64) {
 
 /*  Lucentezza della stoffa (sheen): cotone, lana e dastar riflettono di radente, come il tessuto vero. Solo sui modelli
     vicini (non _lod1); un materiale fisico per ogni materiale sorgente, condiviso da chi lo usa. zari resta metallo. */
-const SHEEN = /^(cloth_|tex_cotton|kadhai_|dastar_)/, sheened = new WeakMap();
+const SHEEN = /^(cloth_|tex_cotton|kadhai_|dastar_|hair)/, sheened = new WeakMap();
 export function sheen(m) {
   if (!SHEEN.test(m.name ?? '') || m.isMeshPhysicalMaterial || m.isNodeMaterial || !m.isMeshStandardMaterial) return m;
   if (!sheened.has(m)) {
     const n = new MeshPhysicalNodeMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(n, m); n.name = m.name;
     const silk = /festive|phulkari|kadhai/.test(m.name); n.sheen = silk ? 0.8 : 0.45; n.sheenRoughness = silk ? 0.45 : 0.75; n.sheenColor.setScalar(silk ? 0.9 : 0.3);
+    if (/^hair/.test(m.name)) { n.sheen = 0.3; n.sheenRoughness = 0.45; n.sheenColor.setScalar(0.07); n.roughness = Math.max(n.roughness, 0.62); n.specularIntensity = 0.5; n.normalScale.multiplyScalar(0.45); n.alphaToCoverage = m.alphaTest > 0; }   // capelli e barba: lucore radente; le ciocche ritagliate sfumano col MSAA invece di sbriciolarsi
     const k = Math.max(n.color.r, n.color.g, n.color.b); if (!n.map && k > 0.75) n.color.multiplyScalar(0.75 / k);   // il cotone bianco vero riflette ~75%: sopra, al sole, il kurta si brucia
     sheened.set(m, n);
   }

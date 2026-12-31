@@ -39,7 +39,7 @@ SK = '%s/%s_lightskinned_%s_diffuse.png'
 YAAR = dict(sex=1, age=.5, muscle=.5, weight=.40, seed=3, race=(.25, .70, .05), skin='young_caucasian_male2/young_lightskinned_male_diffuse2.png', tone=(198, 146, 108), targets={'nose/nose-hump-incr': .15, 'head/head-oval': .5, 'nose/nose-scale-horiz-decr': .2})
 P = {
  'player': dict(bare=True, sex=1, age=.5, muscle=.62, weight=.44, h=1.80, seed=1, race=(.12, .80, .08), skin='young_caucasian_male/young_lightskinned_male_diffuse.png',
-    tone=(202, 150, 112), brow='eyebrow010', beard=dict(color=(23, 18, 16), n=900, chin=.038, jaw=.022, cheek=.014),
+    tone=(202, 150, 112), brow='eyebrow010', beard=dict(color=(23, 18, 16), n=900, chin=.048, jaw=.026, cheek=.014),
     kurta=(232, 220, 192), pajama=(238, 232, 215), hem=.52, sleeve=.30, skin_tris=11600, atlas=2048,
     targets={'nose/nose-hump-incr': .35, 'nose/nose-scale-vert-incr': .25, 'eyebrows/eyebrows-trans-down': .2, 'chin/chin-width-incr': .2}),
  'player_f': dict(sex=0, age=.48, muscle=.48, weight=.42, h=1.67, seed=12, race=PB, skin='young_caucasian_female2/young_lightskinned_female_diffuse2.png', tone=(205, 155, 117), beard=None, hair=(20, 15, 13), atlas=2048, skin_tris=10500, shoe=(140, 44, 48),
@@ -47,14 +47,14 @@ P = {
  'bapu': dict(sex=1, age=.82, muscle=.42, weight=.66, h=1.74, seed=2, race=PB, skin=SK % ('old_caucasian_male', 'old', 'male'), tone=(182, 130, 94),
     beard=dict(color=(226, 222, 214), n=470, chin=.085, jaw=.045, cheek=.018), kurta=(240, 238, 230), pajama=(240, 238, 230), hem=.51, vest=(134, 104, 74), dastar=('patiala', (212, 210, 202), (150, 40, 40)),
     targets={'nose/nose-hump-incr': .5, 'nose/nose-scale-vert-incr': .4, 'nose/nose-volume-incr': .3}),
- 'yaar': dict(YAAR, h=1.77, beard=dict(color=(26, 20, 17), n=430, chin=.020, jaw=.014, cheek=.009), kurta=(126, 178, 214), pajama=(236, 236, 230), hem=.54, dastar=('morni', (28, 40, 84), (190, 60, 40))),
+ 'yaar': dict(YAAR, h=1.77, beard=dict(color=(26, 20, 17), n=430, chin=.045, jaw=.026, cheek=.012), kurta=(126, 178, 214), pajama=(236, 236, 230), hem=.54, dastar=('morni', (28, 40, 84), (190, 60, 40))),
  'bebe': dict(sex=0, age=.78, muscle=.4, weight=.66, h=1.58, seed=4, race=PB, skin=SK % ('old_caucasian_female', 'old', 'female'), tone=(186, 134, 98), beard=None, hair=(150, 146, 142),
     kurta=(150, 92, 110), pajama=(226, 214, 200), hem=.48, chunni=(232, 218, 205), salwar=True, placket=.18, shoe=(92, 40, 34), targets={'nose/nose-hump-incr': .3}),
  'arhtiya': dict(sex=1, age=.69, muscle=.42, weight=.78, h=1.73, seed=5, race=PB, skin=SK % ('middleage_caucasian_male', 'middleage', 'male'), tone=(188, 136, 99),
-    beard=dict(color=(48, 42, 39), n=430, chin=.034, jaw=.022, cheek=.011), kurta=(222, 214, 196), pajama=(228, 222, 208), hem=.51, vest=(46, 42, 44), dastar=('patiala', (98, 24, 36), (200, 180, 150)),
+    beard=dict(color=(40, 34, 31), grey=.3, n=430, chin=.055, jaw=.030, cheek=.012), kurta=(222, 214, 196), pajama=(228, 222, 208), hem=.51, vest=(46, 42, 44), dastar=('patiala', (98, 24, 36), (200, 180, 150)),
     targets={'nose/nose-volume-incr': .4, 'head/head-fat-incr': .4, 'nose/nose-hump-incr': .3}),
  'kisaan': dict(sex=1, age=.61, muscle=.58, weight=.32, h=1.75, seed=6, race=PB, skin=SK % ('middleage_caucasian_male', 'middleage', 'male'), tone=(166, 114, 78), sleeve=.30,
-    beard=dict(color=(34, 28, 25), n=430, chin=.040, jaw=.022, cheek=.012), kurta=(150, 158, 140), pajama=(206, 198, 178), hem=.55, dastar=('parna', (214, 142, 48), None), targets={'nose/nose-hump-incr': .4, 'cheek/l-cheek-bones-incr': .5, 'cheek/r-cheek-bones-incr': .5}),
+    beard=dict(color=(34, 28, 25), grey=.08, n=430, chin=.050, jaw=.028, cheek=.012), kurta=(150, 158, 140), pajama=(206, 198, 178), hem=.55, dastar=('parna', (214, 142, 48), None), targets={'nose/nose-hump-incr': .4, 'cheek/l-cheek-bones-incr': .5, 'cheek/r-cheek-bones-incr': .5}),
  'kudi': dict(sex=0, age=.47, muscle=.45, weight=.42, h=1.64, seed=7, race=PB, skin=SK % ('young_caucasian_female', 'young', 'female'), tone=(204, 154, 116), beard=None, hair=(22, 17, 15), zari=True,
     kurta=(206, 44, 112), pajama=(238, 178, 40), hem=.50, chunni=(244, 186, 52), salwar=True, placket=.16, shoe=(150, 62, 40), targets={'head/head-oval': .4, 'eyes/l-eye-scale-incr': .3, 'eyes/r-eye-scale-incr': .3}),
  'chachi': dict(sex=0, age=.65, muscle=.42, weight=.64, h=1.60, seed=8, race=PB, skin=SK % ('middleage_caucasian_female', 'middleage', 'female'), tone=(192, 140, 102), beard=None, hair=(34, 28, 26),
@@ -63,10 +63,12 @@ P = {
     beard=dict(color=(206, 202, 196), n=520, chin=.125, jaw=.065, cheek=.020), kurta=(244, 243, 238), pajama=(244, 243, 238), hem=.50, dastar=('patiala', (22, 34, 84), (232, 140, 30)), targets={'nose/nose-hump-incr': .2, 'head/head-rectangular': .3}),
  'munda': dict(sex=1, age=.41, muscle=.45, weight=.36, h=1.71, seed=10, race=PB, skin=SK % ('young_caucasian_male', 'young', 'male'), tone=(192, 138, 99), sleeve=-.42, tee=True, slit=False, grow=-.05, leg_w=.056,
     beard=dict(color=(30, 24, 21), n=38, chin=.01, jaw=.01, cheek=.01, only_m=True), kurta=(172, 48, 42), pajama=(44, 52, 72), hem=.85, dastar=('patka', (24, 24, 28), None), targets={'head/head-oval': .3}),
- 'dulha': dict(YAAR, h=1.77, beard=dict(color=(26, 20, 17), n=430, chin=.018, jaw=.013, cheek=.009), kurta=(238, 224, 190), pajama=(238, 228, 204), hem=.50, placket=.62, gold=True, kadhai=((238, 224, 190), (196, 148, 62)), shoe=(150, 104, 40), dastar=('morni', (206, 26, 74), (232, 186, 70)), kalgi=True),
+ 'dulha': dict(YAAR, h=1.77, beard=dict(color=(26, 20, 17), n=430, chin=.042, jaw=.025, cheek=.012), kurta=(238, 224, 190), pajama=(238, 228, 204), hem=.50, placket=.62, gold=True, kadhai=((238, 224, 190), (196, 148, 62)), shoe=(150, 104, 40), dastar=('morni', (206, 26, 74), (232, 186, 70)), kalgi=True),
  'dulhan': dict(sex=0, age=.485, muscle=.45, weight=.42, h=1.63, seed=11, race=PB, skin=SK % ('young_caucasian_female', 'young', 'female'), tone=(206, 156, 119), beard=None, hair=(20, 15, 14), gold=True, zari=True, kadhai=((166, 16, 26), (222, 172, 74)),
     kurta=(166, 16, 26), pajama=(166, 16, 26), hem=.48, chunni=(182, 20, 30), salwar=True, placket=.20, shoe=(160, 110, 44), targets={'head/head-oval': .6, 'eyes/l-eye-scale-incr': .4, 'eyes/r-eye-scale-incr': .4}),
 }
+for _n, _c in P.items():   # uomini: capelli (dipinti sulla pelle, si vedono sotto la dastar) dello stesso colore della barba
+    if _c['beard']: _c.setdefault('hair', tuple(int(a*(1-_c['beard'].get('grey', 0))+b*_c['beard'].get('grey', 0)) for a, b in zip(_c['beard']['color'], (214, 210, 204))))
 for _n, _c in P.items(): _c.setdefault('tris', (4200, 1800) if _c.get('vest') or _c.get('chunni') else (4800, 2000)); _c.setdefault('skin_tris', 5200); _c.setdefault('atlas', 1024)
 
 # abiti intercambiabili del/della protagonista: ognuno e' una mesh separata; materiali cloth_* quasi neutri, colore nel Base Color
@@ -607,6 +609,18 @@ def tex_solid():
     """capelli tirati, opachi: striature lungo v"""
     n = 256; r = np.random.default_rng(8); u = np.convolve(np.tile(r.uniform(.45, 1., n), 3), [.25, .5, .25], 'same')[n:2*n]; y = np.arange(n)[:, None]/n*2*math.pi; L = np.clip(u[None]*(1+.10*np.sin(y+np.arange(n)[None]*.4)), 0, 1); return image('hair_solid', np.dstack([L]*3))
 def solid_mat(): return mat('hair_solid', (1, 1, 1), .50, img=tex_solid(), double=True)
+def dahri_mat():
+    """guscio della barba: ciocche verticali chiare (il colore e' nei vertici) e normal map a fili, cosi' la luce scorre lungo i peli"""
+    if 'hair_dahri' in bpy.data.materials: return bpy.data.materials['hair_dahri']
+    n = 512; r = np.random.default_rng(9); ys = np.arange(n)[:, None]/n
+    H = np.zeros((n, n))
+    for s, k in ((1, .5), (3, .35), (9, .25)):   # fili sottili, ciocche, masse: onde lente lungo v
+        u = np.convolve(np.tile(r.normal(0, 1, n//s).repeat(s), 3), np.ones(s)/s, 'same')[n:2*n]; ph = r.uniform(0, 6.3, n)
+        H += k*np.roll(u[None].repeat(n, 0), 0, 1)*(1+.15*np.sin(2*np.pi*ys*3+ph[None]))
+    H = np.stack([np.roll(H[i], int(4*math.sin(i/n*2*math.pi*2))) for i in range(n)])   # le ciocche ondeggiano
+    H = (H-H.min())/np.ptp(H); L = .74+.26*H; gx = (np.roll(H, -1, 1)-np.roll(H, 1, 1))*2.2; gy = (np.roll(H, -1, 0)-np.roll(H, 1, 0))*.4
+    nz = 1/np.sqrt(1+gx*gx+gy*gy); nor = np.dstack([.5-.5*gx*nz, .5-.5*gy*nz, .5+.5*nz])
+    return mat('hair_dahri', (1, 1, 1), .48, img=image('hair_dahri', np.dstack([L]*3)), nor=image('hair_dahri_n', nor, srgbspace=False), double=True)
 def tex_voile():
     """normal map: mussola sottile della dastar, pieghine nel senso della lunghezza (u)"""
     if 'voile_n' in bpy.data.images: return bpy.data.images['voile_n']
@@ -774,6 +788,10 @@ def bare_finish(q, img, m, tone, name, J, c):
 def make_skin(b, bo, name, c, J, bmask, zcol, f, face):
     """testa+collo, mani, collo del piede con atlante dedicato; il corpo nascosto viene eliminato"""
     o = bo.copy(); o.data = bo.data.copy(); o.name = name+'_skin'; bpy.context.scene.collection.objects.link(o); me = o.data
+    if c['beard']:      # la barba dipinta sborda di un anello oltre il guscio: il bordo a scalini del guscio cade sul dipinto (non su labbra e narici)
+        E = np.array([e.vertices[:] for e in me.edges]); nb = np.zeros(len(bmask)); np.maximum.at(nb, E[:, 0], bmask[E[:, 1]]); np.maximum.at(nb, E[:, 1], bmask[E[:, 0]]); Xv = co(me)
+        keep = (vgroup_w(o, 'lips') > .3) | ((np.abs(Xv[:, 0]) < f['corner'][0]+.012) & (Xv[:, 2] > f['nosebase'])) | (vgroup_w(o, 'ears') > .3)
+        bmask = np.where(keep, bmask, np.maximum(bmask, .85*nb))
     at = me.attributes.new('beard', 'FLOAT', 'POINT'); at.data.foreach_set('value', bmask.astype(np.float32))
     isl = islands(me); uv = np.empty(len(me.loops)*2); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
     P = me.polygons; cen = np.array([uv[list(p.loop_indices)].mean(0) for p in P]); ic = np.array([cen[isl == k].mean(0) for k in range(isl.max()+1)])[isl]
@@ -812,15 +830,16 @@ def make_skin(b, bo, name, c, J, bmask, zcol, f, face):
             z = (slice(int(y*k), int(y*k)+int(h*k)), slice(int(x*k), int(x*k)+int(w*k))); av = np.where(reg == r, [q.area for q in me.polygons], 0); pk = np.random.default_rng(2).choice(len(av), 1500, p=av/av.sum()); cu = np.array([nuv[list(me.polygons[int(i)].loop_indices)].mean(0) for i in pk]); mm = np.median([out[int(q[1]*S), int(q[0]*S)] for q in cu], 0); out[z] = out[z]*(tone*(.93 if r in (1, 2) else 1)/mm)
     r2 = np.random.default_rng(c['seed']); out *= 1+r2.normal(0, .028, (S, S, 1))
     B = raster(me, nuv, reg == 0, 'beard', S)
+    for _ in range(3): B = (B*2+np.roll(B, 3, 0)+np.roll(B, -3, 0)+np.roll(B, 3, 1)+np.roll(B, -3, 1))/6   # bordo morbido, non i segmenti dei triangoli
     if c['beard']:
-        fine = np.clip(r2.normal(.62, .35, (S//2, S//2)).repeat(2, 0).repeat(2, 1), 0, 1); col = np.array(srgb(*c['beard']['color'])); a = np.clip(B*1.35*(.62+.38*fine), 0, .95)[..., None]
-        out = out*(1-a)+(col*.8+tone*.05)*a
+        fine = np.clip(r2.normal(.62, .35, (S//2, S//2)).repeat(2, 0).repeat(2, 1), 0, 1); col = np.array(srgb(*c['beard']['color'])); a = np.clip((B-.02)*5*(.8+.2*fine), 0, .96)[..., None]   # piena gia' dove inizia il guscio: il suo bordo cade su barba dipinta, non su pelle
+        out = out*(1-a)+(np.array(srgb(*c['hair']))*.8+tone*.05)*a
     paint_face(me, nuv, reg, S, out, tone, c, f, bo, face)
     out = np.clip(out, 0, 1); out = np.where(out <= .0031308, out*12.92, 1.055*out**(1/2.4)-.055)
     ti = image(name+'_skin', out)
     bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[f for f in bm.faces if reg[f.index] < 0], context='FACES'); bm.to_mesh(me); bm.free()
-    g = o.vertex_groups.new(name='dec'); X = co(me); fz = f['nz']
-    for i, q in enumerate(X): g.add([i], .02 if q[1] < f['ear_y']+.01 and f['chin'][2]-.01 < q[2] < fz[2]+.075 else 1, 'REPLACE')
+    g = o.vertex_groups.new(name='dec'); X = co(me); fz = f['nz']; bw = np.zeros(len(X)); me.attributes['beard'].data.foreach_get('value', bw)
+    for i, q in enumerate(X): g.add([i], .02 if q[1] < f['ear_y']+.01 and f['chin'][2]-.01 < q[2] < fz[2]+.075 or bw[i] > .02 else 1, 'REPLACE')   # sotto la barba la pelle resta fitta: decimata sporgerebbe dal guscio
     n = sum(len(p.vertices)-2 for p in me.polygons); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, c['skin_tris']/n); m.vertex_group = 'dec'; m.vertex_group_factor = 1 if c['atlas'] > 1024 else .35; apply_mods(o); me = o.data
     me.materials.clear(); me.materials.append(mat('skin_'+name, (1, 1, 1), .55, img=ti)); shade(o); limit_weights(o); set_vcol(o, (1, 1, 1)); return o
 def hairline(p, f, yc):
@@ -848,7 +867,7 @@ def paint_face(me, nuv, reg, S, out, tone, c, f, bo, face):
                 if best is None or e > best[0]: best = (e, bt(q, *[vs[x] for x in t], *[us[x] for x in t]))
             a = HAIR_A[min(1023, max(0, int(best[1].y*1024))), min(1023, max(0, int(best[1].x*1024)))]*.60*(1-smooth(near*.6, near, dd)); col[i] = col[i]*(1-a)+ink*a
     if c.get('hair'):
-        yc = head_yc(bo); hl = np.array([hairline(p, f, yc) for p in P[::1]]); r = np.random.default_rng(c['seed']); st = np.interp((np.arctan2(P[:, 2]-f['ear_z'], np.abs(P[:, 0])+.004)*90) % 512, np.arange(512), r.uniform(0, 1, 512)); a = np.clip((P[:, 2]-hl+.004*(st-.5)*2)/.007, 0, 1)*(P[:, 2] > f['chin'][2]); part = np.exp(-(P[:, 0]/.0013)**2)*(P[:, 1] < yc+.02)*.6; a = (a*(1-part)*.96)[:, None]; col = col*(1-a)+np.array(srgb(*c['hair']))*(.6+.6*st)[:, None]*a
+        yc = head_yc(bo); hl = np.array([hairline(p, f, yc) for p in P[::1]]); r = np.random.default_rng(c['seed']); st = np.interp((np.arctan2(P[:, 2]-f['ear_z'], np.abs(P[:, 0])+.004)*90) % 512, np.arange(512), r.uniform(0, 1, 512)); a = np.clip((P[:, 2]-hl+.004*(st-.5)*2)/.007, 0, 1)*(P[:, 2] > f['chin'][2]); part = np.exp(-(P[:, 0]/.0013)**2)*(P[:, 1] < yc+.02)*.6*(not c['sex']); a = (a*(1-part)*.96)[:, None]; col = col*(1-a)+np.array(srgb(*c['hair']))*(.6+.6*st)[:, None]*a
     out[ok] = col
 def raster(me, uv, fmask, attr, S):
     at = me.attributes[attr].data; M = np.zeros((S, S))
@@ -876,10 +895,11 @@ def beard_mask(bo, f, only_m=False):
     X = co(bo.data); hd = vgroup_w(bo, 'head')+vgroup_w(bo, 'neck_01'); lips = vgroup_w(bo, 'lips'); ears = vgroup_w(bo, 'ears'); M = np.zeros(len(X)); cx, cyy, cz = f['corner']; N = normals(bo.data)
     for i, (x, y, z) in enumerate(X):
         if hd[i] < .5 or lips[i] > .5 or ears[i] > .5 or z > f['ear_top'] or z < f['chin'][2]-.07: continue
+        # davanti all'orecchio la barba sale fino alla basetta dipinta
         ax = abs(x); t = min(1, max(0, (y-f['ear_y'])/(cyy-f['ear_y']))); nn = .004*noise.noise(Vector((x*60, y*60, z*60)))
-        line = (f['ear_z']+.012)*(1-t)+(cz+.014)*t-.016*math.sin(math.pi*t)+nn; up = smooth(line+.004, line-.007, z)
+        tt = smooth(.15, 1, t); line = (f['ear_top']-.006)*(1-tt)+(cz+.014)*tt-.010*math.sin(math.pi*tt)+nn; up = smooth(line+.004, line-.007, z)
         q = min(1, max(0, (y-f['chin'][1])/(f['ear_y']-f['chin'][1]))); low = (f['chin'][2]-.022)*(1-q)+(f['lobe']-.030)*q; dn = smooth(low-.012, low+.008, z)
-        bk = smooth(f['ear_y']+.022, f['ear_y']+.010, y) if z < f['lobe']-.004 else smooth(f['ear_y']+.004, f['ear_y']-.003, y)
+        bk = smooth(f['ear_y']+.022, f['ear_y']+.010, y) if z < f['lobe']-.004 else smooth(f['ear_y']+.012, f['ear_y']+.003, y)   # la basetta scende davanti al lobo fino alla mascella
         m = up*dn*bk
         if ax < cx+.006 and z > cz-.002: m = smooth(f['nosebase']+.001, f['nosebase']-.003, z)*smooth(cx+.014, cx+.002, ax)*(y < f['lipy']+.03)  # baffi
         lz = f['lip'][:, 2].min()
@@ -896,7 +916,7 @@ def cards(name, roots, tex_w, dark=None):
         q = p+n*.0008; d = d.normalized(); side = d.cross(n).normalized(); tw = r.normal(0, .18); side = (side*math.cos(tw)+n*math.sin(tw)).normalized()
         for j in range(K+1):
             t = j/K; ww = w*(1-.35*t); pos = q+n*(lift*t**1.2)
-            for sgn in (-1, 1): V.append(pos+side*sgn*ww/2+n*(-.0012 if sgn else 0)); UV.append((u0 if sgn < 0 else u1, 1-.10-t*.88)); NN.append((n*.8+d*.1+Vector((0, 0, .15))).normalized()); COL.append([x*(.62+.5*t) for x in col])
+            for sgn in (-1, 1): V.append(pos+side*sgn*ww/2+n*(-.0012 if sgn else 0)); UV.append((u0 if sgn < 0 else u1, 1-.10-t*.88)); NN.append((n*.8+d*.1+Vector((0, 0, .15))).normalized()); COL.append([x*(.85+.25*t) for x in col])   # radice appena piu' scura: sul guscio non devono sembrare buchi
             q = q+d*(ln/K); d = (d+Vector((0, -.02, -.30))).normalized()
         for j in range(K): a = k0+j*2; F.append((a, a+1, a+3, a+2))
     me = bpy.data.meshes.new(name); me.from_pydata([tuple(v) for v in V], [], F); o = link(name, me); l = me.uv_layers.new(name='UVMap')
@@ -905,38 +925,59 @@ def cards(name, roots, tex_w, dark=None):
     for pl in me.polygons:
         if pl.normal.dot(NN[pl.vertices[0]]) < 0: pl.flip()
     me.update(); shade(o); me.normals_split_custom_set_from_vertices(NN); set_vcol(o, np.array(COL)); return o
-def make_beard(bo, name, c, f, M):
-    B = c['beard']; me = bo.data; r = np.random.default_rng(c['seed']+20); X = co(me); N = normals(me); col = srgb(*B['color']); roots = []; cx, cyy, cz = f['corner']
-    fs = [p for p in me.polygons if M[list(p.vertices)].mean() > .22]; ar = np.array([p.area*(1+2.2*(X[list(p.vertices)][:, 2].mean() > cz)*(X[list(p.vertices)][:, 1].mean() < f['lipy']+.03)) for p in fs]); pick = r.choice(len(fs), B['n'], p=ar/ar.sum())
+def beard_shift(X, N, M, B, f):
+    """spostamento per vertice del corpo: il volume della dahri (spessore lungo la normale, sotto il mento pende in giu' e in avanti)"""
+    cx, cyy, cz = f['corner']; ax = np.abs(X[:, 0]); x, y, z = X.T
+    ch = np.clip((.045-ax)/.035, 0, 1)*np.clip((cz-.010-z)/(cz-.014-f['chin'][2]), 0, 1)*(y < f['chin'][1]+.03); ch = ch*ch*(3-2*ch)
+    under = np.clip((-.15-N[:, 2])/.5, 0, 1); mo = (z > cz-.001) & (ax < cx+.012) & (y < f['lipy']+.03)
+    ln = B['jaw']*(1-ch)+B['chin']*ch; ln = np.where(z > f['lobe'], np.minimum(ln, B['cheek']*1.4), ln)
+    w = np.clip((M-.22)/.4, 0, 1); w = w*w*(3-2*w)
+    thick = np.where(mo, .0024, .0016+ln*.10); drop = np.where(mo, 0, ln*(.25*ch+.9*under)); fwd = np.where(mo, 0, ln*(.25*ch+.35*under))
+    return (N*thick[:, None]+np.stack([0*x, -fwd, -drop], 1))*w[:, None]
+def make_beard(bo, name, c, f, M, sk=None):
+    """dahri piena: un guscio opaco con trama a ciocche che segue la mascella (niente buchi), piu' ciocche alpha sopra per il bordo morbido"""
+    B = c['beard']; me = bo.data; r = np.random.default_rng(c['seed']+20); X = co(me); N = normals(me); col = np.array(srgb(*B['color'])); roots = []; cx, cyy, cz = f['corner']
+    grey = B.get('grey', 0); white = np.array(srgb(214, 210, 204)); mean = col*(1-grey)+white*grey
+    D = beard_shift(X, N, M, B, f); E = np.array([e.vertices[:] for e in me.edges]); k = np.bincount(E.ravel(), minlength=len(X))[:, None]+1
+    for _ in range(6): S = D.copy(); np.add.at(S, E[:, 0], D[E[:, 1]]); np.add.at(S, E[:, 1], D[E[:, 0]]); D = S/k   # liscio lo spostamento, non la forma: niente pieghe e il guscio non rientra nella pelle
+    dn = (D*N).sum(1); D += N*np.maximum(0, np.where(M > .22, .0018, 0)-dn)[:, None]   # nelle conche (sotto l'orecchio) la media accorcia lo spessore: almeno 1,8 mm sopra la pelle
+    Y = X+D
+    # guscio: pelle della zona barba spostata; ai bordi si assottiglia fino alla pelle
+    bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table()
+    o0 = M > .22
+    for v in bm.verts: v.co = Vector(Y[v.index])+Vector(N[v.index])*(.0009 if o0[v.index] else -.0015)   # l'anello esterno affonda appena nella pelle: il bordo e' l'intersezione, niente lembi
+    on = o0.copy(); on[E[:, 0][o0[E[:, 1]]]] = True; on[E[:, 1][o0[E[:, 0]]]] = True; on &= vgroup_w(bo, 'lips') < .5   # piu' un anello di vertici: copre anche dove la zona e' larga un solo vertice
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not on[v.index]], context='VERTS')
+    g = bpy.data.meshes.new('shell'); bm.to_mesh(g); bm.free(); o = link('shell', g)
+    shade(o); uv = o.data.uv_layers[0].data; V = o.data.vertices
+    if sk:      # la pelle decimata si scosta da quella originale di qualche mm: il guscio deve restarle sopra, o la guancia buca la barba
+        b0, b1 = bvh_of(bo), bvh_of(sk)
+        for v in V:
+            q0, n0, _, _ = b0.find_nearest(v.co); q1, n1, _, _ = b1.find_nearest(v.co)
+            if q0 is not None and q1 is not None and (v.co-q0).dot(n0) > 0 and (v.co-q1).dot(n1) < .0012: v.co += n1*(.0012-(v.co-q1).dot(n1))
+    for i, lp in enumerate(o.data.loops): q = V[lp.vertex_index].co; uv[i].uv = (.25+math.atan2(q.x, -(q.y-f['ear_y']-.02))*.40, (.70-(f['ear_z']-q.z)*1.4))
+    Z = co(o.data); set_vcol(o, np.clip(mean*.92*(1+.12*np.array([noise.noise(Vector(q*40)) for q in Z]))[:, None], 0, 1)); out = [o]
+    # ciocche sulla superficie del guscio
+    fs = [p for p in me.polygons if M[list(p.vertices)].mean() > .5]; ar = np.array([p.area*(1+2.2*(X[list(p.vertices)][:, 2].mean() > cz)*(X[list(p.vertices)][:, 1].mean() < f['lipy']+.03)) for p in fs]); pick = r.choice(len(fs), int(B['n']*.6)+1, p=ar/ar.sum())   # solo dentro il guscio: sulla pelle nuda sembravano scaglie
     pts = []
     for i in pick:
-        vs = list(fs[i].vertices); w = r.dirichlet([1]*len(vs)); pts.append((w@X[vs], (w@N[vs]), w@M[vs]))
+        vs = list(fs[i].vertices); w = r.dirichlet([1]*len(vs)); pts.append((w@X[vs], w@N[vs], w@M[vs], w@Y[vs]))
     pts.sort(key=lambda t: t[0][2])
-    for p, n, m in pts:
+    for p, n, m, q in pts:
         if r.random() > m*2.2: continue
         n = Vector(n).normalized(); x, y, z = p; s = 1 if x > 0 else -1; t = smooth(f['ear_y'], f['chin'][1], y); ch = smooth(.032, .006, abs(x))*smooth(cz-.012, f['chin'][2]+.004, z)*(1 if y < f['chin'][1]+.03 else .5)
         if z > cz-.001 and abs(x) < cx+.012 and y < f['lipy']+.03:      # baffi: verso i lati e in giu'
-            d = Vector((s*(.85+14*abs(x)), -.12, -.62)); ln = .017+.008*r.random(); w = .010; lift = .005
+            d = Vector((s*(.85+14*abs(x)), -.12, -.62)); ln = .017+.008*r.random(); w = .010; lift = .003
         else:
             ln = B['cheek']*(1-t)+B['jaw']*t; under = n.z < -.45; ln = ln*(1-ch)+B['chin']*ch
             ln = max(ln, .017)
             if z > f['lobe']: ln = max(.014, min(ln, B['cheek']))
-            d = Vector((s*.10*(1-ch)-x*2.*ch, -.25*t-.30*ch if not under else -.5, -1)); w = .009+.005*r.random(); lift = .004+ln*(.16 if not under else .05)
-        d = (d-n*d.dot(n)*.9); d += Vector(r.normal(0, .13, 3)); k = r.uniform(.75, 1.3)
-        roots.append((Vector(p), n, d, ln*r.uniform(.8, 1.15), w, lift*r.uniform(.6, 1.3), [min(1, q*k) for q in col]))
-    out = [cards('beard', roots, 128)]
-    if B.get('only_m'): bind_all(out[0], 'head'); out[0].data.materials.append(hair_mat()); return out
-    # guscio interno: volume pieno sotto le ciocche
-    bm = bmesh.new(); bm.from_mesh(me); bm.verts.ensure_lookup_table(); keep = {v for v in bm.verts if M[v.index] > .55}; bmesh.ops.delete(bm, geom=[v for v in bm.verts if v not in keep], context='VERTS')
-    bm.normal_update(); idx = bm.verts; 
-    for v in bm.verts:
-        x, y, z = v.co; ch = smooth(.034, .008, abs(x))*smooth(cz-.012, f['chin'][2]+.004, z)*(y < f['chin'][1]+.03); mo = z > cz-.001 and abs(x) < cx+.012 and y < f['lipy']+.03
-        ln = (B['jaw']*(1-ch)+B['chin']*ch)*(1 if z < f['lobe'] else .4); e = .15 if any(e.is_boundary for e in v.link_edges) else 1
-        v.co += (v.normal*(.0022 if mo else .0014+ln*.055)+Vector((0, -.25*ch, -1))*(0 if mo else ln*.16))*e
-    g = bpy.data.meshes.new('shell'); bm.to_mesh(g); bm.free(); o = link('shell', g); decimate(o, 900); shade(o); uv = o.data.uv_layers[0].data; V = o.data.vertices
-    for i, lp in enumerate(o.data.loops): q = V[lp.vertex_index].co; uv[i].uv = (.25+math.atan2(q.x, -(q.y-f['ear_y']-.02))*.15, (.70-(f['ear_z']-q.z)*1.4))
-    set_vcol(o, np.array(col)*.55); out.append(o)
-    for o in out: bind_all(o, 'head'); o.data.materials.append(hair_mat())
+            d = Vector((s*.10*(1-ch)-x*2.*ch, -.25*t-.30*ch if not under else -.5, -1)); w = .009+.005*r.random(); lift = .002+ln*(.08 if not under else .03)
+        d = (d-n*d.dot(n)*.9); d += Vector(r.normal(0, .13, 3)); k = r.uniform(.9, 1.1); cc = np.minimum(1, mean*1.2)   # stesso colore del guscio: ciocche chiare o scure a parte sembravano scaglie
+        roots.append((Vector(q)-n*.0012, n, d, ln*r.uniform(.8, 1.15), w, lift*r.uniform(.6, 1.3), [min(1, v*k) for v in cc]))
+    out.append(cards('beard', roots, 128))
+    for o in out: bind_all(o, 'head')
+    out[0].data.materials.append(dahri_mat()); out[1].data.materials.append(hair_mat())
     return out
 def hair_mat(): return mat('hair', (1, 1, 1), .62, img=tex_hair(), alpha=True, double=True)
 def make_face(b, name, c, f):
@@ -1300,7 +1341,7 @@ def build(name, leg=None):
     c = P[name]; b, rig = make_body(name, c, leg); J = {x.name: x.head_local.copy() for x in rig.data.bones}; ti = part(b, 'helper-tights', 't'); bo = part(b, 'body', 'bd')
     for o in (ti, bo): o.modifiers.clear(); o.parent = None
     f = landmarks(bo); M = beard_mask(bo, f, c['beard'].get('only_m')) if c['beard'] else vgroup_w(bo, 'scalp'); face = make_face(b, name, c, f); sk = make_skin(b, bo, name, c, J, M, J['neck_01']+Vector((0, .01, .018)), f, face); objs = [sk]+face
-    if c['beard']: objs += make_beard(bo, name, c, f, M)
+    if c['beard']: objs += make_beard(bo, name, c, f, M, sk)
     objs += make_shoes(ti, J, name, c.get('shoe', (38, 24, 17)))
     if name in OUTFITS: return build_hero(name, c, rig, J, bo, ti, f, sk, objs)
     pj = make_pajama(ti, bo, name, c, J); ku = make_kurta(ti, bo, pj, name, c, J); solid = [bo, pj, ku]; full = ku.copy(); full.data = ku.data.copy(); full.name = 'kfull'; bpy.context.scene.collection.objects.link(full)
