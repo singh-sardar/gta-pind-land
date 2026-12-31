@@ -6,10 +6,6 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-
-## To do
-
-### Next: graphics and realism (with a game dev expert agent)
 - [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
 - [ ] Bodies have weight and volume, not a skeleton under empty skin
 - [ ] Realistic clothes and cloth everywhere in the game
@@ -19,6 +15,8 @@ Updated with every push. `main` only holds playable versions.
 - [ ] More textures and more types of houses
 - [ ] Dust, work and mud in the field look more realistic
 - [ ] When you tie a dastar, parna and the like, the cloth is in your hands during the movements
+
+## To do
 
 ### Priority
 
