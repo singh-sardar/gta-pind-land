@@ -5,6 +5,7 @@ What changed in each release of Gta Pind Land. Newest first.
 ## Unreleased
 
 ### New
+- Borrow any vehicle: ask the owner or wave down a driver, and bring it back on time. Or take it without asking: the owner complains and the pind trusts you less. Bus, truck, tempo, scooter, cycle and rikshaw all drive differently.
 - The pind is more than three times bigger: a neighbouring village (Nawan Pind) with its own gurdwara, a north basti, the Adda bazaar on the main road, six deras among the fields, two more plots to buy, 4 new places to discover.
 
 ### Better

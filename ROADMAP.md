@@ -6,9 +6,6 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Every vehicle can be borrowed with permission or taken without it (the owner complains, reputation drops)
-- [ ] Take a vehicle without permission: the owner complains and your reputation in the pind drops
-- [ ] Press any vehicle into use that you find around the map (with the light consequences already planned)
 - [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
 - [ ] Bodies have weight and volume, not a skeleton under empty skin
 - [ ] Realistic clothes and cloth everywhere in the game
@@ -130,6 +127,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Borrow any vehicle (ask the owner, answer by trust, bring it back on time) or take it without asking (complaint, trust drops, apology on return); every traffic vehicle drivable with its own handling; traffic riders stay seated in turns
 - [x] Whites and haze toned down: sky brightness, bloom on the sky, light shafts, ambient and fog colours; white kurta keeps its folds in sun (clipped whites 1.7% to 0.3%)
 - [x] Paggs checked against photos for the player and every NPC: Patiala Shahi with larr on both sides meeting in a V, Morni one-sided, Vattan wali with soft folds; NPC paggs built from the same code as the player's
 - [x] Bigger pind (3.4x): Nawan Pind, north basti, Adda bazaar, six deras, 133 houses, 269 fields, two new plots, longer roads and canal
