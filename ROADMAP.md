@@ -8,12 +8,9 @@ Updated with every push. `main` only holds playable versions.
 
 - [ ] NPC paggs like the player's: larr on the right side only, checked against reference photos, for the protagonist and every NPC
 - [ ] NPCs walk for real: no sliding or dragging (women included), every NPC with proper walk, turn, start and stop movements
-- [ ] Fix: on PC some moments show flat yellow/green colours, as if the graphics weren't loaded
 - [ ] Every vehicle can be borrowed with permission or taken without it (the owner complains, reputation drops)
 - [ ] Take a vehicle without permission: the owner complains and your reputation in the pind drops
 - [ ] Press any vehicle into use that you find around the map (with the light consequences already planned)
-- [ ] Many more nature sounds with variations, more dynamic, changing with the weather
-- [ ] Realistic horns, different per vehicle, and realistic animal sounds
 - [ ] Bigger pind: at least 3 times larger, with more mohallas, lanes, houses, fields and people, still smooth
 - [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
 - [ ] Bodies have weight and volume, not a skeleton under empty skin
@@ -136,6 +133,8 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Flat colours fix: loading waits for every texture; WebGL format guard; recovery after a GPU reset
+- [x] Realistic sound (synthesized): engines with RPM and gears, a different horn per vehicle, tyres, brakes, doppler; animals where they stand; dawn chorus, wind, rain on tin roofs, water, footsteps by surface
 - [x] Morni, Patiala Shahi and Vattan wali paggs remade: larr on one side, plain on the other; Morni taller and more pointed
 - [x] Bullet riding: the rider stays on the seat at any lean, realistic lean and braking pitch, hands on the grips, head kept level
 - [x] Contact shadows under feet, hands and objects on the high quality setting

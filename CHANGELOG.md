@@ -5,10 +5,14 @@ What changed in each release of Gta Pind Land. Newest first.
 ## Unreleased
 
 ### Better
+- Realistic sound: engines that rev and change gear, a different horn for every vehicle, tyres and brakes, animals calling from where they stand, dawn chorus, wind, rain on tin roofs, water and footsteps by surface. New volumes for everything and for animals.
 - Morni, Patiala Shahi and Vattan wali paggs look like real ones: larr on one side, plain on the other.
 - Riding the bullet feels real: you lean into turns and stay on the seat, hands on the handlebar.
 - Short contact shadows under feet and objects on high quality.
 - Textures use half the graphics memory (KTX2 compression).
+
+### Fixed
+- The world no longer shows flat untextured colours while loading, and the game recovers by itself after a GPU reset.
 
 ## 0.7.0 · 2026-12-31
 
