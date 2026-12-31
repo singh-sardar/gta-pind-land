@@ -27,11 +27,19 @@ export function next(farm, ch, done = lanes(farm, ch)) {
   return { lane: l, east, x: FIELD.x + (east ? FIELD.w : 0), z: FIELD.z + l * LANE + LANE / 2 };
 }
 
+/** Lavoro chiesto dal passo di missione: `field` se il passo lo dice, se no il canale che il suo tick/progress misura (anche minificato). */
+export function stepJob(step) {
+  const ch = step?.field ?? /fraction\(["'`](till|sow|water|cut)["'`]\)/.exec(String(step?.tick) + String(step?.progress))?.[1];
+  return ch === 'water' ? 'khala' : ch ?? null;
+}
+
 /** Segue il lavoro: `update` ritorna lo stato da disegnare, o null quando non si lavora il campo. */
 export class FieldMap {
   constructor() { this.job = null; this.idle = 0; this.trail = []; }
-  update(dt, farm, job, x, z) {
+  /** auto: lavoro della missione in corso, apre il pannello da solo quando si è nel khet o lì vicino (a piedi o su un mezzo). */
+  update(dt, farm, job, x, z, auto) {
     const near = x > FIELD.x - 8 && x < FIELD.x + FIELD.w + 8 && z > FIELD.z - 8 && z < FIELD.z + FIELD.h + 8;
+    if (!job && near) job = auto;
     if (job && CH[job]) { if (CH[job] !== CH[this.job]) this.trail = []; this.job = job; this.idle = 0; }
     else if ((this.idle += dt) > 6 || !near) this.job = null;   // resta qualche secondo fra una passata e l'altra
     if (!this.job) return null;

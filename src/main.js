@@ -35,7 +35,8 @@ import { audio } from './audio.js';
 import { makeLather, SPOTS, reach, turn } from './motor.js';
 import { dry, wetCloth } from './cloth.js';
 import { ui } from './ui.js';
-import { FieldMap } from './fieldmap.js';
+import { FieldMap, stepJob } from './fieldmap.js';
+import { battanHints, HintMarks } from './hints.js';
 import { settings, drawSettings } from './settings.js';
 import { drawSaves } from './saves.js';
 import { route } from './nav.js';
@@ -718,9 +719,12 @@ function hud(dt) {
     let x = (v3.x * 0.5 + 0.5) * innerWidth, y = (-v3.y * 0.5 + 0.5) * innerHeight; if (behind) { x = innerWidth - x; y = innerHeight - 90; }
     ui.marker(...(d < 2.6 || marked ? [null] : [THREE.MathUtils.clamp(x, 40, innerWidth - 40), THREE.MathUtils.clamp(y, 150, innerHeight - 90), d]));
   } else ui.marker(null);
-  if ((mapT -= dt) < 0) { mapT = 0.05; ui.map(p.x, p.z, heading(), at, path); const h = here(); ui.fieldMap(fieldMap.update(0.05, g.farm, (mode === 'walk' || mode === 'drive') && g.farming, h.x, h.z), h.x, h.z, heading()); }
+  if ((mapT -= dt) < 0) { mapT = 0.05; ui.map(p.x, p.z, heading(), at, path); const h = here(), moving = mode === 'walk' || mode === 'drive' || mode === 'ride';
+    const fm = fieldMap.update(0.05, g.farm, moving && g.farming, h.x, h.z, moving && !quests.busy && !g.side() ? stepJob(quests.step) : null);
+    if (fm) fm.hints = fm.job === 'khala' ? battanHints(g.khala, g.farm) : null; hintMarks.set(fm?.hints); ui.fieldMap(fm, h.x, h.z, heading()); }
+  hintMarks.tick(performance.now() / 1000);
 }
-const fieldMap = new FieldMap();
+const fieldMap = new FieldMap(); let hintMarks;
 let titleT = 0;
 function titleCamera(dt) { titleT += dt; const a = 0.4 + Math.sin(titleT * 0.05) * 0.12; camera.position.set(96 + Math.sin(titleT * 0.04) * 1.5, 1.75, 57); camera.lookAt(80 + a * 4, 2.6, 24); }
 
@@ -733,7 +737,7 @@ async function init() {
   const [clips, colliders, anims] = await Promise.all([loadModels(['buildings', 'props', 'trees', 'crops', 'vehicles', 'traffic', 'animals', 'people', 'places', 'dastars', 'anims']), fetch('models/buildings-colliders.json').then(r => r.json()).catch(() => ({})), fetch('models/anims.json').then(r => r.json()).catch(() => ({}))]);
  
   weather = new Weather(scene, audio); weather.onChange = k => { if (playing) ui.toast(t(KINDS[k].name)); g.refreshStats(); };
-  ground = await createGround(g.farm); khalaView = createKhala(scene, ground.group.children[0].material, g.khala); village = createVillage(scene, colliders, camera); estate = new Estate(scene, g); canopy = createCanopy(); scene.add(ground.group, canopy.mesh);
+  ground = await createGround(g.farm); khalaView = createKhala(scene, ground.group.children[0].material, g.khala); hintMarks = new HintMarks(scene); village = createVillage(scene, colliders, camera); estate = new Estate(scene, g); canopy = createCanopy(); scene.add(ground.group, canopy.mesh);
   forest = new Forest(scene); crops = new CropScatter(scene, g.farm, ground.grassAt); crops.tracks = g.tracks; crops.grazed = g.grazed;
   g.tractor = new Tractor(scene); g.things = new Things(scene); g.bike = new Bike(scene, 69.4, 35.4, 0.3); g.explore = new Explore(scene, g, colliders);
   const known = registerClips([...clips.people, ...clips.anims]); for (const k in anims) if (known[k]) known[k].root = anims[k].root, known[k].marks = anims[k].marks;   // curve di avanzamento e contatti
