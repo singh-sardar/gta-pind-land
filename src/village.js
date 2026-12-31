@@ -8,7 +8,7 @@ import { addBox, addCircle, floorAt as floor } from './physics.js';
 import { model, spawn, photoMaterial } from './assets.js';
 import { materialColor, positionWorld, vec2, vec3, vec4 } from 'three/tsl';
 import { vnoise } from './tsl.js';
-import { toWorld, PLACES, POND, KHAAL, CANAL, WORLD, houses, trees, props, parked, poleLines, extras } from './layout.js';
+import { toWorld, PLACES, POND, KHAAL, CANAL, WORLD, houses, trees, props, poleLines, extras } from './layout.js';
 
 /** Pavimento: terreno più tutto ciò su cui si può salire. */
 export const floorAt = (x, z, y = 0) => floor(x, z, y, heightAt(x, z));
@@ -86,7 +86,7 @@ export function createVillage(scene, colliders, camera) {
   const nishan = put('nishan_sahib', PLACES.nishan);
   const flag = nishan.getObjectByName('flag');
 
-  for (const [name, x, z, a] of [...props, ...parked]) {
+  for (const [name, x, z, a] of props) {   // i mezzi parcheggiati sono di borrow.js
     const o = spawn(name); o.position.set(x, 0, z); o.rotation.y = a; scene.add(o); still.push(o);
     // Solido vero: il rettangolo del modello, ruotato con lui. Tondi solo i mucchi.
     o.rotation.y = 0; const b = new THREE.Box3().setFromObject(o), sz = b.getSize(new THREE.Vector3()), ct = b.getCenter(new THREE.Vector3()).sub(o.position); o.rotation.y = a; o.updateMatrixWorld(true);
