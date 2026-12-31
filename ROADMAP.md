@@ -6,6 +6,8 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
+- [ ] NPC paggs like the player's: larr on the right side only, checked against reference photos, for the protagonist and every NPC
+- [ ] NPCs walk for real: no sliding or dragging (women included), every NPC with proper walk, turn, start and stop movements
 - [ ] Fix: on PC some moments show flat yellow/green colours, as if the graphics weren't loaded
 - [ ] Every vehicle can be borrowed with permission or taken without it (the owner complains, reputation drops)
 - [ ] Take a vehicle without permission: the owner complains and your reputation in the pind drops
