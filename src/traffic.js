@@ -3,11 +3,12 @@ import { Actor } from './actors.js';
 import { spawn, has } from './assets.js';
 import { movers } from './physics.js';
 import { roads } from './layout.js';
+import { leanFor, seatRider } from './bike.js';
 
 /*  Traffico vero di campagna: poco nel pind, di più tra i campi e sulla pakki sarak. Si tiene la sinistra e la phirni si gira
     in senso orario come una rotonda: tutte svolte a sinistra, nessun incrocio frontale. Sui kacche raah passa un verso alla volta. */
 export const MAX = 14, IN_PIND = 2, HIDE = 118;                       // mezzi attivi, mezzi nei gali, distanza a cui possono apparire e sparire
-const HITCH = 1.72, AXLE = 2.9, BED = 4.6, BRAKE = 1.8, GAP = 2.5;    // gancio, asse e lunghezza della tralli (tractor.js), frenata m/s², distanza da fermi
+export const HITCH = 1.72, AXLE = 2.9, BED = 4.6; const BRAKE = 1.8, GAP = 2.5;    // gancio, asse e lunghezza della tralli (tractor.js), frenata m/s², distanza da fermi
 
 /* Mezzi: modello, semilarghezza, davanti e dietro l'origine, velocità su asfalto (m/s), clip di chi guida, giri che fa. */
 const FAR = ['SE', 'ES', 'SW', 'WS', 'EW', 'WE'], LIGHT = ['SS', ...FAR, 'P1', 'P2'];
@@ -175,7 +176,7 @@ export class Traffic {
     v.honk = false; v.beep -= dt; if (v.by && v.v < 0.3 && !queue && !v.held && (!mate || Math.cos(v.by.a - v.a) < 0.3 || v.by.held)) { v.wait += dt; if (!mate && v.wait > 1.2 && v.beep < 0) { v.honk = true; v.beep = 7; } if (v.wait > (mate ? 7 : 3.5)) { v.wait -= 1; this.dodge(v); } } else v.wait = 0;
     const side = v.offT - v.off, step = side && !this.beside(v, side) ? Math.max(-0.65 * v.v * dt, Math.min(0.65 * v.v * dt, side)) : 0; v.off += step; v.slip += ((v.v > 0.1 ? Math.atan(step / (v.v * dt)) * 0.6 : v.slip) - v.slip) * Math.min(1, dt * 3);
     const { x, z } = v.pos, { s, ta } = v; v.s += v.v * dt; this.place(v, v.v * dt);
-    if (v.v > 0 && this.touches(v, v.pos.x - x, v.pos.z - z)) { v.s = s; v.off -= step; v.ta = ta; v.v = 0; this.place(v, 0); } v.lean += (Math.atan(v.turn / dt * v.v / 9.8) - v.lean) * Math.min(1, dt * 5);   // TODO(merge): use leanFor(v, v.turn / dt) from bike.js (capped lean)
+    if (v.v > 0 && this.touches(v, v.pos.x - x, v.pos.z - z)) { v.s = s; v.off -= step; v.ta = ta; v.v = 0; this.place(v, 0); } v.lean += (leanFor(v.v, v.turn / Math.max(dt, 1e-3)) - v.lean) * Math.min(1, dt * 5);
     v.still = v.v < 0.05 ? v.still + dt : 0; if (v.still > 60 && !v.held && !queue && this.hidden(v.pos.x, v.pos.z, me)) this.drop(v);
   }
   /** me: { x, z, dx, dz } posizione del giocatore e sguardo. */
@@ -196,27 +197,30 @@ export class TrafficView extends Traffic {
   constructor(scene, { audio, lamps } = {}) {
     super(k => has(TYPES[k].model) && (!TYPES[k].load || has('trolley')) && (k !== 'ganna' || has('ganna_load')));
     this.scene = scene; this.audio = audio; this.lamps = lamps; this.pool = {}; this.me = { x: 0, z: 0, dx: 0, dz: 1 }; this.made = 0;
-    this.gone = v => { const g = v.view; if (!g) return; g.root.visible = false; if (g.tr) g.tr.visible = false; if (g.driver) g.driver.root.visible = false; (this.pool[v.kind] ??= []).push(g); v.view = v.driver = null; };
+    this.gone = v => { if (v.view) this.shelve(v.view, v.kind); v.view = v.driver = null; };
   }
-  make(kind) {
+  /** Rimette un modello nel pool (anche quello restituito dal giocatore, borrow.js). */
+  shelve(g, kind) { g.root.visible = false; if (g.tr) g.tr.visible = false; if (g.driver) { g.driver.root.visible = false; g.driver.play(TYPES[kind].clip, 0); } (this.pool[kind] ??= []).push(g); }
+  /** Il giocatore si prende il mezzo: esce dal traffico, il modello resta suo finché non lo restituisce. */
+  take(v) { const g = v.view; v.view = null; this.drop(v); return g; }
+  /** rider: false per i mezzi parcheggiati, senza nessuno in sella. */
+  make(kind, rider = true) {
     const T = TYPES[kind], root = new THREE.Group(), hi = spawn(T.model), g = { root, hi, wheels: [] }; root.rotation.order = 'YXZ'; root.add(hi);
     if (has(`${T.model}_lod1`)) { g.lo = spawn(`${T.model}_lod1`); g.lo.visible = false; root.add(g.lo); }
     if (T.load) { g.tr = spawn('trolley'); if (T.load === 'ganna') g.tr.add(spawn('ganna_load')); const h = g.tr.getObjectByName('trolley_grain'); if (h) h.visible = T.load === 'grain'; g.tr.position.y = 0.45; this.scene.add(g.tr); }
     for (const o of [hi, g.tr]) o?.traverse(w => { if (/wheel/.test(w.name) && !/steer|lod/.test(w.name) && !/wheel/.test(w.parent?.name ?? '')) g.wheels.push({ w, r: Math.max(0.15, box.setFromObject(w).getSize(size).y / 2) }); if (!g.seat && /(^|_)seat$/.test(w.name)) g.seat = w; });
-    const who = g.seat && [DRIVERS[this.made++ % DRIVERS.length], 'yaar', 'player'].find(has); if (who) { g.driver = new Actor(who, this.scene); g.driver.play(T.clip, 0); }
+    const who = rider && g.seat && [DRIVERS[this.made++ % DRIVERS.length], 'yaar', 'player'].find(has); if (who) { g.who = who; g.driver = new Actor(who, this.scene); g.driver.play(T.clip, 0); }
     this.scene.add(root); this.lamps?.(root); if (g.tr) this.lamps?.(g.tr); return g;
   }
   update(dt, player, camera, hour, season) {
     const me = this.me; camera.getWorldDirection(dir); me.x = camera.position.x; me.z = camera.position.z; me.dx = dir.x; me.dz = dir.z; this.tick(Math.min(dt, 0.1), me, hour, season);
-    let best = null, bd = 1e9;
     for (const v of this.list) {
-      const g = v.view ??= this.pool[v.kind]?.pop() ?? this.make(v.kind), p = v.pos, d = Math.hypot(p.x - camera.position.x, p.z - camera.position.z), roll = v.v * dt, show = d < 260; v.driver = g.driver ?? null; if (d < bd) { bd = d; best = v; }
+      const g = v.view ??= this.pool[v.kind]?.pop() ?? this.make(v.kind), p = v.pos, d = Math.hypot(p.x - camera.position.x, p.z - camera.position.z), roll = v.v * dt, show = d < 260; v.driver = g.driver ?? null;
       g.root.visible = show; if (g.tr) g.tr.visible = show; if (g.driver) g.driver.root.visible = d < 90; if (!show) continue;
       g.root.position.set(p.x, 0, p.z); g.root.rotation.set(0, v.a, v.T.hw < 0.5 ? -v.lean : 0); if (g.tr) { g.tr.position.x = v.tx; g.tr.position.z = v.tz; g.tr.rotation.y = v.ta; }
       if (g.lo) { const far = d > LOD; g.lo.visible = far; g.hi.visible = !far; }
       if (d < 70) for (const { w, r } of g.wheels) w.rotation.x += roll / r;
-      // TODO(merge): replace getWorldPosition/pos.y/quaternion below with seatRider(g.driver, g.seat, g.root, SEAT_DROP) from bike.js
-      if (g.driver && d < 90) { g.root.updateMatrixWorld(true); g.seat.getWorldPosition(g.driver.pos); g.driver.pos.y -= SEAT_DROP; g.driver.root.quaternion.copy(g.root.quaternion); g.driver.speed(v.T.clip === 'pedal_cycle' ? v.v / 3.5 : 1); g.driver.updateAt(dt, d); }
+      if (g.driver && d < 90) { g.root.updateMatrixWorld(true); seatRider(g.driver, g.seat, g.root, SEAT_DROP); g.driver.speed(v.T.clip === 'pedal_cycle' ? v.v / 3.5 : 1); g.driver.updateAt(dt, d); }
       if (v.honk && d < 35) this.audio?.horn(v.kind, v.pos);
     }
     this.audio?.vehicles?.(this.list);

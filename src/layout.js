@@ -184,7 +184,8 @@ export const props = [
   ['bricks_pile', -46, -62, 0.3], ['bricks_pile', 82.5, 60, 1.2], ['toka', 66.4, 47.4, -1.6],
   ['signboard', 5.4, 72, 0], ['sack_pile', 27, 168, 0], ['sack_pile', 27, 184, 1.57], ['sack_pile', 38, 187, 0.4], ['grain_heap', 33, 170, 0], ['grain_heap', 37, 178, 1], ['grain_heap', 30, 179, 2],
 ];
-export const parked = [['cycle', -6.6, -5.4, 0.7], ['cycle', 34.2, 9.6, 1.4], ['motorcycle', -33.8, 8, -1.3]];
+/** Mezzi parcheggiati: si chiedono al padrone o si prendono senza permesso (borrow.js). */
+export const parked = [['cycle', -6.6, -5.4, 0.7], ['cycle', 34.2, 9.6, 1.4], ['motorcycle', -33.8, 8, -1.3], ['tempu', 24, 489.4, Math.PI / 2], ['scooter', -16, 487, -Math.PI / 2]];
 
 /* Oggetti leggeri: si spingono, si sollevano, si rompono. [tipo, x, z, angolo] */
 export const loose = [
