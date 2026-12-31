@@ -25,7 +25,7 @@ import { makeRibbon, stepRibbon, stripVerts } from './ribbon.js';
 import { hangCloth } from './clothsim.js';
 import { CLOTHES, buy, price, stall } from './shop.js';
 import { Tractor } from './tractor.js';
-import { Bike } from './bike.js';
+import { Bike, seatRider } from './bike.js';
 import { Explore } from './explore.js';
 import { Herd } from './herd.js';
 import { BANI } from './path.js';
@@ -536,7 +536,7 @@ function riding(dt) {
   const b = g.bike, busy = boarding || ui.talking || quests.busy; b.update(dt, busy ? { x: 0, y: 0, brake: true } : { x: axis('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'), y: axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), brake: keys.has('Space') }, soilAt(b.pos));
   rut(b, [0.6, -0.5].map(o => [b.pos.clone().addScaledVector(b.fwd, o), 0.12]));
   if (b.hit) crash(b.hit, 160);
-  (b.seat ?? b.obj).getWorldPosition(seatPos); player.pos.copy(seatPos); player.pos.y -= SEAT_DROP; player.root.quaternion.copy(b.obj.quaternion); if (boarding && player.current?.startsWith('mount')) b.speed = 0;
+  (b.seat ?? b.obj).getWorldPosition(seatPos); seatRider(player, b.seat ?? b.obj, b.obj, SEAT_DROP); if (boarding && player.current?.startsWith('mount')) b.speed = 0;
   if (!busy) { if (pressed.has('KeyE')) { if (Math.abs(b.speed) > 1) ui.toast(t(['Stop first.', 'ਪਹਿਲਾਂ ਰੁਕੋ।'])); else { const o = b.obj.worldToLocal(seatPos.clone()); return board('dismount_bike', () => stepOff(b, 0.5, o.z + 0.06)); } } if (pressed.has('KeyH')) audio.horn('bike'); if (pressed.has('KeyN')) stereo(); }
   ui.drive(`<b>${Math.round(Math.abs(b.speed) * 3.6)}</b> km/h`);
 }
@@ -830,7 +830,7 @@ function tick(dt) {
     g.leading = g.cow.mode === 'lead'; if (g.leading) leadCow(dt); wedding.update(dt);
     quests.update();
   }
-  player.update(dt); if (playing) bathFrame(dt, w); tieFrame(dt); cloths?.update(renderer, dt, camera); if (mode !== 'walk') tool(null); gripTool(); khalaView.update(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.face(player.pos.x, player.pos.z, Math.min(1, dt * 3)); } n.root.visible = d < 100; }
+  player.update(dt); if (onBike() && !boarding) g.bike.pose(player); if (playing) bathFrame(dt, w); tieFrame(dt); cloths?.update(renderer, dt, camera); if (mode !== 'walk') tool(null); gripTool(); khalaView.update(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.face(player.pos.x, player.pos.z, Math.min(1, dt * 3)); } n.root.visible = d < 100; }
   crowd.update(dt, player.pos, camera, w.rain); wedding.animate(dt, camera);
   herd.update(dt, playing ? player.pos : null, camera, w);
   for (const q of TEA) if (q.hand && hand) gripCup(q.cup, THREE.MathUtils.smoothstep(hand.getWorldPosition(v3).y - player.pos.y, 1.05, 1.35));

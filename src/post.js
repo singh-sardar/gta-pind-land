@@ -5,6 +5,9 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
+import SSSNode from 'three/addons/tsl/display/SSSNode.js';
+import { traceLinear } from 'three/addons/tsl/utils/traceLinear.js';
+import { abs, context, depthToViewZ, getScreenPositionAndDepth, int, interleavedGradientNoise, isBackgroundDepth, projectionDepth } from 'three/tsl';
 
 /*  Post-produzione con i nodi di three (RenderPipeline): scena HDR con MSAA e MRT (colore, normali)
     → GTAO, SSR e bloom della libreria. Restano nostri solo la luce volumetrica (GodraysNode non
@@ -16,6 +19,33 @@ function aces(x) {   // curva RRT+ODT di Stephen Hill (la stessa di three, senza
   x = mul3(vec3(0.59719, 0.076, 0.0284), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777), x);
   x = x.mul(x.add(0.0245786)).sub(0.000090537).div(x.mul(x.mul(0.983729).add(0.4329510)).add(0.238081));
   return clamp(mul3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602), x), 0, 1);
+}
+
+/*  Ombre di contatto: SSSNode di three con un solo cambio, uno scarto minimo fra ostacolo e raggio. A mezza risoluzione l'origine
+    del raggio cade fra due texel della profondità e la superficie stessa gli passa davanti di pochi mm: senza scarto puntini e
+    chiazze a blocchi su cofani, matke e ruote. Il resto è setup() della libreria (r188); al posto della luce riceve la direzione del sole in vista (SunLight non ha target). */
+class ContactNode extends SSSNode {
+  setup(builder) {
+    const uvNode = uv(), near = this._cameraNear, far = this._cameraFar, P = this._cameraProjectionMatrix, Pi = this._cameraProjectionMatrixInverse;
+    this._material.contextNode = context(builder.getSharedContext());
+    this._material.fragmentNode = Fn(() => {
+      const depth = projectionDepth(this.depthNode.sample(uvNode).r, near, far).toVar(); isBackgroundDepth(depth).discard();
+      const start = getViewPosition(uvNode, depth, Pi).toVar();
+      const dir = this._mainLight.toConst();   // qui la "luce" è già la direzione del sole nello spazio vista (U.sunView)
+      const origin = vec3(uvNode, depth).toConst(), end = getScreenPositionAndDepth(start.add(dir.mul(this.maxDistance)), P).toConst();
+      const rayZ = t => getViewPosition(mix(origin.xy, end.xy, t), mix(origin.z, end.z, t), Pi).z;
+      const offset = fract(interleavedGradientNoise(screenCoordinate).add(this._temporalOffset)).toConst();
+      const px = end.xy.sub(uvNode).mul(this._resolution).abs().toConst(), steps = int(px.x.max(px.y).mul(this.quality.clamp())).toConst();
+      // lo scarto cresce con la distanza e con l'obliquità della faccia rispetto a vista e sole (come il bias delle shadow map)
+      const n = this.normal.sample(uvNode).xyz.toConst(), facing = max(abs(dot(n, normalize(start).negate())), 0.2).mul(max(dot(n, dir), 0.25));
+      const bias = start.z.negate().mul(0.004).add(0.01).div(facing).toConst();
+      const r = traceLinear(this.depthNode, origin, end, { steps, parameter: i => i.add(offset).div(float(steps)), near, far,
+        acceptHit: (u, t, raw) => { const gap = depthToViewZ(raw, near, far, this._camera).sub(rayZ(t)).toConst(); return gap.greaterThan(bias).and(gap.lessThan(this.thickness)); } });
+      return r.hit.select(this.shadowIntensity, 0).oneMinus();
+    })();
+    this._material.needsUpdate = true;
+    return this._textureNode;
+  }
 }
 
 export class Post {
@@ -70,6 +100,9 @@ export class Post {
       ssrPass = ssr(color, depth, normal, { metalnessNode: color.a.oneMinus(), roughnessNode: float(0.05), camera });
       ssrPass.resolutionScale = hi ? 0.5 : 0.34; if (!hi) ssrPass.quality.value = 0.3; ssrPass.maxDistance.value = 30;   // medio: riflessi più grezzi, costano un terzo ssrPass.thickness.value = 0.35; this.fx.push(ssrPass);
     }
+    // Ombre di contatto, solo in alta: un raggio corto verso il sole nella profondità a mezza risoluzione (piedi, mani, oggetti a terra, pieghe).
+    const contact = this.contact = hi ? Object.assign(new ContactNode(depth, camera, U.sunView), { normal }) : null;
+    if (contact) { contact.resolutionScale = 0.5; contact.maxDistance.value = 0.3; contact.thickness.value = 0.12; this.fx.push(contact); }
     this.pipeline.outputNode = Fn(() => {
       const u = uv(), d = depth.sample(u).x, p = getViewPosition(u, d, U.invProj), dist = length(p).toVar(), px = color.sample(u);
       const c = px.rgb.toVar();
@@ -79,6 +112,8 @@ export class Post {
         c.assign(mix(c, s.rgb, s.a.mul(refl).mul(f).mul(exp(dist.mul(-0.012))).clamp(0, 1)));
       }
       c.mulAssign(mix(1, aoPass.getTextureNode().sample(u).r, 0.85));
+      // solo da vicino (lontano il raggio è sotto il pixel) e solo sulle facce al sole: quelle in ombra propria le scurisce già la luce
+      if (contact) c.mulAssign(mix(1, contact.getTextureNode().sample(u).r, smoothstep(18, 6, dist).mul(smoothstep(0.1, 0.4, dot(unpackRGBToNormal(nTex.sample(u)), U.sunView)))));
       if (volTex) c.addAssign(U.sunCol.mul(volTex.sample(u).r));
       c.addAssign(bloomPass.getTextureNode().sample(u).rgb);
       c.assign(aces(c.mul(U.exposure)));
@@ -103,6 +138,9 @@ export class Post {
     const sh = sun.shadow, map = sh.map?.depthTexture;
     U.hasShadow.value = map && this.quality !== 'low' ? 1 : 0;
     if (map) { this.shadowTex.value = map; U.sm0.value.copy(sh.getMatrix(0)); U.sm1.value.copy(sh.getMatrix(1)); U.c0.value = sh._cascadeData[0].y; U.c1.value = sh._cascadeData[1].y; }
+    if (this.contact) {   // al chiaro di luna (o sotto nuvole fitte) il sole non disegna ombre nette: niente passi nel raggio
+      const k = THREE.MathUtils.clamp((sun.intensity - 0.25) / 0.75, 0, 1); this.contact.shadowIntensity.value = 0.5 * k; this.contact.quality.value = k > 0 ? 0.5 : 0;
+    }
     U.sunView.value.copy(sun.position).normalize().transformDirection(camera.matrixWorldInverse); U.density.value = look.density;
     U.exposure.value = look.exposure; U.sat.value = look.sat; U.contrast.value = look.contrast; U.lift.value.copy(look.lift); U.gain.value.copy(look.gain); U.sunCol.value.copy(look.sunColor);
     this.pipeline.render();
