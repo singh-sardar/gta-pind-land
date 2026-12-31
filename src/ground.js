@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { loadBitmap } from './assets.js';
 import { WORLD, POND, KHAAL, CANAL, spots, roads, fields, PLACES, houses, CROPS } from './layout.js';
-import { FIELD } from './farm.js';
+import { FIELD, KH, LEVEL } from './farm.js';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
-import { Discard, Fn, If, abs, attribute, int, screenCoordinate, uniformArray, varying, positionGeometry, cameraViewMatrix, clamp, cos, dFdx, dFdy, dot, float, length, max, mix, normalWorldGeometry, normalize, output, positionView, positionWorld, select, sin, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Discard, Fn, If, abs, attribute, cameraPosition, distance, floor, fract, int, screenCoordinate, uniformArray, varying, positionGeometry, cameraViewMatrix, clamp, cos, dFdx, dFdy, dot, float, length, max, mix, normalWorldGeometry, normalize, output, positionView, positionWorld, select, sin, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { sky } from './weather.js';
 import { h21, vnoise } from './tsl.js';
 import { splitGrid } from './meshlets.js';
@@ -11,6 +11,7 @@ import { SETTLE, soilStamps, stampTill } from './soil.js';
 
 const LAYERS = [['sparse_grass', 2], ['brown_mud_dry', 2.2], ['worn_brick_floor', 2], ['farm_soil', 2.4], ['road_damaged_clean', 4], ['raked_dirt', 2.4], ['grass_path_2', 2]];
 const RES = 2048, PX = RES / WORLD;
+const RW = 512, RC = 0.25, RSNAP = 32;   // solchi delle ruote e impronte: finestra di 128 m attorno alla camera, 25 cm per texel
 
 export function heightAt(x, z) {
   const d = Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz);
@@ -64,7 +65,7 @@ async function textureArray(kind, srgb, size = 1024) {
   return t;
 }
 
-export async function createGround(farm) {
+export async function createGround(farm, uRain = uniform(0)) {
   const [[a, b], diff, nor] = await Promise.all([paintMasks(), textureArray('diff', true), textureArray('nor', false)]);
   const canvasTex = g => { const t = new THREE.CanvasTexture(g.canvas); t.flipY = false; t.anisotropy = 4; return t; };
   const fieldTex = new THREE.DataTexture(farm.cells, FIELD.w, FIELD.h, THREE.RGBAFormat);
@@ -72,6 +73,10 @@ export async function createGround(farm) {
   const stamps = soilStamps(farm.cells), ageTex = new THREE.DataTexture(stamps.times, FIELD.w, FIELD.h, THREE.RedFormat, THREE.FloatType);   // R32F: ora dell'aratura per cella
   ageTex.needsUpdate = true;
   const uniforms = { uGreen: uniform(0), uDry: uniform(0) }, { uGreen, uDry } = uniforms, uWet = sky.uWet, uTime = sky.uTime;
+  const rutData = new Uint8Array(RW * RW), rutTex = new THREE.DataTexture(rutData, RW, RW, THREE.RedFormat);
+  rutTex.magFilter = rutTex.minFilter = THREE.LinearFilter; rutTex.needsUpdate = true;
+  const uRut = uniform(new THREE.Vector3(-1e5, -1e5, RW * RC));
+  const rutAt = (P, vtx) => { const ru = P.sub(uRut.xy).div(uRut.z), t = texture(rutTex, ru); return select(ru.x.greaterThan(0).and(ru.y.greaterThan(0)).and(ru.x.lessThan(1)).and(ru.y.lessThan(1)), (vtx ? t.level(0) : t).r, float(0)); };
   const uField = uniform(new THREE.Vector4(FIELD.x, FIELD.z, FIELD.w, FIELD.h)), clodH = p => vnoise(p.mul(6.3)).mul(0.65).add(vnoise(p.mul(15.7).add(3.1)).mul(0.35));
   const mat = new MeshStandardNodeMaterial({ roughness: 1 });
   // Tutto il suolo in un'unica funzione TSL: i risultati (albedo, normale, ruvidità, lucido) restano in variabili condivise.
@@ -123,10 +128,28 @@ export async function createGround(farm) {
     alb.assign(mix(alb, vec3(0.55, 0.46, 0.28).mul(n3.mul(0.5).add(0.75)), cut.mul(stalk.mul(0.45).mul(fade).add(0.25))));   // stoppie dopo la mietitura
     alb.mulAssign(n2.mul(0.3).add(0.82).add(n4.sub(0.5).mul(0.14)));
     wet.assign(max(wet, uWet.mul(w[1].add(w[2]).add(w[3]).add(w[4]).add(w[5]).mul(0.45).add(0.55))));
+    // Solchi delle ruote e impronte (Wear): terra pressata, liscia e scura; le pareti del solco prendono luce dal gradiente.
+    const rut = rutAt(P).toVar();
+    If(rut.greaterThan(0.01), () => {
+      const e = RC * 0.7, rx = rutAt(P.add(vec2(e, 0))).sub(rut).div(e), rz = rutAt(P.add(vec2(0, e))).sub(rut).div(e);
+      nm.assign(mix(nm, vec3(0, 0, 1), rut.mul(0.65)));
+      nm.addAssign(vec3(rx.mul(0.09), rz.mul(-0.09), 0).add(vec3(vnoise(P.mul(23)).sub(0.5), vnoise(P.mul(23).add(5)).sub(0.5), 0).mul(rut.mul(0.35))));
+      alb.mulAssign(rut.mul(-0.2).add(1)); wet.assign(max(wet, rut.mul(0.3).mul(wet.mul(2).add(0.3))));
+    });
     alb.assign(mix(alb, alb.mul(vec3(0.62, 1.22, 0.5)), w[0].add(w[6]).mul(uDry.oneMinus()).mul(0.62).mul(n2.mul(0.5).add(0.5))));   // prato vivo
     alb.mulAssign(wet.mul(-0.5).add(1));
     const puddle = wet.mul(smoothstep(0.42, 0.62, mix(n1.mul(0.45).add(n2.mul(0.55)).add(wet.mul(0.13)), n2.mul(0.6).add(rid.oneMinus().mul(ra).mul(0.7)).sub(0.05), inF))).toVar();   // nel khet l'acqua resta nei solchi
+    puddle.assign(max(puddle, smoothstep(0.35, 0.7, rut).mul(smoothstep(0.45, 0.8, wet))));   // dopo la pioggia l'acqua resta nei solchi delle ruote
     nm.assign(mix(nm, vec3(0, 0, 1), puddle.mul(0.94)));
+    // Pioggia sulle pozze: anelli che si allargano, uno per cella da 0.4 m e per strato, quanti ne vuole la pioggia.
+    If(puddle.greaterThan(0.05).and(uRain.greaterThan(0.02)), () => {
+      for (const [sc, off] of [[2.5, 0], [2.5, 0.5]]) {
+        const q = P.mul(sc).add(off), id = floor(q), h = h21(id), t = fract(uTime.mul(1.3).add(h.mul(7.3))).toVar();
+        const c = id.add(0.5).add(vec2(h21(id.add(17)), h21(id.add(31))).sub(0.5).mul(0.5)), d = q.sub(c), r = length(d);
+        const ring = sin(r.sub(t.mul(0.45)).mul(48)).mul(smoothstep(0.08, 0, abs(r.sub(t.mul(0.45))))).mul(t.oneMinus().mul(t.oneMinus())).mul(select(h.lessThan(uRain), 1, 0));
+        nm.addAssign(vec3(d.x, d.y.negate(), 0).div(max(r, 1e-3)).mul(ring).mul(puddle).mul(0.5));
+      }
+    });
     nm.assign(normalize(nm.add(vec3(0, 0, 1e-3)))); const wn = normalize(vec3(nm.x, nm.z.mul(1.15), nm.y.negate())), gN = normalWorldGeometry;
     out.normal.assign(cameraViewMatrix.mul(vec4(normalize(wn.add(vec3(gN.x, 0, gN.z).mul(1.5))), 0)).xyz.normalize());
     out.rough.assign(mix(mix(0.96, 0.55, wet), 0.07, puddle)); out.shine.assign(max(puddle, wet.mul(w[4]).mul(0.55)));
@@ -144,7 +167,21 @@ export async function createGround(farm) {
   const outer = new THREE.Shape([[-2600, -2600], [2600, -2600], [2600, 2600], [-2600, 2600]].map(q => new THREE.Vector2(...q)));
   const half = WORLD / 2; outer.holes.push(new THREE.Path([[-half, -half], [-half, half], [half, half], [half, -half]].map(q => new THREE.Vector2(...q))));
   far.geometry = new THREE.ShapeGeometry(outer).rotateX(-Math.PI / 2);
-  const group = new THREE.Group(); group.add(...near, far);
+  // Solchi veri vicino alla camera: una griglia fitta sul campo, alzata come le creste dello shader (svanisce a 25 m).
+  // Siede sul piano della khala (LEVEL, in pendenza verso sud come la simulazione); le battan più alte la coprono.
+  const fg = new THREE.PlaneGeometry(FIELD.w, FIELD.h, FIELD.w * 4, FIELD.h * 20).rotateX(-Math.PI / 2).translate(FIELD.x + FIELD.w / 2, 0, FIELD.z + FIELD.h / 2), fpz = fg.attributes.position;
+  for (let i = 0; i < fpz.count; i++) fpz.setY(i, LEVEL - Math.floor((fpz.getZ(i) - KH.z) / KH.s) * 0.0004 + 0.012);
+  const furrowMat = mat.clone(); furrowMat.polygonOffset = true; furrowMat.polygonOffsetFactor = furrowMat.polygonOffsetUnits = -4;
+  furrowMat.positionNode = Fn(() => {
+    const P = positionGeometry.xz, n1 = vnoise(P.mul(0.9)), n3 = vnoise(P.mul(3.7)), fj = P.sub(uField.xy).add(vec2(n1, n3).sub(0.5).mul(0.8)).div(uField.zw);
+    const F = texture(fieldTex, fj).level(0), till = smoothstep(0.35, 0.65, F.r), sown = smoothstep(0.35, 0.65, F.b), wt = smoothstep(0.3, 0.7, F.g);
+    const fresh = till.mul(sown.oneMinus()).mul(smoothstep(0, SETTLE, uTime.sub(texture(ageTex, fj).level(0).r)).oneMinus());
+    const ra = till.mul(sown.mul(-0.6).add(1)).mul(mix(0.5, 1, fresh)).mul(wt.mul(-0.45).add(1)).mul(rutAt(P, true).oneMinus());
+    const rid = sin(P.y.mul(select(sown.greaterThan(0.5), 31.4, 17.95)).add(n1.sub(0.5).mul(1.6))).mul(0.5).add(0.5);
+    return positionGeometry.add(vec3(0, rid.mul(ra).mul(0.08).mul(smoothstep(12, 25, distance(P, cameraPosition.xz)).oneMinus()), 0));
+  })();
+  const furrows = new THREE.Mesh(fg, furrowMat); furrows.receiveShadow = true;
+  const group = new THREE.Group(); group.add(...near, far, furrows);
 
   const da = a.getImageData(0, 0, RES, RES).data, db = b.getImageData(0, 0, RES, RES).data;
   /** Quanta erba può crescere in un punto (0-1). */
@@ -161,7 +198,28 @@ export async function createGround(farm) {
     if (sky.uWet.value > 0.5) return 'wet';
     return da[k + 1] > 90 || db[k] > 90 ? 'hard' : da[k] > 90 || da[k + 2] > 90 ? 'soil' : 'grass';
   }
-  return { group, uniforms, grassAt, surfaceAt, updateField: () => { fieldTex.needsUpdate = true; if (stampTill(farm.cells, stamps, sky.uTime.value)) ageTex.needsUpdate = true; } };
+  /** Quanto è terra smossa o sterrato (0-1): dove si alza la polvere e restano solchi e impronte. */
+  function softAt(x, z) {
+    const i = Math.floor((x + WORLD / 2) * PX), j = Math.floor((z + WORLD / 2) * PX);
+    if (i < 0 || j < 0 || i >= RES || j >= RES) return 0;
+    const k = (j * RES + i) * 4; return da[k + 1] > 90 || db[k] > 90 ? 0 : Math.min(1, Math.max(da[k], da[k + 2]) / 160);
+  }
+  let rutVer = -1, rutT = 0;
+  /** Ridisegna la finestra dei solchi quando la Wear cambia (al più 5 volte al secondo) o la camera esce dal riquadro. */
+  function updateRuts(wear, cam, dt) {
+    furrows.visible = Math.hypot(cam.x - FIELD.x - FIELD.w / 2, cam.z - FIELD.z - FIELD.h / 2) < 70;
+    const x0 = Math.round(cam.x / RSNAP) * RSNAP - RW * RC / 2, z0 = Math.round(cam.z / RSNAP) * RSNAP - RW * RC / 2, u = uRut.value;
+    rutT += dt; if (x0 === u.x && z0 === u.y && (wear.version === rutVer || rutT < 0.2)) return;
+    rutT = 0; rutVer = wear.version; u.x = x0; u.y = z0; rutData.fill(0);
+    const c = wear.cell, n = Math.max(1, Math.round(c / RC));
+    for (const [key, v] of wear.m) {
+      const i = Math.round(key / 65536), j = key - i * 65536, tx = Math.floor((i * c - x0) / RC), tz = Math.floor((j * c - z0) / RC);
+      if (tx < 0 || tz < 0 || tx + n > RW || tz + n > RW) continue;
+      for (let b = 0; b < n; b++) rutData.fill(v * 255, (tz + b) * RW + tx, (tz + b) * RW + tx + n);
+    }
+    rutTex.needsUpdate = true;
+  }
+  return { group, uniforms, grassAt, surfaceAt, softAt, updateRuts, updateField: () => { fieldTex.needsUpdate = true; if (stampTill(farm.cells, stamps, sky.uTime.value)) ageTex.needsUpdate = true; } };
 }
 
 /* Chioma dei campi lontani: una lastra all'altezza delle spighe che appare dove finiscono le piante vere. */

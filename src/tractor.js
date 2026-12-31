@@ -3,6 +3,8 @@ import { spawn } from './assets.js';
 import { collide, movers } from './physics.js';
 import { PLACES } from './layout.js';
 import { soil, sink } from './farm.js';
+import { dirtAll } from './particles.js';
+import { uniform } from 'three/tsl';
 
 export const FIRM = soil(0, 0);
 /** Smooth noise in -1..1 for the wander of soft ground, no Math.random so it does not jitter. */
@@ -29,19 +31,12 @@ export class Tractor {
       this.parkTool(this.tools[n], x, z);
     }
     this.grain = this.tools.trolley.obj.getObjectByName('trolley_grain'); if (this.grain) this.grain.visible = false;
-    this.smoke = this.makeSmoke();
+    this.uDirt = uniform(0); dirtAll(this.obj, this.uDirt, 1.25); for (const t of Object.values(this.tools)) dirtAll(t.obj, this.uDirt, 0.9);   // fango su gomme, parafanghi e attrezzi
+    this.fx = null; this.soft = () => 0;   // particelle e terreno (main.js)
     this.place(PLACES.tractorStart);
   }
-  makeSmoke() {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
-    const map = new THREE.CanvasTexture(c);
-    return Array.from({ length: 46 }, (_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, opacity: 0 })); s.userData = { life: 1, i }; s.visible = false; this.scene.add(s); return s; });
-  }
-  puff(pos, color, size, up) {
-    const s = this.smoke.find(q => q.userData.life >= 1); if (!s) return;
-    s.position.copy(pos); s.material.color.set(color); s.userData.life = 0; s.userData.size = size; s.userData.up = up; s.visible = true;
-  }
+  /** Fumo dei camini (explore.js): stesso sistema di particelle. */
+  puff(pos, color, size, up) { this.fx?.emit('chimney', pos.x, pos.y, pos.z, 0, up * 0.4, 0, { spread: size * 0.15 }); }
   place({ x, z, heading }) { this.heading = heading; this.speed = 0; this.mire = null; this.obj.position.set(x, 0, z); this.obj.rotation.y = heading; this.obj.updateMatrixWorld(true); if (this.attached?.name === 'trolley') this.attached.heading = heading; this.followTool(0); }
   parkTool(t, x, z) { t.obj.position.set(x, -t.minY - (t.name === 'cultivator' ? 0.03 : 0), z); t.obj.rotation.set(0, t.heading, 0); }
   get pos() { return this.obj.position; }
@@ -105,9 +100,30 @@ export class Tractor {
     this.obj.updateMatrixWorld(true);
     this.followTool(dt);
     this.rpm += ((this.driven ? 0.25 + Math.min(1, Math.abs(this.speed) / max) * 0.5 + Math.abs(gas) * 0.25 + (working ? 0.15 : 0) : 0) - this.rpm) * Math.min(1, dt * 3);
-    if (this.driven && Math.random() < dt * (4 + this.rpm * 14) && this.exhaust) this.puff(this.exhaust.getWorldPosition(new THREE.Vector3()), 0x2b2b2b, 0.35, 1.4);
-    if (this.spin && Math.random() < dt * 20) this.puff(this.pos.clone().addScaledVector(this.fwd, this.rearZ - 0.6 * Math.sign(this.spin)).add(new THREE.Vector3((Math.random() - 0.5) * 1.8, 0.2, 0)), 0x5a4630, 0.7, 0.6);   // mud flung by the tyres
-    if (Math.abs(this.speed) > 1.2 && Math.random() < dt * (working ? 16 : 5)) this.puff((working ? this.toolPoint() : this.pos.clone().addScaledVector(this.fwd, -1)).add(new THREE.Vector3((Math.random() - 0.5) * 1.8, 0.15, (Math.random() - 0.5) * 1.2)), 0xb49a72, 1.1, 0.35);
-    for (const s of this.smoke) { const u = s.userData; if (u.life >= 1) continue; u.life += dt / 1.5; s.position.y += u.up * dt; s.position.x += dt * 0.4; s.scale.setScalar(u.size * (0.5 + u.life * 1.8)); s.material.opacity = 0.42 * (1 - u.life); s.visible = u.life < 1; }
+    this.dust(dt, working, ground);
+  }
+  /** Fumo, polvere, zolle e fango: tutto dal sistema di particelle; il fango sulle gomme sale lavorando il bagnato e la pioggia lo lava. */
+  dust(dt, working, ground) {
+    const fx = this.fx, R = Math.random, v = Math.abs(this.speed), f = this.fwd, p = this.pos, sx = f.z, sz = -f.x;
+    this.uDirt.value = THREE.MathUtils.clamp(this.uDirt.value + dt * (v * ground.mud * (working ? 0.02 : 0.008) + Math.abs(this.spin) * ground.mud * 0.02 - (fx?.rain ?? 0) * 0.004), 0, 1);
+    if (!fx) return;
+    if (this.driven && this.exhaust && R() < dt * (4 + this.rpm * 14)) { const e = this.exhaust.getWorldPosition(new THREE.Vector3()); fx.emit('smoke', e.x, e.y, e.z, 0, 1.2 + this.rpm, 0, { spread: 0.03, jitter: 0.2 }); }
+    const wet = ground.mud > 0.3 || (fx.rain > 0.3 && this.soft(p.x, p.z) > 0.3);
+    if (this.spin && R() < dt * 30) {   // stuck: the rear tyres fling mud backwards
+      const side = R() < 0.5 ? -0.85 : 0.85, b = p.clone().addScaledVector(f, this.rearZ - 0.5 * Math.sign(this.spin)), back = -Math.sign(this.spin) * (2.5 + R() * 2);
+      fx.emit('mud', b.x + sx * side, 0.3, b.z + sz * side, f.x * back, 2.5 + R() * 2, f.z * back, { n: 3, spread: 0.2 });
+    }
+    if (working && v > 0.3) {             // cultivator: soil thrown up and back at the tines; the seed drill only raises dust
+      const t = this.toolPoint(), cult = this.attached.name === 'cultivator';
+      if (cult && R() < dt * 26) { const o = (R() - 0.5) * 2.2, k = wet ? 'mud' : 'clod'; fx.emit(k, t.x + sx * o, 0.15, t.z + sz * o, -f.x * v * 0.6, 1.2 + R() * 1.6, -f.z * v * 0.6, { n: 4, spread: 0.15, jitter: 0.8 }); }
+      if (wet && cult && R() < dt * 10) fx.emit('splash', t.x, 0.1, t.z, -f.x, 1.5, -f.z, { n: 3, spread: 1 });
+      if (!wet && R() < dt * (cult ? 14 : 8)) fx.emit('dust', t.x - f.x * 0.6, 0.35, t.z - f.z * 0.6, -f.x * 0.6, 0.3, -f.z * 0.6, { n: 3, spread: 1, jitter: 0.6 });
+    } else if (v > 1.5 && !wet && R() < dt * v * 1.6 * this.soft(p.x, p.z)) {   // dusty kacha road or dry khet: a plume behind the rear tyres
+      const b = p.clone().addScaledVector(f, this.rearZ - 0.4), side = R() < 0.5 ? -0.8 : 0.8;
+      fx.emit('dust', b.x + sx * side, 0.3, b.z + sz * side, -f.x * v * 0.3, 0.4, -f.z * v * 0.3, { spread: 0.4 });
+    } else if (v > 1.5 && wet && R() < dt * v * 2 * Math.max(this.soft(p.x, p.z), ground.mud)) {
+      const b = p.clone().addScaledVector(f, this.rearZ), side = R() < 0.5 ? -0.85 : 0.85;
+      fx.emit('mud', b.x + sx * side, 0.4, b.z + sz * side, -f.x * v * 0.4, 1.5 + R(), -f.z * v * 0.4, { spread: 0.2 });
+    }
   }
 }

@@ -94,6 +94,14 @@ export class Wear {
     if (hit) this.version++;
     return hit;
   }
+  /** Forgets the cells within r (the cultivator turns the ruts back into tilth). */
+  erase(x, z, r) {
+    const c = this.cell; let hit = false;
+    for (let j = Math.floor((z - r) / c); j <= Math.floor((z + r) / c); j++) for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++)
+      if (Math.hypot((i + 0.5) * c - x, (j + 0.5) * c - z) <= r) hit = this.m.delete(i * 65536 + j) || hit;
+    if (hit) this.version++;
+    return hit;
+  }
   /** Regrowth: every cell loses `amount`; empty cells are forgotten. */
   regrow(amount) { for (const [k, v] of this.m) if (v <= amount) this.m.delete(k); else this.m.set(k, v - amount); if (this.m.size) this.version++; }
   clear() { this.m.clear(); this.version++; }

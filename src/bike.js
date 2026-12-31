@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { spawn } from './assets.js';
 import { collide, movers } from './physics.js';
 import { FIRM, drift } from './tractor.js';
+import { sky } from './weather.js';
+import { dirtAll } from './particles.js';
+import { uniform } from 'three/tsl';
 
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -10,7 +13,7 @@ export class Bike {
   constructor(scene, x, z, heading) {
     this.obj = spawn('motorcycle'); this.obj.position.set(x, 0, z); this.obj.rotation.order = 'YXZ'; scene.add(this.obj);
     const n = k => this.obj.getObjectByName(k); this.wheels = [n('moto_wheel_f'), n('moto_wheel_r')].filter(Boolean); this.fork = n('moto_fork'); this.seat = n('moto_seat');
-    Object.assign(this, { heading, speed: 0, steer: 0, lean: 0, rpm: 0, driven: false }); this.bodies = [0.5, -0.45].map(o => ({ o, x, z, r: 0.34, h: 1.05, ref: this })); this.bodies.forEach(b => movers.add(b)); this.sync();
+    Object.assign(this, { heading, speed: 0, steer: 0, lean: 0, rpm: 0, driven: false }); this.fx = null; this.soft = () => 0; this.uDirt = uniform(0); dirtAll(this.obj, this.uDirt, 0.6); this.bodies = [0.5, -0.45].map(o => ({ o, x, z, r: 0.34, h: 1.05, ref: this })); this.bodies.forEach(b => movers.add(b)); this.sync();
   }
   get pos() { return this.obj.position; }
   get fwd() { return new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)); }
@@ -32,5 +35,11 @@ export class Bike {
     if (v <= 0.01) this.course = this.heading;
     for (const w of this.wheels) w.rotation.x += this.speed * dt / 0.325; if (this.fork) this.fork.rotation.y = this.steer * 1.4;
     const gear = v < 5 ? v / 5 : v < 10 ? 0.35 + (v - 5) / 7 : 0.4 + (v - 10) / 14; this.rpm = THREE.MathUtils.damp(this.rpm, this.driven ? 0.2 + gear * 0.65 + Math.abs(gas) * 0.15 : 0, 6, dt); this.sync();
+    const fx = this.fx, p = this.pos, f = this.fwd, soft = fx ? this.soft(p.x, p.z) : 0, wet = ground.mud > 0.3 || fx?.rain > 0.3 || sky.uWet.value > 0.5;   // fx, soft: main.js
+    this.uDirt.value = THREE.MathUtils.clamp(this.uDirt.value + dt * (v * (wet ? soft + ground.mud : 0) * 0.006 - (fx?.rain ?? 0) * 0.004), 0, 1);
+    if (soft > 0.2 && v > 3 && Math.random() < dt * v * (wet ? 1.5 : 1.1) * soft) {   // kacha road: dust plume, or mud flung off the rear tyre when wet
+      const x = p.x - f.x * 0.6, z = p.z - f.z * 0.6;
+      if (wet) fx.emit('mud', x, 0.3, z, -f.x * v * 0.25, 1.4 + Math.random(), -f.z * v * 0.25, { spread: 0.08 }); else fx.emit('dust', x, 0.25, z, -f.x * v * 0.25, 0.3, -f.z * v * 0.25, { spread: 0.25 });
+    }
   }
 }

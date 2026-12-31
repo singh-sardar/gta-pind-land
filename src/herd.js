@@ -3,6 +3,7 @@ import { Actor } from './actors.js';
 import { has } from './assets.js';
 import { floorAt } from './village.js';
 import { collide, movers } from './physics.js';
+import { sky } from './weather.js';
 
 /* Animali vivi: ognuno gira attorno al suo posto, pascola, riposa e reagisce al giocatore. Velocità in m/s a cui le zampe non scivolano. */
 const KIND = {
@@ -61,8 +62,14 @@ class Flock {
 export class Herd {
   constructor(clips, scene) { this.clips = clips; this.scene = scene; this.list = []; this.flock = new Flock(clips, scene); }
   add(n, x, z, a, tied) { if (!has(n)) return null; const o = new Animal(n, x, z, a, this.clips, this.scene, tied); o.grazed = this.grazed; this.list.push(o); return o; }
+  /** Hooves on soft ground: a puff of dust when dry, a print in the mud when wet (fx, soft, ruts: main.js). */
+  hoof(a, dt) {
+    if (!this.fx || a.v < 0.4 || a.k.r < 0.25 || a.air || (a.stride = (a.stride ?? 0) + a.v * dt) < 0.6) return;
+    a.stride = 0; const p = a.pos, s = this.soft(p.x, p.z); if (s < 0.3) return;
+    if (sky.uWet.value > 0.4) this.ruts?.mark(p.x, p.z, 0.1, 0.35); else this.fx.emit('foot', p.x, p.y + 0.05, p.z, 0, 0.15, 0, { spread: a.k.r * 0.6, floor: p.y });
+  }
   update(dt, me, camera, w) {
     this.flock.update(dt, camera, w.rain);
-    for (const a of this.list) { const d = a.pos.distanceTo(camera.position); a.obj.visible = d < 100; if (d > 90) { a.actor.updateAt(0, d); continue; }   /* lontano: solo via l'ombra, niente animazione */ if (a.mode === 'home' && me) a.live(dt, me, w.rain); a.body.x = a.pos.x; a.body.z = a.pos.z; a.body.y = a.pos.y; a.actor.updateAt(dt, d); }
+    for (const a of this.list) { const d = a.pos.distanceTo(camera.position); a.obj.visible = d < 100; if (d > 90) { a.actor.updateAt(0, d); continue; }   /* lontano: solo via l'ombra, niente animazione */ if (a.mode === 'home' && me) a.live(dt, me, w.rain); a.body.x = a.pos.x; a.body.z = a.pos.z; a.body.y = a.pos.y; a.actor.updateAt(dt, d); if (d < 40) this.hoof(a, dt); }
   }
 }
