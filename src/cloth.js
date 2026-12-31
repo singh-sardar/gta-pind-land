@@ -133,7 +133,8 @@ export function sheen(m) {
   if (!SHEEN.test(m.name ?? '') || m.isMeshPhysicalMaterial || m.isNodeMaterial || !m.isMeshStandardMaterial) return m;
   if (!sheened.has(m)) {
     const n = new MeshPhysicalNodeMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(n, m); n.name = m.name;
-    const silk = /festive|phulkari|kadhai/.test(m.name); n.sheen = silk ? 0.8 : 0.45; n.sheenRoughness = silk ? 0.45 : 0.75; n.sheenColor.setScalar(silk ? 0.9 : 0.6);
+    const silk = /festive|phulkari|kadhai/.test(m.name); n.sheen = silk ? 0.8 : 0.45; n.sheenRoughness = silk ? 0.45 : 0.75; n.sheenColor.setScalar(silk ? 0.9 : 0.3);
+    const k = Math.max(n.color.r, n.color.g, n.color.b); if (!n.map && k > 0.75) n.color.multiplyScalar(0.75 / k);   // il cotone bianco vero riflette ~75%: sopra, al sole, il kurta si brucia
     sheened.set(m, n);
   }
   return sheened.get(m);
