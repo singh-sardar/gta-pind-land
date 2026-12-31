@@ -17,6 +17,7 @@ What changed in each release of Gta Pind Land. Newest first.
 - Textures use half the graphics memory (KTX2 compression).
 
 ### Fixed
+- Nights are no longer black: moonlight, lit windows, bulbs on houses, poles and the gurdwara. Sunset and dusk are warm with orange, rose and violet skies. The gurdwara shows its plaster in the noon sun. No navy hole when rain starts, no grainy trees in dhund, no yellow discs in storms, no slowdown when the weather changes.
 - The kahi never touches your dastar. The mirror shows your reflection while you tie the dastar, and you can cancel. A new game starts at 07:30 facing Bebe, and the camera frames whoever you talk to. Parked vehicles no longer block the tractor or sit inside bushes.
 - Borrowing: trust grows only after really using a vehicle, owners stand by their vehicles, a clear message when you must return one first, and your mission marker stays on screen. Buses and trucks on duty can only be asked for.
 - Settings fit on smaller screens, the HUD hides under menus, the clock is readable in bright sky, and the field map shows the right step.
