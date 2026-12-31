@@ -6,6 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
+- [ ] Bigger pind: at least 3 times larger, with more mohallas, lanes, houses, fields and people, still smooth
 - [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
 - [ ] Bodies have weight and volume, not a skeleton under empty skin
 - [ ] Realistic clothes and cloth everywhere in the game
@@ -72,7 +73,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Better watering movement, pedals that turn on the cycle
 - [ ] Manja in the house, courtyards and at the motor: sit and sleep
 - [ ] Repair damaged walls and vehicles
-- [ ] Bigger pind: at least 3 times larger, with more mohallas, lanes, houses, fields and people, still smooth
 - [ ] Garage for tractor modifications: paint, lights, horn, music system, tyres, seat, decorations, engine tuning
 - [ ] Your kothi: extend it, customise it and improve it, room by room (colours, gate, furniture, garden, chaubara)
 - [ ] Nanke da pind (mother's village): a second village to visit, unlocked after a special mission to go to the nanke
