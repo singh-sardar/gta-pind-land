@@ -5,6 +5,8 @@ What changed in each release of Gta Pind Land. Newest first.
 ## Unreleased
 
 ### New
+- Vehicles in the khet leave ruts and flatten the crop, which then gives less grain. Soft and wet soil slows them, the bike skids in mud and the tractor can get stuck: rock it forward and back to get out.
+- Cows, buffaloes and goats visibly eat grass and crop; it grows back slowly.
 - Realistic field soil: cracked crust, fresh clods and furrows that settle with time, sown rows, stubble and wet mud; dust and mud fly while you work.
 - Field map while you farm: percent covered, rows to work back and forth with checkpoints, your trail and the way to the next row.
 

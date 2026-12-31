@@ -13,8 +13,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] The manja in your kothi sticks into the wall, and you sit in the middle of it: sit on its side, like on a real manja
 - [ ] The rope of Rani and the other animals is held in your hand, not tied to your back, and has a set length
 - [ ] Kheti missions: ploughing, sowing, night watering, fertiliser, harvest, mandi
-- [ ] Vehicles in a khet damage the crop, and handle differently by soil and by how wet it is
-- [ ] Grass and crop eaten by cows and other animals visibly disappear
 - [ ] Mission: kaddu time
 
 ## To do
@@ -106,7 +104,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] At least 10 crops to grow, each with its own way of farming
 - [ ] Dust, work and mud in the field look more realistic
 - [ ] When the khet is sown, birds like gulls come to eat the worms
-- [ ] Sometimes the tractor gets stuck (fasna) in the khet
 
 ### Physics and collisions
 - [ ] Vehicles get damaged and can break down when they crash into things
@@ -149,6 +146,8 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Vehicles in a khet leave ruts and flatten the crop (less grain there); soft and wet soil slows them, the bike skids in mud, the tractor can get stuck (fasna) and rock its way out
+- [x] Grazing animals visibly eat grass and crop, which grows back over a day and a half
 - [x] Realistic field soil: cracked crust, fresh clods and furrows that settle, sown rows, stubble, wet mud in the furrows; dust and mud when you work
 - [x] Field map while you farm: the field grid, percent covered, rows worked back and forth with checkpoints, your trail and the way to the next row
 - [x] Water at the motor with waves, foam and spray; the jet breaks on your body
