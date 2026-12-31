@@ -1,14 +1,13 @@
 import * as THREE from 'three';
-import { RenderPipeline } from 'three/webgpu';
-import { Fn, If, clamp, unpackRGBToNormal, packNormalToRGB, dot, exp, float, fract, getViewPosition, length, max, min, mix, mrt, normalView, normalize, output, pass, pow, rtt, sample, screenCoordinate, select, smoothstep, texture, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl';
+import { BlendMode, RenderPipeline } from 'three/webgpu';
+import { Fn, If, clamp, unpackRGBToNormal, packNormalToRGB, dot, exp, float, fract, getViewPosition, length, max, min, mix, mrt, normalView, normalize, output, pass, pow, rtt, sample, screenCoordinate, select, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { motionBlur } from 'three/addons/tsl/display/MotionBlur.js';
 import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
 
-/*  Post-produzione con i nodi di three (RenderPipeline): scena HDR con MSAA e MRT (colore, normali, velocità)
-    → GTAO, SSR, bloom e motion blur della libreria. Restano nostri solo la luce volumetrica (GodraysNode non
+/*  Post-produzione con i nodi di three (RenderPipeline): scena HDR con MSAA e MRT (colore, normali)
+    → GTAO, SSR e bloom della libreria. Restano nostri solo la luce volumetrica (GodraysNode non
     supporta le ombre a cascata di SunLight) e il color grading (lift/gain del look di ogni stagione).
     Convenzione: l'alpha della scena è 1 - riflettività (scritta da acqua e terreno bagnato); l'SSR pesa quella. */
 const ign = p => fract(float(52.9829189).mul(fract(dot(p, vec2(0.06711056, 0.00583715)))));
@@ -27,7 +26,7 @@ export class Post {
     this.U = {
       invProj: uniform(camera.projectionMatrixInverse), invView: uniform(camera.matrixWorld),
       density: uniform(0.01), far: uniform(110), sm0: uniform(new THREE.Matrix4()), sm1: uniform(new THREE.Matrix4()), c0: uniform(0), c1: uniform(0), sunView: uniform(new THREE.Vector3()), hasShadow: uniform(0),
-      sunCol: uniform(new THREE.Color()), blur: uniform(0.5), near: uniform(5), exposure: uniform(1), sat: uniform(1.08), contrast: uniform(1.06), vig: uniform(0.2), lift: uniform(new THREE.Color(0, 0, 0)), gain: uniform(new THREE.Color(1, 1, 1)),
+      sunCol: uniform(new THREE.Color()), exposure: uniform(1), sat: uniform(1.08), contrast: uniform(1.06), vig: uniform(0.2), lift: uniform(new THREE.Color(0, 0, 0)), gain: uniform(new THREE.Color(1, 1, 1)),
     };
     this.pipeline = new RenderPipeline(renderer); this.pipeline.outputColorTransform = false;   // gamma e curva li fa il grading
   }
@@ -50,13 +49,16 @@ export class Post {
       return vec4(vol, 0, 0, 1);
     })();
   }
-  build(q, blur = this.blur) {
-    const hi = q === 'high', low = q === 'low', U = this.U, camera = this.camera; this.blur = blur;
+  build(q) {
+    const hi = q === 'high', low = q === 'low', U = this.U, camera = this.camera;
     this.scenePass?.dispose(); for (const n of this.fx ?? []) n.dispose?.();
     const sp = this.scenePass = pass(this.scene, camera, { samples: hi ? 4 : 2 }); sp.setResolutionScale(this.res ?? 1);
-    sp.setMRT(mrt({ output, normal: packNormalToRGB(normalView), ...blur && { velocity } }));   // senza motion blur niente velocità: metà skinning in meno
+    // Normali solo da chi scrive la profondità: sprite, polvere e fumo (depthWrite false) scrivono alpha 0 e con la fusione del
+    // materiale lasciano la normale opaca sotto, altrimenti GTAO e SSR li scuriscono in dischi e quadrati.
+    const solid = Fn(b => float(b.material?.depthWrite === false ? 0 : 1))();
+    sp.setMRT(mrt({ output, normal: vec4(packNormalToRGB(normalView), 1).mul(solid) }).setBlendMode('normal', new BlendMode(THREE.MaterialBlending)));
     sp.getTexture('normal').type = THREE.UnsignedByteType;   // normali impacchettate in RGB: 8 bit bastano
-    const color = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), nTex = sp.getTextureNode('normal'), vel = blur && sp.getTextureNode('velocity');
+    const color = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), nTex = sp.getTextureNode('normal');
     const normal = sample(u => unpackRGBToNormal(nTex.sample(u)));   // GTAO e SSR la campionano alle proprie uv
     const aoPass = ao(depth, normal, camera);
     aoPass.resolutionScale = hi ? 0.5 : 0.34; aoPass.samples.value = hi ? 12 : low ? 6 : 8; aoPass.radius.value = 0.85;
@@ -70,9 +72,7 @@ export class Post {
     }
     this.pipeline.outputNode = Fn(() => {
       const u = uv(), d = depth.sample(u).x, p = getViewPosition(u, d, U.invProj), dist = length(p).toVar(), px = color.sample(u);
-      // Motion blur: velocità della libreria; il soggetto vicino resta nitido.
       const c = px.rgb.toVar();
-      if (vel) If(U.blur.greaterThan(0), () => { c.assign(motionBlur(color, vel.sample(u).xy.mul(U.blur).mul(smoothstep(U.near, U.near.add(6), dist)).clamp(-0.03, 0.03), 8).rgb); });   // fermo o spento: niente 8 campioni
       if (ssrPass) {
         const refl = px.a.oneMinus(), s = ssrPass.getTextureNode().sample(u), n = unpackRGBToNormal(nTex.sample(u));
         const f = pow(max(0, dot(normalize(p).negate(), n)).oneMinus(), 4).mul(0.88).add(0.12);
@@ -90,11 +90,11 @@ export class Post {
     })();
     this.pipeline.needsUpdate = true;
   }
-  setQuality(q, blur = true) { if (q !== this.quality || blur !== this.blur || !this.scenePass) { this.quality = q; this.build(q, blur); } }
+  setQuality(q) { if (q !== this.quality || !this.scenePass) { this.quality = q; this.build(q); } }
   resize() {}
   /** Risoluzione dinamica: scala solo il passaggio della scena (gli effetti seguono le sue texture). */
   scale(s) { this.res = s; this.scenePass?.setResolutionScale(s); }
-  /** look: { exposure, sat, contrast, lift, gain, density, sunColor, nearBlur, blur } */
+  /** look: { exposure, sat, contrast, lift, gain, density, sunColor } */
   render(look) {
     const { camera, sun, U } = this;
     camera.updateMatrixWorld();
@@ -104,7 +104,7 @@ export class Post {
     U.hasShadow.value = map && this.quality !== 'low' ? 1 : 0;
     if (map) { this.shadowTex.value = map; U.sm0.value.copy(sh.getMatrix(0)); U.sm1.value.copy(sh.getMatrix(1)); U.c0.value = sh._cascadeData[0].y; U.c1.value = sh._cascadeData[1].y; }
     U.sunView.value.copy(sun.position).normalize().transformDirection(camera.matrixWorldInverse); U.density.value = look.density;
-    U.exposure.value = look.exposure; U.sat.value = look.sat; U.contrast.value = look.contrast; U.lift.value.copy(look.lift); U.gain.value.copy(look.gain); U.sunCol.value.copy(look.sunColor); U.near.value = look.nearBlur; U.blur.value = look.blur;
+    U.exposure.value = look.exposure; U.sat.value = look.sat; U.contrast.value = look.contrast; U.lift.value.copy(look.lift); U.gain.value.copy(look.gain); U.sunCol.value.copy(look.sunColor);
     this.pipeline.render();
   }
 }

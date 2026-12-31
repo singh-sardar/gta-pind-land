@@ -103,8 +103,7 @@ let ratio = top();
 function resize() { renderer.setPixelRatio(top()); renderer.setSize(innerWidth, innerHeight, false); post.scale(ratio / top()); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); const v = renderer.getDrawingBufferSize(new THREE.Vector2()); post.resize(v.x, v.y); }
 addEventListener('resize', resize);
 function applySetting(id) {
-  if (id === 'blur') post.setQuality(settings.quality, !!settings.blur);
-  if (!id || id === 'quality') { const n = settings.quality === 'low' ? 1024 : 2048; post.setQuality(settings.quality, !!settings.blur); sun.shadow.mapSize.set(n, n); /* il nodo d'ombra ridimensiona l'atlante da solo */ ratio = top(); resize(); }
+  if (!id || id === 'quality') { const n = settings.quality === 'low' ? 1024 : 2048; post.setQuality(settings.quality); sun.shadow.mapSize.set(n, n); /* il nodo d'ombra ridimensiona l'atlante da solo */ ratio = top(); resize(); }
   audio.volNature = settings.nature; audio.volMusic = settings.music; audio.volPath = settings.path; audio.volVeh = settings.vehicles; audio.volFx = settings.fx;
 }
 applySetting();
@@ -148,7 +147,7 @@ let particles, khalaView, weather, crowd, estate, wedding, ground, canopy, crops
 const skies = {};
 let moodId = 0, mood = null;
 const GREY = new THREE.Color(0.42, 0.45, 0.48), FOG_W = new THREE.Color(0.6, 0.63, 0.66), DUST = new THREE.Color(0.62, 0.45, 0.27), NIGHT = new THREE.Color(0.03, 0.03, 0.055), WARM = new THREE.Color(1, 0.62, 0.35), tmpC = new THREE.Color();
-const fx = { exposure: 1, sat: 1, contrast: 1, lift: new THREE.Color(), gain: new THREE.Color(1, 1, 1), density: 0.01, sunColor: new THREE.Color(), nearBlur: 6, blur: 0.5 };
+const fx = { exposure: 1, sat: 1, contrast: 1, lift: new THREE.Color(), gain: new THREE.Color(1, 1, 1), density: 0.01, sunColor: new THREE.Color() };
 /** Fonde stagione, meteo e sera in luce, nebbia, cielo e color grading. */
 function atmosphere(w) {
   g.evening = Math.max(wedding?.dusk ?? 0, darkness(save.clock) * 0.8); const low = lowSun(save.clock); sunAt(low);
@@ -771,7 +770,7 @@ function tick(dt) {
   if (playing) { hud(dt); audio.frame({ rpm: onBike() ? g.bike.rpm : g.tractor.rpm, bike: onBike(), tractorDist: vehicle().pos.distanceTo(camera.position), pumpOn: g.pump, pumpDist: village.tankCenter.distanceTo(camera.position), crop: fieldAt(player.pos.x, player.pos.z) ? 1 : 0.2, rain: w.rain, wind: w.wind, season: save.season, pond: Math.max(0, 1 - Math.hypot(player.pos.x - POND.x, player.pos.z - POND.z) / 45), evening: g.evening, music: musicLevel(), speaker: source === 'phone' && !g.party ? 'phone' : 'big' }); }
   else audio.frame({ rpm: 0, tractorDist: 99, pumpOn: false, pumpDist: 99, crop: 0.5, rain: w.rain, wind: w.wind, season: save.season, pond: 0, evening: 0, music: 0 });
   pressed.clear();
-  fx.nearBlur = mode === 'drive' || onBike() ? 12 : camDist + 2.5; fx.blur = settings.blur && playing && g.stats.ms < 40 ? 0.55 : 0; if (perf) perf.begin(); post.render(fx, time); if (perf) perf.end();
+  if (perf) perf.begin(); post.render(fx, time); if (perf) perf.end();
 }
 /* ?perf: tempo CPU attorno a post.render e tempo GPU dei suoi passaggi, per sapere chi frena. */
 const perf = location.search.includes('perf') && (() => {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PointsNodeMaterial } from 'three/webgpu';
-import { cameraViewMatrix, clamp, packNormalToRGB, exp, float, instancedBufferAttribute, int, length, materialColor, materialRoughness, max, min, mix, mrt, positionLocal, positionWorld, select, smoothstep, sqrt, texture, triplanarTexture, uniform, uniformArray, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { clamp, exp, float, instancedBufferAttribute, int, length, materialColor, materialRoughness, max, min, mix, positionLocal, positionWorld, select, smoothstep, sqrt, texture, triplanarTexture, uniform, uniformArray, uv, vec2, vec3 } from 'three/tsl';
 import { sky } from './weather.js';
 import { loadBitmap } from './assets.js';
 import { toNode } from './tsl.js';
@@ -58,7 +58,6 @@ export class Particles {
     const q0 = A.xyz.add(vT.mul(te)).add(B.xyz.sub(vT).mul(e)), p = vec3(q0.x, max(q0.y, C.x.add(size.mul(mix(0.25, 0.45, p1.y)))), q0.z);   // shortcut: niente fade sulla profondità (soft particles), la nuvola sta sollevata; con un pass di profondità separato si può fare
     // L'alpha della scena è 1 - riflettività per l'SSR (post.js): le particelle non la toccano.
     const m = new PointsNodeMaterial({ transparent: true, depthWrite: false, sizeAttenuation: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
-    m.mrtNode = mrt({ normal: packNormalToRGB(cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz) });   // shortcut: le MRT secondarie non si fondono (post.js), quindi scriviamo la normale del suolo, non quella dello sprite (GTAO la scurirebbe); meglio mrt.setBlendMode('normal') in post.js
     m.positionNode = select(alive, p, vec3(0, -1e4, 0));
     m.sizeNode = select(alive, size, 0);
     m.rotationNode = C.w.mul(6.283).add(age.mul(C.w.sub(0.5)).mul(mix(9, 0.6, p1.y)));   // i pezzi solidi ruzzolano, le nuvole girano piano
