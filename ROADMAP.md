@@ -6,12 +6,11 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-Nothing right now.
+- [ ] WebGPU: move the renderer to three's WebGPURenderer (WebGL 2 fallback), shaders to TSL; then GPU culling and LOD per meshlet with compute
 
 ## To do
 
 ### Priority
-- [ ] Meshlet drawing pipeline: split meshes into meshlets, cull and pick detail per meshlet on the GPU (WebGPU compute, since WebGL has no mesh shaders)
 
 ### Main story: become the sarpanch
 - [ ] A backstory for the main character and a full story mode, told through gameplay
