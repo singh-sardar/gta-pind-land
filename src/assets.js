@@ -19,7 +19,9 @@ export const manager = new THREE.LoadingManager();
 export const ktx2 = new KTX2Loader(manager).setTranscoderPath('basis/').setWorkerLimit(Math.max(4, navigator.hardwareConcurrency - 2));
 const gltf = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);   // models are packed by tools/models.mjs
 
-const texCache = new Map();
+const texCache = new Map(), pending = [];
+/** Resolves when every photo texture asked for so far has arrived: the loading screen waits, so no material is ever drawn untextured. */
+export const texturesReady = () => Promise.all(pending);
 export function sharedTexture(id, kind) {
   const key = `${id}/${kind}`;
   if (!texCache.has(key)) {
@@ -27,7 +29,7 @@ export function sharedTexture(id, kind) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(1, -1).multiplyScalar(1 / (SIZE[id] ?? 2));   // -1: the old JPEG path uploaded these flipped (flipY), keep the same look
     t.anisotropy = 8;
-    ktx2.load(`textures/${id}/${kind}.ktx2`, c => { Object.assign(t, { image: c.image, mipmaps: c.mipmaps, format: c.format, type: c.type, colorSpace: c.colorSpace }); t.needsUpdate = true; });
+    pending.push(ktx2.loadAsync(`textures/${id}/${kind}.ktx2`).then(c => { Object.assign(t, { image: c.image, mipmaps: c.mipmaps, format: c.format, type: c.type, colorSpace: c.colorSpace }); t.needsUpdate = true; }, e => console.warn('texture', key, e.message)));
     texCache.set(key, t);
   }
   return texCache.get(key);

@@ -1,6 +1,6 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
-import { manager, loadModels, spawn, has, ktx2 } from './assets.js';
+import { manager, loadModels, spawn, has, ktx2, texturesReady } from './assets.js';
 import { createGround, createCanopy } from './ground.js';
 import { Particles } from './particles.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
@@ -76,6 +76,11 @@ const renderer = new WebGPURenderer({ canvas: $('view'), antialias: false, power
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = true;   // tono e gamma li decide la post-produzione
 await renderer.init(); ktx2.detectSupport(renderer);
+// WebGL without sRGB S3TC (some ANGLE drivers): a DXT pick would fail to upload and leave the material black, BC7 or RGBA instead
+if (!renderer.backend.isWebGPUBackend && !renderer.backend.extensions.has('WEBGL_compressed_texture_s3tc_srgb')) ktx2.workerConfig.dxtSupported = false;
+// GPU reset, driver update or sleep on Windows: three stops drawing for good. Save and reload once (not in a loop) to get a fresh device.
+renderer.onDeviceLost = info => { renderer._onDeviceLost(info); if (sessionStorage.getItem('pind-lost')) return; sessionStorage.setItem('pind-lost', '1'); try { if (quests?.started) g.persist(); } catch { /* the reload still helps */ } location.reload(); };
+setTimeout(() => sessionStorage.removeItem('pind-lost'), 60000);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, 0.12, 2400);
 scene.fog = new THREE.FogExp2(0xffffff, 0.003);
 camera.layers.enable(1);
@@ -957,7 +962,7 @@ async function init() {
   Object.assign(g, { weather, crowd, estate, wedding, post, sky, fx, audio, scene, camera, renderer, player, ui, village, crops, forest, get quests() { return quests; }, get mode() { return mode; }, view(y, p) { yaw = y; pitch = p; snap = true; }, mount, dismount, ride, keys, pressed, tick, things: g.things, clips: known, get held() { return held; } });
   window.game = g;
   { const at = (x, z) => { const p = hv(x, z); return new THREE.Vector3(p.x, floorAt(p.x, p.z), p.z); }; cloths = hangCloth(scene, renderer, { tractor: g.tractor?.obj, line: [at(2.6, 5.6), at(5.6, 5.6)] }); await cloths?.warm(renderer); g.cloths = cloths; }   // stoffa libera sulla GPU (clothsim.js)
-  await warmUp(); audio.prepare();
+  await texturesReady(); await warmUp(); audio.prepare();   // never show a material before its photo textures arrive
   clearInterval(tips); $('tip').hidden = $('load').hidden = true; const b = $('b-play'); b.disabled = false; playLabel(); b.focus(); $('b-new').hidden = !saved;
   g.titleShot = true; frame();
 }
