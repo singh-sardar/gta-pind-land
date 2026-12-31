@@ -1,4 +1,4 @@
-import { roads, houses, PLACES, POND, WORLD } from './layout.js';
+import { roads, houses, PLACES, POND, WORLD, CANAL, fields, SETTLEMENTS, CROPS } from './layout.js';
 import { FIELD, Farm } from './farm.js';
 import { LANE, DONE as LANE_DONE } from './fieldmap.js';
 import { HINT_COLOR } from './hints.js';
@@ -133,7 +133,9 @@ export const ui = {
   drawMap() {
     const c = document.createElement('canvas'); c.width = c.height = WORLD * 2; const g = c.getContext('2d'); g.scale(2, 2); g.translate(WORLD / 2, WORLD / 2);
     g.fillStyle = '#727a45'; g.fillRect(-WORLD, -WORLD, WORLD * 2, WORLD * 2);
-    g.fillStyle = '#a58a5c'; g.fillRect(-80, -70, 160, 140); g.fillRect(12, 156, 44, 44);
+    for (const f of fields) { g.fillStyle = f.crop === CROPS.mustard ? '#9a9a3e' : f.crop === CROPS.ganna || f.crop === CROPS.orchard ? '#5f7a3c' : f.crop === CROPS.wheat ? '#8a8a4a' : '#6f8446'; g.fillRect(f.x0, f.z0, f.x1 - f.x0, f.z1 - f.z0); }
+    g.fillStyle = '#a58a5c'; g.fillRect(-80, -70, 160, 140); g.fillRect(12, 156, 44, 44); for (const a of SETTLEMENTS) g.fillRect(a.x0 + 2, a.z0 + 2, a.x1 - a.x0 - 4, a.z1 - a.z0 - 4);
+    g.fillStyle = '#3f7a8c'; g.fillRect(CANAL.x - CANAL.w / 2, -WORLD / 2, CANAL.w, WORLD);
     g.lineCap = g.lineJoin = 'round';
     for (const r of roads) { g.strokeStyle = r.kind === 'asphalt' ? '#55534e' : r.kind === 'brick' ? '#9c5440' : '#c5a878'; g.lineWidth = r.w; g.beginPath(); r.pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...p)); g.stroke(); }
     g.fillStyle = '#e8dcc4'; for (const h of houses) g.fillRect(h.x - 4.5, h.z - 4, 9, 8);

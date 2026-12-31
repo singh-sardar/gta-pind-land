@@ -8,7 +8,7 @@ import { addBox, addCircle, floorAt as floor } from './physics.js';
 import { model, spawn, photoMaterial } from './assets.js';
 import { materialColor, positionWorld, vec2, vec3, vec4 } from 'three/tsl';
 import { vnoise } from './tsl.js';
-import { toWorld, PLACES, POND, KHAAL, CANAL, WORLD, houses, trees, props, parked, poleLines } from './layout.js';
+import { toWorld, PLACES, POND, KHAAL, CANAL, WORLD, houses, trees, props, parked, poleLines, extras } from './layout.js';
 
 /** Pavimento: terreno più tutto ciò su cui si può salire. */
 export const floorAt = (x, z, y = 0) => floor(x, z, y, heightAt(x, z));
@@ -40,28 +40,38 @@ function vary(m) {
   m.colorNode = (m.colorNode ?? materialColor).mul(vec4(vec3(n.mul(0.26).add(0.87)), 1)); m.needsUpdate = true;
 }
 
+/* Da lontano (oltre NEAR dal centro della zona) un edificio diventa la sua scatola, appena più piccola così da vicino sparisce dentro il modello vero.
+   Una sola mesh per zona e un solo materiale, di un colore spento: nella foschia una scatola chiara al sole risaltava troppo. */
+const NEAR = 360, CELL = 96, farMat = new THREE.MeshStandardMaterial({ color: 0x6f675d, roughness: 0.95 }), BOX = new THREE.Box3(), V = new THREE.Vector3(), SHRINK = new THREE.Vector3(0.97, 0.98, 0.97);
+function farBoxes(list) {
+  const geos = list.map(({ box }) => { const g = new THREE.BoxGeometry(1, 1, 1); box.getSize(V).multiply(SHRINK); g.scale(V.x, V.y, V.z); box.getCenter(V); return g.translate(V.x, V.y - 0.01, V.z); });
+  const m = new THREE.Mesh(mergeGeometries(geos), farMat); m.receiveShadow = true; return m;
+}
 function bake(scene, roots) {
-  const cells = new Map();
+  const cells = new Map(), zones = new Map(), zone = k => { if (!zones.has(k)) { const [i, j] = k.split(',').map(Number); zones.set(k, { x: (i + 0.5) * CELL, z: (j + 0.5) * CELL, near: [], boxes: [], far: null }); } return zones.get(k); };
   for (const root of roots) {
-    root.updateMatrixWorld(true); const cell = `${Math.floor(root.position.x / 96)},${Math.floor(root.position.z / 96)}`;
+    root.updateMatrixWorld(true); const cell = `${Math.floor(root.position.x / CELL)},${Math.floor(root.position.z / CELL)}`;
+    if (root.userData.far) zone(cell).boxes.push({ box: BOX.setFromObject(root).clone() });
     root.traverse(o => {
       if (!o.isMesh) return; const k = `${cell}|${o.material.uuid}`, g = new THREE.BufferGeometry(), src = o.geometry, n = src.attributes.position.count;
       for (const a of ['position', 'normal', 'uv']) g.setAttribute(a, src.attributes[a]?.clone() ?? new THREE.BufferAttribute(new Float32Array(n * 2), 2));
       if (o.material.vertexColors) { const c = src.attributes.color, d = new Float32Array(n * 4).fill(1); if (c) for (let i = 0; i < n; i++) { d[i * 4] = c.getX(i); d[i * 4 + 1] = c.getY(i); d[i * 4 + 2] = c.getZ(i); if (c.itemSize > 3) d[i * 4 + 3] = c.getW(i); } g.setAttribute('color', new THREE.BufferAttribute(d, 4)); }
       g.setIndex(src.index ? [...src.index.array] : Array.from({ length: n }, (_, i) => i)); g.applyMatrix4(o.matrixWorld);
-      if (!cells.has(k)) cells.set(k, { material: o.material, list: [] }); cells.get(k).list.push(g);
+      if (!cells.has(k)) cells.set(k, { material: o.material, list: [], cell }); cells.get(k).list.push(g);
     });
     scene.remove(root);
   }
-  for (const { material, list } of cells.values()) { vary(material); const m = new THREE.Mesh(mergeGeometries(list), material); m.receiveShadow = true; m.castShadow = !/^(grime|crack)/.test(material.name); m.matrixAutoUpdate = false; scene.add(m); }
+  for (const { material, list, cell } of cells.values()) { vary(material); const m = new THREE.Mesh(mergeGeometries(list), material); m.receiveShadow = true; m.castShadow = !/^(grime|crack)/.test(material.name); m.matrixAutoUpdate = false; scene.add(m); zone(cell).near.push(m); }
+  for (const z of zones.values()) if (z.boxes.length) { z.far = farBoxes(z.boxes); z.far.visible = false; scene.add(z.far); z.boxes = null; }
+  return [...zones.values()];
 }
 
 export function createVillage(scene, colliders, camera) {
   const animated = [], still = [];
   const put = (name, place, tint) => {
     const o = spawn(name); o.position.set(place.x, 0, place.z); o.rotation.y = (place.rot ?? 0) * Math.PI / 2;
-    tinted(o, tint);
-    scene.add(o); if (name !== 'nishan_sahib') still.push(o);
+    tinted(o, tint); o.userData.far = true;
+    scene.add(o); if (place !== PLACES.nishan) still.push(o);   // la Nishan Sahib del pind ha la bandiera che sventola
     for (const c of colliders[name] ?? []) {
       const p = toWorld(place, c.x, c.z), odd = (place.rot ?? 0) & 1;
       addBox(p.x, p.z, odd ? c.d : c.w, odd ? c.w : c.d, c.h ?? 3);
@@ -71,6 +81,7 @@ export function createVillage(scene, colliders, camera) {
   for (const h of houses) put(h.kind, h, h.tint);
   put('player_haveli', PLACES.haveli); put('motor_kotha', PLACES.motor); put('gurdwara', PLACES.gurdwara); put('langar', PLACES.langar); put('shop', PLACES.shop);
   put('water_tower', PLACES.tower); put('mandi_shed', PLACES.mandi); put('sath_platform', PLACES.sath);
+  for (const [name, place] of extras) put(name, place);
   const tubewell = put('tubewell', PLACES.tubewell);
   const nishan = put('nishan_sahib', PLACES.nishan);
   const flag = nishan.getObjectByName('flag');
@@ -125,7 +136,7 @@ export function createVillage(scene, colliders, camera) {
   pond.rotation.x = -Math.PI / 2; pond.scale.set(POND.rx * 1.08, POND.rz * 1.08, 1); pond.position.set(POND.x, -0.32, POND.z); scene.add(pond);
 
   // Nehr: acqua che scorre verso sud.
-  const nehr = new THREE.Mesh(new THREE.PlaneGeometry(CANAL.w + 1.2, WORLD).rotateX(-Math.PI / 2), water(0x4a5636, [2, 150])); nehr.position.set(CANAL.x, -0.55, 0); nehr.material.normalScale.set(0.25, 0.25); scene.add(nehr); const nehrMap = animated.pop();
+  const nehr = new THREE.Mesh(new THREE.PlaneGeometry(CANAL.w + 1.2, WORLD).rotateX(-Math.PI / 2), water(0x4a5636, [2, WORLD / 4.27])); nehr.position.set(CANAL.x, -0.55, 0); nehr.material.normalScale.set(0.25, 0.25); scene.add(nehr); const nehrMap = animated.pop();
 
   tubewell.updateMatrixWorld(true);
   const level = tubewell.getObjectByName('water_level')?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3(PLACES.tubewell.x, 0.85, PLACES.tubewell.z);
@@ -144,7 +155,7 @@ export function createVillage(scene, colliders, camera) {
   const lamps = new Set();
   const findLamps = root => root.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) if (/lamp_glow|headlight/.test(m.name)) { m.emissive.set(m.name.startsWith('lamp') ? (m.color.r + m.color.g + m.color.b > 0.3 ? m.color : 0xffb45a) : 0xfff0cc); lamps.add(m); } }); findLamps(scene);
 
-  bake(scene, still);
+  const zones = bake(scene, still);
 
   let on = false, amp = 0;
   return {
@@ -152,6 +163,8 @@ export function createVillage(scene, colliders, camera) {
     setPump(v) { on = v; },
     setKhaal(v) { khaal.visible = v; },
     update(dt, t, rain, light) {
+      const c = camera.position;   // zone vicine con i modelli veri, lontane con le scatole (un centinaio di zone: pochi conti)
+      for (const z of zones) { const d = Math.hypot(c.x - z.x, c.z - z.z); for (const m of z.near) m.visible = d < NEAR; if (z.far) z.far.visible = d > NEAR - 30; }
       pond.visible = Math.hypot(camera.position.x - POND.x, camera.position.z - POND.z) < 125; pond.sunColor.value.setScalar(light); pond.distortionScale.value = 1.6 + 2.5 * sky.uWind.value + 3 * rain;
       animated.forEach((x, i) => { x.offset.x += dt * (i === 2 ? 1.6 : i === 1 ? (on ? 0.35 : 0.02) : on ? 0.25 : 0.012); x.offset.y += dt * 0.015; });
       nehrMap.offset.y += dt * 0.35;

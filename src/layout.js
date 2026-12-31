@@ -1,7 +1,7 @@
 // Pianta del pind (metri, x = est, z = sud). Solo dati e funzioni pure.
 import { FIELD } from './farm.js';
 
-export const WORLD = 640, LIMIT = 300;
+export const WORLD = 1160, LIMIT = 555;                         // il pind vecchio sta al centro: prima il mondo era 640 m e il limite 300
 export const POND = { x: 58, z: -104, rx: 21, rz: 15 };
 export const CANAL = { x: -208, w: 6, bridge: -5 };                 // nehr nord-sud, si passa solo sul ponte
 export const KHAAL = { x0: 88.2, x1: 121, z: 26.6 };           // canaletta tra tubewell e campo
@@ -21,7 +21,8 @@ export function toWorld(place, lx, lz) {
   return { x: place.x + x, z: place.z + z };
 }
 
-const rnd = (s => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0) >>> 0) / 4294967296)(20261228);
+const seeded = seed => (s => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0) >>> 0) / 4294967296)(seed);
+let rnd = seeded(20261228);   // la parte nuova (in fondo) usa un altro seme: il pind vecchio resta identico
 
 /* ---- Campi: griglia di killa (60 x 67 m) attorno all'abitato ---- */
 // Le rotazioni sono quelle vere: patata → mais primaverile, cavolfiore → girasole.
@@ -49,19 +50,6 @@ export const OPEN = [[-84, 66], [-146, -143], [146, -74], [-270, -5]];
   fields.push({ x0: 124, x1: 144.8, z0: -3.8, z1: 64.8, crop: CROPS.mustard }, { x0: 91, x1: 121, z0: 55.5, z1: 64.8, crop: CROPS.fodder },
     { x0: 91, x1: 121, z0: -3.8, z1: 12, crop: CROPS.wheat });
 }
-// Griglia di ricerca da 1 m: 0 = niente, n = campo n-1.
-const grid = new Uint8Array(WORLD * WORLD);
-fields.forEach((f, n) => {
-  for (let z = Math.ceil(f.z0); z < f.z1; z++) for (let x = Math.ceil(f.x0); x < f.x1; x++) {
-    const i = x + WORLD / 2, j = z + WORLD / 2;
-    if (i >= 0 && j >= 0 && i < WORLD && j < WORLD) grid[j * WORLD + i] = n + 1;
-  }
-});
-export function fieldAt(x, z) {
-  const i = Math.floor(x + WORLD / 2), j = Math.floor(z + WORLD / 2);
-  return i < 0 || j < 0 || i >= WORLD || j >= WORLD ? null : fields[grid[j * WORLD + i] - 1] ?? null;
-}
-
 /* ---- Luoghi da scoprire: modello (se da costruire), posizione, nome, curiosità ---- */
 export const spots = [
   { id: 'sath', x: 0, z: 0, r: 12, name: ['The Sath', 'ਸੱਥ'], note: ['Elders meet under the bohar to play cards and settle the whole world’s problems.', 'ਬੋਹੜ ਹੇਠ ਬਜ਼ੁਰਗ ਤਾਸ਼ ਖੇਡਦੇ ਤੇ ਸਾਰੀ ਦੁਨੀਆ ਦੇ ਮਸਲੇ ਨਿਬੇੜਦੇ ਨੇ।'] },
@@ -110,12 +98,12 @@ export const DIM = { house_a: [10, 8], house_b: [12, 9], house_c: [8, 6], house_
 const MIX = ['house_a', 'house_b', 'house_c', 'house_d', 'house_e', 'house_f', 'house_g', 'house_a', 'house_e', 'house_g', 'house_b', 'house_h'];
 const PASTEL = ['#e9d9b8', '#cfe0d2', '#e6bfae', '#b9d3dc', '#f0e2c0', '#d9c7dd', '#ead0a0', '#dfe5e0'];
 export const houses = [], walls = [];
-function row(axis, line, from, to, side) {
+function row(axis, line, from, to, side, mix = MIX) {
   // axis 'x': la fila corre lungo x a z = line; side = verso in cui stanno le case. Il fronte guarda il gali.
   let p = from;
   const rot = axis === 'x' ? (side < 0 ? 0 : 2) : (side < 0 ? 1 : 3);
   while (p < to - 4) {
-    const gap = 1 + rnd() * 3.5, kind = MIX[Math.floor(rnd() * MIX.length)];
+    const gap = 1 + rnd() * 3.5, kind = mix[Math.floor(rnd() * mix.length)];
     const [w, d] = DIM[kind];
     if (p + gap + w > to) { wall(p, to); break; }
     wall(p, p + gap);
@@ -215,3 +203,123 @@ export const poleLines = [
 for (let z = 60; z < 330; z += 38) poleLines[0].push([9.4, z]);
 for (let x = -70; x <= 82; x += 38) poleLines[1].push([x, -69.6]);
 poleLines.push([[72, 62], [72, 24], [72, -12], [72, -46]], [[72, 24], [80.4, 13.4]], [[3, 60], [3, 21], [-3, -13], [-3, -46]]);
+
+/* ---- Il pind cresce: un anello nuovo attorno a quello vecchio (che resta com'era, stessi semi) ----
+   Basti a nord, Nawan Pind a nord-est, l'adda con il bazaar sulla pakki sarak a sud, dere tra i campi, kacche raah che chiudono il giro. */
+rnd = seeded(20261231);
+export const SETTLEMENTS = [
+  { id: 'basti', x0: -146, x1: -7, z0: -488, z1: -350 }, { id: 'nawan', x0: 332, x1: 456, z0: -488, z1: -350 }, { id: 'adda', x0: -84, x1: 84, z0: 419, z1: 557 },
+];
+const DERAS = [[-456, -212], [-456, 212], [394, 143], [332, 419], [-394, -488], [146, 350]];
+const newRoads = [
+  { pts: [[0, 340], [0, 578]], w: 6, kind: 'asphalt' },
+  { pts: [[330, -5], [578, -5]], w: 2.4, kind: 'dirt' }, { pts: [[-578, -5], [-330, -5]], w: 3.4, kind: 'dirt' },
+  { pts: [[394, -5], [394, -350]], w: 2.4, kind: 'dirt' }, { pts: [[394, -5], [394, 557]], w: 2.4, kind: 'dirt' }, { pts: [[-84, -350], [394, -350]], w: 2.4, kind: 'dirt' },
+  { pts: [[-84, -74], [-84, -350]], w: 2.4, kind: 'dirt' }, { pts: [[-394, -557], [-394, 557]], w: 2.4, kind: 'dirt' },
+  { pts: [[3, 350], [394, 350]], w: 2.4, kind: 'dirt' }, { pts: [[-202, 350], [-3, 350]], w: 2.4, kind: 'dirt' }, { pts: [[84, 338], [84, 350]], w: 2, kind: 'dirt' }, { pts: [[-84, 338], [-84, 350]], w: 2, kind: 'dirt' },
+];
+roads.push(...newRoads);
+// Le vecchie piante che ora starebbero su una strada nuova se ne vanno (pochi alberi di bordo campo lungo i nuovi kacche raah).
+for (let i = trees.length; i--;) { const t = trees[i]; if (newRoads.some(r => r.pts.some((p, k) => k && toSeg(t.x, t.z, r.pts[k - 1], p) < r.w / 2 + 0.5))) trees.splice(i, 1); }
+for (let i = farTrees.length; i--;) if (Math.max(Math.abs(farTrees[i].x), Math.abs(farTrees[i].z)) < 600) farTrees.splice(i, 1);
+
+/* Paesi: due gali a croce, case su tutti e due i lati; in un angolo la sath con il bohar, in un altro la tankī o una bottega. */
+const KACHA = ['house_d', 'house_a', 'house_c', 'house_d', 'house_e', 'house_b', 'house_c', 'house_h'], BAZAAR = ['house_g', 'house_g', 'house_e', 'house_g', 'house_f', 'house_g', 'house_b'], DERA = ['house_h', 'house_d', 'house_h', 'house_a', 'house_d'];
+export const extras = [];
+const houses0 = houses.length, walls0 = walls.length;
+function chowk(cx, cz, ax, az, mix, skip = []) {
+  roads.push({ pts: [[cx, cz - az - 2], [cx, cz + az + 2]], w: 4.4, kind: 'brick' }, { pts: [[cx - ax - 2, cz], [cx + ax + 2, cz]], w: 3.2, kind: 'brick' });
+  const A = 16;
+  for (const s of [-1, 1]) {
+    row('z', cx + s * 2.9, cz - az, cz - A, s, mix); row('z', cx + s * 2.9, cz + A, cz + az, s, mix);
+    for (const [a, b] of [[cx - ax, cx - A], [cx + A, cx + ax]]) if (!skip.some(([k, x0, x1]) => k === s && x0 === a)) row('x', cz + s * 2, a, b, s, mix);
+  }
+}
+// Nawan Pind: il gurdwara del paese guarda la gali di levante.
+chowk(394, -419, 58, 65, MIX, [[-1, 410, 452]]); row('x', -421, 410, 426, -1);
+extras.push(['gurdwara', { x: 438, z: -434, rot: 0 }], ['nishan_sahib', { x: 448.8, z: -423.6, rot: 0 }], ['sath_platform', { x: 403, z: -410, rot: 0 }], ['water_tower', { x: 385, z: -428, rot: 0 }], ['shop', { x: 386, z: -410, rot: 1 }]);
+trees.push({ kind: 'bohar', x: 403, z: -410, s: 0.9, r: 1.1 });
+// Basti a nord: il kaccha raah di ponente diventa la sua gali.
+chowk(-84, -419, 56, 65, KACHA);
+extras.push(['sath_platform', { x: -75, z: -428, rot: 0 }], ['shop', { x: -93, z: -410, rot: 1 }]);
+trees.push({ kind: 'bohar', x: -75, z: -428, s: 0.85, r: 1.1 });
+// Adda: botteghe lungo la pakki sarak, una gali di traverso e due gali dietro.
+roads.push({ pts: [[-82, 488], [82, 488]], w: 3.2, kind: 'brick' }, { pts: [[44, 421], [44, 555]], w: 3.2, kind: 'brick' }, { pts: [[-44, 421], [-44, 555]], w: 3.2, kind: 'brick' });
+for (const s of [-1, 1]) for (const [a, b] of [[421, 484], [492, 555]]) { row('z', s * 3.6, a, b, s, BAZAAR); row('z', s * 46, a, b, s); }
+// Dere: tre o quattro case lungo il raah, con il cortile verso i campi.
+row('z', -396, -205, -160, -1, DERA); row('z', -396, 220, 262, -1, DERA); row('z', 396.2, 150, 192, 1, DERA); row('z', 391.8, 425, 466, -1, DERA); row('z', -391.8, -480, -440, 1, DERA); row('x', 352, 152, 194, 1, DERA);
+
+/* Campi nuovi: stessa griglia di killa, fino al bordo del mondo. Le strade nuove corrono sui confini. */
+{
+  const xs = [-580, -518, -456, -394, -332, -270, -208, -146, -84, -7, 7, 84, 146, 208, 270, 332, 394, 456, 518, 580];
+  const zs = [-557, -488, -419, -350, -281, -212, -143, -74, -5, 66, 143, 212, 281, 350, 419, 488, 557];
+  const inS = (x0, z0) => SETTLEMENTS.some(s => x0 >= s.x0 && x0 < s.x1 && z0 >= s.z0 && z0 < s.z1);
+  for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
+    const [x0, x1, z0, z1] = [xs[i], xs[i + 1], zs[j], zs[j + 1]];
+    if (x0 >= -332 && x1 <= 332 && z0 >= -350 && z1 <= 350) continue;    // il vecchio anello
+    if ((x0 === -7 && z0 >= 350) || inS(x0, z0) || DERAS.some(([a, b]) => a === x0 && b === z0)) continue;
+    const r = rnd();
+    const crop = r < 0.34 ? CROPS.wheat : r < 0.46 ? CROPS.mustard : r < 0.57 ? CROPS.fodder : r < 0.75 ? CROPS.ganna : r < 0.88 ? CROPS.aloo : r < 0.94 ? CROPS.gobhi : r < 0.97 ? CROPS.genda : CROPS.orchard;
+    fields.push({ x0: x0 + (x0 === CANAL.x ? 7 : 1.2), x1: x1 - (x1 === CANAL.x ? 7 : 1.2), z0: z0 + 1.2, z1: z1 - 1.2, crop });
+  }
+}
+const fields0 = fields.findIndex(f => f.x0 < -333 || f.x1 > 333 || f.z0 < -351 || f.z1 > 351);
+
+/* Alberi e verde della parte nuova */
+for (let z = 352; z < 576; z += 9) if (z < 414 || z > 560) { tree('safeda', -6 + rnd(), z + rnd() * 3); tree('safeda', 6 - rnd(), z + 4 + rnd() * 3); }
+for (const f of fields.slice(fields0)) {
+  const n = 1 + Math.floor(rnd() * 3), kind = ['kikkar', 'tahli', 'kikkar', 'neem'][Math.floor(rnd() * 4)];
+  for (let i = 0; i < n; i++) tree(kind, f.x0 - 0.6, f.z0 + rnd() * (f.z1 - f.z0));
+  if (rnd() < 0.18) for (let x = f.x0; x < f.x1; x += 5) tree('safeda', x + rnd(), f.z0 - 0.5);
+  if (f.crop === CROPS.orchard) for (let x = f.x0 + 3; x < f.x1 - 2; x += 5.2) for (let z = f.z0 + 3; z < f.z1 - 2; z += 5.2) plant('kinnow', x + rnd() * 0.5, z + rnd() * 0.5, rnd() * 6, 0.85 + rnd() * 0.3, 0.3);
+}
+for (let i = 0; i < 9; i++) tree('tahli', -204.5 + rnd(), -540 + i * 60 + rnd() * 20);   // sulla riva della nehr a nord
+const offExtras = (x, z, m) => extras.every(([n, p]) => Math.abs(x - p.x) > (n === 'gurdwara' ? 11 : 5) + m || Math.abs(z - p.z) > (n === 'gurdwara' ? 11 : 5) + m);
+const yards = [...SETTLEMENTS, ...DERAS.map(([x0, z0]) => ({ x0, x1: x0 + 62, z0, z1: z0 + 69, dera: true }))];
+for (const s of yards) {
+  const w = s.x1 - s.x0, d = s.z1 - s.z0, at = () => [s.x0 + 2 + rnd() * (w - 4), s.z0 + 2 + rnd() * (d - 4)];
+  for (let i = 0, n = 0; i < 900 && n < (s.dera ? 7 : 26); i++) {
+    const [x, z] = at(); if (!offRoad(x, z, 1.6) || !offBuildings(x, z, 1.7) || !offExtras(x, z, 1) || trees.some(t => t.r && Math.hypot(t.x - x, t.z - z) < 4.2)) continue;
+    plant(['neem', 'amrood', 'kela', 'tahli', 'amrood', 'kinnow', 'neem', 'kela', 'safeda'][Math.floor(rnd() * 9)], x, z, rnd() * 6.28, 0.7 + rnd() * 0.35, 0.3); n++;
+  }
+  for (let i = 0, n = 0; i < 900 && n < (s.dera ? 12 : 50); i++) { const [x, z] = at(); if (offRoad(x, z, 0.7) && offBuildings(x, z, 0.6) && offExtras(x, z, 0.5)) { plant('shrub', x, z, rnd() * 6.28, 0.5 + rnd() * 0.7); n++; } }
+}
+for (const h of houses.slice(houses0)) {
+  const [w, d] = DIM[h.kind], out = (lx, lz) => [[lx, lz], [lz, -lx], [-lx, -lz], [-lz, lx]][h.rot];
+  for (const k of [-1, 1]) { if (rnd() < 0.3) continue; const [x, z] = out(k * (w / 2 - 0.7), d / 2 + 0.3); plant(rnd() < 0.35 ? 'tulsi_pot' : 'flower_pot', h.x + x, h.z + z, rnd() * 6, 0.9 + rnd() * 0.3); }
+}
+for (const w of walls.slice(walls0)) if (w.len > 1.6 && rnd() < 0.5) { const a = w.rot ? -w.side * Math.PI / 2 : w.side < 0 ? 0 : Math.PI; plant(rnd() < 0.7 ? 'bougainvillea' : 'bel', w.x + Math.sin(a) * 0.14, w.z + Math.cos(a) * 0.14, a, 0.8 + rnd() * 0.3); }
+for (let i = 0; i < 700; i++) {                                 // orizzonte alberato oltre il nuovo bordo
+  const a = rnd() * 6.283, d = 610 + rnd() ** 0.7 * 760;
+  farTrees.push({ kind: ['safeda', 'tahli', 'neem', 'kikkar', 'safeda'][Math.floor(rnd() * 5)], x: Math.cos(a) * d, z: Math.sin(a) * d, s: 0.9 + rnd() * 0.6, a: rnd() * 6.28 });
+}
+
+/* Luoghi nuovi, pali, terre in vendita, animali */
+spots.push(
+  { id: 'nawan', x: 403, z: -410, r: 16, name: ['Nawan Pind', 'ਨਵਾਂ ਪਿੰਡ'], note: ['The neighbouring village. Every family here has a relative in yours.', 'ਗੁਆਂਢੀ ਪਿੰਡ। ਇੱਥੇ ਹਰ ਟੱਬਰ ਦਾ ਕੋਈ ਨਾ ਕੋਈ ਤੁਹਾਡੇ ਪਿੰਡ ਵਿੱਚ ਹੈ।'] },
+  { id: 'basti', x: -75, z: -428, r: 16, name: ['The north basti', 'ਉੱਤਰ ਵਾਲੀ ਬਸਤੀ'], note: ['A newer mohalla among the fields: brick lanes, buffalo sheds and loud cricket matches.', 'ਖੇਤਾਂ ਵਿਚਕਾਰ ਨਵਾਂ ਮੁਹੱਲਾ: ਇੱਟਾਂ ਦੀਆਂ ਗਲੀਆਂ, ਮੱਝਾਂ ਦੇ ਵਾੜੇ ਤੇ ਕ੍ਰਿਕਟ ਦਾ ਰੌਲਾ।'] },
+  { id: 'adda', x: 0, z: 488, r: 16, name: ['The Adda bazaar', 'ਅੱਡਾ ਬਾਜ਼ਾਰ'], note: ['Shops on both sides of the pakki sarak: tyres, sweets, seeds and phone recharge.', 'ਪੱਕੀ ਸੜਕ ਦੇ ਦੋਵੇਂ ਪਾਸੇ ਦੁਕਾਨਾਂ: ਟਾਇਰ, ਮਠਿਆਈ, ਬੀਜ ਤੇ ਫ਼ੋਨ ਰੀਚਾਰਜ।'] },
+  { id: 'dera', x: -400, z: -182, r: 14, name: ['Dera across the nehr', 'ਨਹਿਰੋਂ ਪਾਰ ਦਾ ਡੇਰਾ'], note: ['Families who moved out to their fields. Quiet nights and barking dogs.', 'ਖੇਤਾਂ ਵਿੱਚ ਜਾ ਵੱਸੇ ਟੱਬਰ। ਸ਼ਾਂਤ ਰਾਤਾਂ ਤੇ ਭੌਂਕਦੇ ਕੁੱਤੇ।'] },
+);
+poleLines[0].push([9.4, 364], [9.4, 402]);
+poleLines.push(Array.from({ length: 9 }, (_, i) => [397.6, -30 - i * 40]), Array.from({ length: 7 }, (_, i) => [-81.4, -100 - i * 40]));
+plots.push(...[[425, -40, 396.6, -40], [362, 30, 391.6, 30]].map(([x, z, bx, bz], k) => { const f = near(x, z), area = (f.x1 - f.x0) * (f.z1 - f.z0); return { id: plots.length + k, field: f, board: { x: bx, z: bz }, area, price: Math.round(area * 60 / 1000) * 1000 }; }));
+export const animals = [
+  ['buffalo', 418, 162, 1], ['cow', 418, 172, 2.2], ['dog', 401, 196, 0.4], ['buffalo', -418, -180, 2], ['goat', -420, -192, 0], ['goat', -422, -189, 1.4],
+  ['dog', 394, -396, 3], ['rooster', 403, -427, 1], ['goat', -75, -440, 2], ['goat', -73, -441, 0.3], ['dog', -84, -396, 1], ['dog', 20, 489, 2],
+  ['egret', -204, -300, 1], ['egret', -204, -420, 2], ['peacock', -380, 300, 1], ['peacock', 470, -200, 2], ['buffalo', -414, 238, 1], ['cow', 160, 356, 0.5],
+];
+
+// Griglia di ricerca da 1 m: 0 = niente, n = campo n-1.
+const grid = new Uint16Array(WORLD * WORLD);
+fields.forEach((f, n) => {
+  for (let z = Math.ceil(f.z0); z < f.z1; z++) for (let x = Math.ceil(f.x0); x < f.x1; x++) {
+    const i = x + WORLD / 2, j = z + WORLD / 2;
+    if (i >= 0 && j >= 0 && i < WORLD && j < WORLD) grid[j * WORLD + i] = n + 1;
+  }
+});
+export function fieldAt(x, z) {
+  const i = Math.floor(x + WORLD / 2), j = Math.floor(z + WORLD / 2);
+  return i < 0 || j < 0 || i >= WORLD || j >= WORLD ? null : fields[grid[j * WORLD + i] - 1] ?? null;
+}
+

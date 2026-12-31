@@ -6,7 +6,7 @@ import { roads } from './layout.js';
 
 /*  Traffico vero di campagna: poco nel pind, di più tra i campi e sulla pakki sarak. Si tiene la sinistra e la phirni si gira
     in senso orario come una rotonda: tutte svolte a sinistra, nessun incrocio frontale. Sui kacche raah passa un verso alla volta. */
-export const MAX = 12, IN_PIND = 2, HIDE = 118;                       // mezzi attivi, mezzi nei gali, distanza a cui possono apparire e sparire
+export const MAX = 14, IN_PIND = 2, HIDE = 118;                       // mezzi attivi, mezzi nei gali, distanza a cui possono apparire e sparire
 const HITCH = 1.72, AXLE = 2.9, BED = 4.6, BRAKE = 1.8, GAP = 2.5;    // gancio, asse e lunghezza della tralli (tractor.js), frenata m/s², distanza da fermi
 
 /* Mezzi: modello, semilarghezza, davanti e dietro l'origine, velocità su asfalto (m/s), clip di chi guida, giri che fa. */
@@ -35,7 +35,7 @@ export const target = h => Math.round(MAX * density(h));
 export const weight = (type, season) => ({ ganna: [3, 7, 1], grain: [0.6, 0.2, 7], tractor: [2, 1, 2], bus: [1.4, 1.4, 1.4], truck: [1, 1.2, 2] }[type]?.[season] ?? { motorcycle: 2, cycle: 1.6 }[type] ?? 1);
 
 /* ---- Percorsi: vertici sull'asse stradale, spostati a sinistra, arrotondati e campionati ogni metro ---- */
-const S = [0, 336], E = [326, -5], W = [-326, -5], T = [0, 66], RE = [76, -5], RW = [-76, 6], ring = roads[0].pts;
+const S = [0, 574], E = [574, -5], W = [-574, -5], T = [0, 66], RE = [76, -5], RW = [-76, 6], ring = roads[0].pts;
 const nearest = p => ring.reduce((b, q, i) => Math.hypot(q[0] - p[0], q[1] - p[1]) < Math.hypot(ring[b][0] - p[0], ring[b][1] - p[1]) ? i : b, 0);
 /** Tratto di phirni in senso orario da p a q, senza i punti vicini agli incroci. Ogni vertice: [x, z, scarto a sinistra, larghezza, fondo] del tratto che ci arriva. */
 function arc(p, q) {
@@ -175,7 +175,7 @@ export class Traffic {
     v.honk = false; v.beep -= dt; if (v.by && v.v < 0.3 && !queue && !v.held && (!mate || Math.cos(v.by.a - v.a) < 0.3 || v.by.held)) { v.wait += dt; if (!mate && v.wait > 1.2 && v.beep < 0) { v.honk = true; v.beep = 7; } if (v.wait > (mate ? 7 : 3.5)) { v.wait -= 1; this.dodge(v); } } else v.wait = 0;
     const side = v.offT - v.off, step = side && !this.beside(v, side) ? Math.max(-0.65 * v.v * dt, Math.min(0.65 * v.v * dt, side)) : 0; v.off += step; v.slip += ((v.v > 0.1 ? Math.atan(step / (v.v * dt)) * 0.6 : v.slip) - v.slip) * Math.min(1, dt * 3);
     const { x, z } = v.pos, { s, ta } = v; v.s += v.v * dt; this.place(v, v.v * dt);
-    if (v.v > 0 && this.touches(v, v.pos.x - x, v.pos.z - z)) { v.s = s; v.off -= step; v.ta = ta; v.v = 0; this.place(v, 0); } v.lean += (Math.atan(v.turn / dt * v.v / 9.8) - v.lean) * Math.min(1, dt * 5);
+    if (v.v > 0 && this.touches(v, v.pos.x - x, v.pos.z - z)) { v.s = s; v.off -= step; v.ta = ta; v.v = 0; this.place(v, 0); } v.lean += (Math.atan(v.turn / dt * v.v / 9.8) - v.lean) * Math.min(1, dt * 5);   // TODO(merge): use leanFor(v, v.turn / dt) from bike.js (capped lean)
     v.still = v.v < 0.05 ? v.still + dt : 0; if (v.still > 60 && !v.held && !queue && this.hidden(v.pos.x, v.pos.z, me)) this.drop(v);
   }
   /** me: { x, z, dx, dz } posizione del giocatore e sguardo. */
@@ -215,9 +215,10 @@ export class TrafficView extends Traffic {
       g.root.position.set(p.x, 0, p.z); g.root.rotation.set(0, v.a, v.T.hw < 0.5 ? -v.lean : 0); if (g.tr) { g.tr.position.x = v.tx; g.tr.position.z = v.tz; g.tr.rotation.y = v.ta; }
       if (g.lo) { const far = d > LOD; g.lo.visible = far; g.hi.visible = !far; }
       if (d < 70) for (const { w, r } of g.wheels) w.rotation.x += roll / r;
+      // TODO(merge): replace getWorldPosition/pos.y/quaternion below with seatRider(g.driver, g.seat, g.root, SEAT_DROP) from bike.js
       if (g.driver && d < 90) { g.root.updateMatrixWorld(true); g.seat.getWorldPosition(g.driver.pos); g.driver.pos.y -= SEAT_DROP; g.driver.root.quaternion.copy(g.root.quaternion); g.driver.speed(v.T.clip === 'pedal_cycle' ? v.v / 3.5 : 1); g.driver.updateAt(dt, d); }
-      if (v.honk && d < 35) this.audio?.horn();
+      if (v.honk && d < 35) this.audio?.horn(v.kind, v.pos);
     }
-    this.audio?.engineAt?.(best?.kind ?? '', best ? bd : 999, best?.v ?? 0);
+    this.audio?.vehicles?.(this.list);
   }
 }

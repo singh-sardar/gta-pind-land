@@ -10,7 +10,7 @@ import { splitGrid } from './meshlets.js';
 import { SETTLE, soilStamps, stampTill } from './soil.js';
 
 const LAYERS = [['sparse_grass', 2], ['brown_mud_dry', 2.2], ['worn_brick_floor', 2], ['farm_soil', 2.4], ['road_damaged_clean', 4], ['raked_dirt', 2.4], ['grass_path_2', 2]];
-const RES = 2048, PX = RES / WORLD;
+const RES = 3072, PX = RES / WORLD;   // ~38 cm per texel sul mondo da 1160 m
 const RW = 512, RC = 0.25, RSNAP = 32;   // solchi delle ruote e impronte: finestra di 128 m attorno alla camera, 25 cm per texel
 
 export function heightAt(x, z) {
@@ -162,11 +162,11 @@ export async function createGround(farm, uRain = uniform(0)) {
   out.normal = vec3(0, 0, 1).toVar('gNormal'); out.rough = float(1).toVar('gRough'); out.shine = float(0).toVar('gShine');
   mat.colorNode = ground(); mat.normalNode = out.normal; mat.roughnessNode = out.rough; mat.outputNode = vec4(output.rgb, out.shine.mul(-0.9).add(1));
   // Zona vicina con vertici fitti (stagno, canaletta), più una cornice piatta fino all'orizzonte.
-  const geo = new THREE.PlaneGeometry(WORLD, WORLD, 400, 400).rotateX(-Math.PI / 2);
+  const SEG = 725, geo = new THREE.PlaneGeometry(WORLD, WORLD, SEG, SEG).rotateX(-Math.PI / 2);   // vertici ogni 1.6 m
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) p.setY(i, heightAt(p.getX(i), p.getZ(i)));
   geo.computeVertexNormals();
-  const near = splitGrid(geo, 400, 16).map(g => { const m = new THREE.Mesh(g, mat); m.receiveShadow = true; return m; });   // pezzi da 40 m: fuori vista non si disegnano; quelli piatti uniti in uno
+  const near = splitGrid(geo, SEG, 29).map(g => { const m = new THREE.Mesh(g, mat); m.receiveShadow = true; return m; });   // pezzi da 40 m: fuori vista non si disegnano; quelli piatti uniti in uno
   const far = new THREE.Mesh(new THREE.RingGeometry(WORLD / 2, 2600, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), mat);
   const outer = new THREE.Shape([[-2600, -2600], [2600, -2600], [2600, 2600], [-2600, 2600]].map(q => new THREE.Vector2(...q)));
   const half = WORLD / 2; outer.holes.push(new THREE.Path([[-half, -half], [-half, half], [half, half], [half, -half]].map(q => new THREE.Vector2(...q))));
@@ -243,8 +243,8 @@ export function createCanopy() {
   const pos = [], nor = [], crop = [], idx = [];
   const all = [...fields];
   // Campi oltre il mondo esplorabile, fino alla foschia.
-  for (let x = -952; x < 950; x += 62) for (let z = -971; z < 950; z += 69) {
-    if (x + 62 > -334 && x < 334 && z + 69 > -352 && z < 352) continue;
+  for (let x = -1448; x < 1440; x += 62) for (let z = -1454; z < 1440; z += 69) {
+    if (x + 62 > -582 && x < 582 && z + 69 > -559 && z < 559) continue;
     const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
     all.push({ x0: x + 1.5, x1: x + 60.5, z0: z + 1.5, z1: z + 67.5, crop: h < 0.68 ? CROPS.wheat : h < 0.85 ? CROPS.mustard : CROPS.fodder });
   }
