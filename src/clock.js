@@ -1,9 +1,13 @@
 /*  L'orologio del pind: ore da 0 a 24. Un giorno dura circa 20 minuti, la notte scorre al doppio. */
+import { elevation } from './sky.js';
 const ease = (x, a, b) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
-/** Quanto è buio: 0 di giorno, 1 di notte. */
-export const darkness = h => Math.max(1 - ease(h, 5, 6.6), ease(h, 18, 19.8));
-/** Quanto il sole è basso: 1 all'alba e al tramonto, 0 nelle ore centrali. */
-export const lowSun = h => Math.max(1 - ease(h, 6, 9), ease(h, 15.5, 18.5));
+let season = 0;
+/** La stagione sposta alba e tramonto (declinazione del sole). */
+export const setSeason = s => { season = s; };
+/** Quanto è buio: 0 di giorno, 1 di notte, dall'altezza vera del sole (crepuscolo fino a -14°). */
+export const darkness = (h, s = season) => 1 - ease(elevation(h, s), -14, 4);
+/** Quanto il sole è basso: 1 all'alba, al tramonto e di notte, 0 sopra i 32°. */
+export const lowSun = (h, s = season) => 1 - ease(elevation(h, s), 0, 32);
 /** Avanza di `dt` secondi reali; ritorna i giorni passati (0 o 1). */
 export function advance(c, dt) { c.clock += dt / 60 * (darkness(c.clock) > 0.9 ? 2 : 1); if (c.clock < 24) return 0; c.clock -= 24; c.day++; return 1; }
 /** Ora mostrata, a passi di dieci minuti. */

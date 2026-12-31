@@ -102,7 +102,13 @@ export const audio = {
   moo() { if (!ctx) return; const t = ctx.currentTime, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t); o.frequency.linearRampToValueAtTime(140, t + 0.5); o.frequency.linearRampToValueAtTime(88, t + 1.5); f.type = 'bandpass'; f.frequency.setValueAtTime(280, t); f.frequency.linearRampToValueAtTime(620, t + 0.6); f.Q.value = 2.5; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.4, t + 0.3); g.gain.linearRampToValueAtTime(0.0001, t + 1.6); o.connect(f).connect(g).connect(master); o.start(t); o.stop(t + 1.7); },
   pluck(f, when, v = 0.16, out = N.fx) { const t = ctx.currentTime + when, o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o2.type = 'sawtooth'; o.frequency.value = f; o2.frequency.value = f * 2.003; const g2 = ctx.createGain(); g2.gain.value = 0.25; env(g, t, 0.003, v, 0.32); o.connect(g); o2.connect(g2).connect(g); g.connect(out); o.start(t); o2.start(t); o.stop(t + 0.5); o2.stop(t + 0.5); },
   dhol(when, bass, out = N.fx) { const t = ctx.currentTime + when, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(bass ? 105 : 290, t); o.frequency.exponentialRampToValueAtTime(bass ? 52 : 210, t + 0.12); env(g, t, 0.002, bass ? 0.5 : 0.16, bass ? 0.28 : 0.07); o.connect(g).connect(out); o.start(t); o.stop(t + 0.5); },
-  thunder(delay) { this.hit(90, 0.5, 0.9, 2.6, delay, 'lowpass'); this.hit(220, 0.4, 0.5, 1.1, delay + 0.12, 'lowpass'); this.hit(60, 0.5, 0.7, 2.8, delay + 0.7, 'lowpass'); },
+  /** Tuono a `dist` metri: più lontano è più cupo e lungo; sotto il chilometro prima lo schiocco secco. */
+  thunder(delay, dist = 2000) {
+    const k = Math.min(1, 900 / dist) ** 0.5, s = 1 + dist / 6000;   // il buffer di rumore dura 3 s: code lunghe a pezzi
+    if (dist < 1000) { this.hit(2200, 0.6, 0.7 * k, 0.25, delay, 'highpass'); this.hit(500, 0.5, 0.8 * k, 0.6, delay + 0.02, 'lowpass'); }
+    this.hit(90 / s, 0.5, 0.9 * k, 2.6, delay + 0.05, 'lowpass'); this.hit(220 / s, 0.4, 0.5 * k, 1.1 * s, delay + 0.17, 'lowpass'); this.hit(60, 0.5, 0.7 * k, 2.8, delay + 0.7 * s, 'lowpass');
+    if (s > 1.3) this.hit(70, 0.5, 0.45 * k, 2.8, delay + 2.2 * s, 'lowpass');
+  },
   /*  Musica originale a ritmo di bhangra, suonata da un sequencer: tumbi, dhol, basso, algoza. Si sente solo da telefono, mezzi e festa. */
   songs: [
     { name: ['Bhangal Beat', 'ਭੰਗਲ ਬੀਟ'], bpm: 100, root: 220, tumbi: [0, 0, 7, 5, 3, 5, 3, 0, 0, 0, 7, 10, 7, 5, 3, 5], bass: [0, , , 0, , , 5, , 3, , , 3, , 5, , ], dhol: 'B..tB.Bt.tBtB.tt', flute: null },
