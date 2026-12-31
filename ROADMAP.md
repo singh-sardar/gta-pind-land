@@ -6,6 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
+- [ ] Lighter, faster-loading models: compress the GLB files with gltf-transform (meshopt, quantize, prune), plus other asset-side speedups
 - [ ] WebGPU: move the renderer to three's WebGPURenderer (WebGL 2 fallback), shaders to TSL; then GPU culling and LOD per meshlet with compute
 
 ## To do
