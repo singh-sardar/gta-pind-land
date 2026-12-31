@@ -2,6 +2,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import { manager, loadModels, loadSky, spawn, has } from './assets.js';
 import { createGround, createCanopy } from './ground.js';
+import { Particles } from './particles.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
 import { GPUTimer, MeshBasicNodeMaterial, WebGPURenderer } from 'three/webgpu';
@@ -124,7 +125,7 @@ const axis = (a, b, c, d) => (keys.has(a) || keys.has(b) ? 1 : 0) - (keys.has(c)
 
 /* ---- Stato del gioco ---- */
 const g = {
-  save, dt: 0, farm: new Farm(save.cells, save.flat), khala: new Khala(), tracks: new Wear(), grazed: new Wear(), npc: {}, outage: 0, lassi: 1,
+  save, dt: 0, farm: new Farm(save.cells, save.flat), khala: new Khala(), tracks: new Wear(), grazed: new Wear(), ruts: new Wear(0.25), npc: {}, outage: 0, lassi: 1,
   fieldChanged() { ground.updateField(); crops.dirty = true; },
   persist() { Object.assign(save, { step: quests.i, cells: [...g.farm.cells], flat: [...g.farm.flat], health: g.health, at: mode === 'walk' ? [player.pos.x, player.pos.z] : save.at }); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { ui.toast(t(['Could not save: browser storage is full', 'ਸੇਵ ਨਹੀਂ ਹੋਇਆ: ਬ੍ਰਾਊਜ਼ਰ ਦੀ ਥਾਂ ਭਰ ਗਈ'])); } },
   cropsChanged(f) { canopy.recrop(f); crops.dirty = true; },
@@ -143,7 +144,7 @@ const g = {
   loadTrolley(v) { if (g.tractor.grain) g.tractor.grain.visible = v; },
   rani(mode) { g.cow.mode = mode; const p = mode === 'field' ? PLACES.mustard : mode === 'home' ? g.spots.shed : null; if (p) { g.cow.pos.set(p.x, 0, p.z); g.cow.obj.rotation.y = mode === 'home' ? g.spots.shedAngle : 1; } rope.visible = mode === 'lead'; },
 };
-let khalaView, weather, crowd, estate, wedding, ground, canopy, crops, forest, village, player, quests, glass, rope, mode = 'walk';
+let particles, khalaView, weather, crowd, estate, wedding, ground, canopy, crops, forest, village, player, quests, glass, rope, mode = 'walk';
 const skies = {};
 let moodId = 0, mood = null;
 const GREY = new THREE.Color(0.42, 0.45, 0.48), FOG_W = new THREE.Color(0.6, 0.63, 0.66), DUST = new THREE.Color(0.62, 0.45, 0.27), NIGHT = new THREE.Color(0.03, 0.03, 0.055), WARM = new THREE.Color(1, 0.62, 0.35), tmpC = new THREE.Color();
@@ -576,8 +577,16 @@ function walk(dt) {
     if (struck(player.current, job === 'sow' || job === 'feed' ? [clipsKnown[player.current]?.marks?.throw ?? 0.8] : job === 'till' || job === 'khala' ? [clipsKnown.dig?.marks?.strike ?? 0] : [clipsKnown.reap?.marks?.cut_1 ?? 0, clipsKnown.reap?.marks?.cut_2 ?? 0.75])) { if (job === 'feed') { g.things.scatter(inFist(fist('r'), 0.03), player.root.rotation.y); if (g.farm.spread(...ahead, 1.9)) audio.swish(); } else { if (job === 'sow') g.things.scatter(inFist(fist('r'), 0.03), player.root.rotation.y); if (job === 'khala') { if (g.khala.shape(...ahead, raise)) audio.hit(raise ? 160 : 210, 0.7, 0.3, 0.14); } else if (g.farm.work(job, ...ahead, job === 'till' ? 1.1 : job === 'cut' ? 1.7 : 1.9)) { job === 'till' ? audio.hit(210, 0.8, 0.3, 0.14) : audio.swish(); g.fieldChanged(); } if (job === 'till') { const wet = g.farm.has('water', ...ahead); g.tractor.puff(new THREE.Vector3(ahead[0], 0.1, ahead[1]), wet ? 0x3a2b1d : 0xb49a72, wet ? 0.3 : 0.7, wet ? 0.05 : 0.3); } } }
   } else if (!air && act <= 0) player.play(pace ? pace.name : turning ? (turning > 0 ? 'turn_l' : 'turn_r') : phoneOut && vel < 0.3 ? 'phone' : crouch ? clip(vel > 0.2 ? 'crouch_walk' : 'squat', 'crouch_idle') ?? null : held ? clip(vel > 0.2 ? 'carry_walk' : 'carry') ?? null : null); if (held && act <= 0) player.speed(vel > 0.2 ? vel / 1.386 : 1); if (player.current === 'crouch_walk') player.speed(vel / 0.724); if (turning) player.speed(3);
   const lookY = Math.atan2(Math.sin(yaw - rot.y), Math.cos(yaw - rot.y)); player.locomote(vel, turn, (vel - before) / Math.max(dt, 1e-3), lookY, pitch - 0.1, dt);
-  const foot = Math.floor(player.phase * 2); if (foot !== footDown && vel > 0.4 && !air) audio.step(vel > 3.2, ground.surfaceAt(p.x, p.z)); footDown = foot;
+  const foot = Math.floor(player.phase * 2); if (foot !== footDown && vel > 0.4 && !air) { audio.step(vel > 3.2, ground.surfaceAt(p.x, p.z)); stepMark(p, foot, rot.y); } footDown = foot;
+  if (cutting && Math.random() < dt * (job === 'cut' ? 7 : job === 'till' || job === 'khala' ? 3 : 0)) particles.emit(job === 'cut' ? 'chaff' : sky.uWet.value > 0.4 ? 'mud' : 'clod', ahead[0], p.y + (job === 'cut' ? 0.4 : 0.1), ahead[1], 0, job === 'cut' ? 0.6 : 1.6, 0, { n: job === 'cut' ? 3 : 2, spread: 0.25 });
   if (g.carrying && !busy) { g.lassi = Math.max(0, g.lassi - dt * ((vel > 2 ? 0.16 : 0) + (hit && vel > 1 ? 0.12 : 0))); ui.spill(g.lassi); }
+}
+/** A footprint in soft or wet earth and a puff of dust when it is dry. */
+function stepMark(p, foot, a) {
+  const s = ground.softAt(p.x, p.z), wet = sky.uWet.value > 0.4 || g.farm.has('water', p.x, p.z); if (s < 0.3 && !(wet && g.farm.index(p.x, p.z) >= 0)) return;
+  const x = p.x + Math.cos(a) * (foot ? 0.1 : -0.1), z = p.z - Math.sin(a) * (foot ? 0.1 : -0.1);
+  g.ruts.mark(x, z, 0.08, wet ? 0.5 : 0.22);
+  if (wet) { if (vel > 2.5) particles.emit('splash', x, p.y + 0.05, z, 0, 1, 0, { n: 2, spread: 0.05, floor: p.y }); } else particles.emit('foot', x, p.y + 0.05, z, 0, 0.2, 0, { n: vel > 3.2 ? 2 : 1, spread: 0.08, floor: p.y });
 }
 /** Camminando contro un oggetto leggero lo si sposta. */
 const kit = {}, hA = new THREE.Vector3(), hB = new THREE.Vector3();
@@ -641,7 +650,7 @@ function drive(dt) {
     const kind = tool.name === 'cultivator' ? 'till' : 'sow', p = tr.toolPoint(), sx = tr.fwd.z, sz = -tr.fwd.x; let n = 0;
     for (const o of [-0.8, 0, 0.8]) n += g.farm.work(kind, p.x + sx * o, p.z + sz * o, 0.85);
     if (n) g.fieldChanged();
-    if (g.farm.has('water', p.x, p.z) && Math.random() < dt * 12) g.tractor.puff(p.clone().setY(0.12).addScaledVector(tr.fwd, -0.4), 0x3a2b1d, 0.35, 0.05);   // terra bagnata: schizzi di fango, non polvere
+    for (const o of [-0.8, 0, 0.8]) g.ruts.erase(p.x + sx * o, p.z + sz * o, 0.9);   // the implement turns the ruts back into tilth
   }
   g.farming = tool && tr.lowered && tool.name !== 'trolley' && (tool.name === 'cultivator' ? 'till' : 'sow');
   const names = { cultivator: t(['Cultivator', 'ਹਲ਼']), seed_drill: t(['Seed drill', 'ਬਿਜਾਈ ਮਸ਼ੀਨ']), trolley: t(['Trolley', 'ਟਰਾਲੀ']) };
@@ -660,6 +669,7 @@ function rut(v, wheels) {
   v.rutX = p.x; v.rutZ = p.z;
   for (const [w, r] of wheels) {
     const own = g.farm.index(w.x, w.z) >= 0;
+    const s = soilAt(w); if (own || fieldAt(w.x, w.z) || ground.softAt(w.x, w.z) > 0.3) g.ruts.mark(w.x, w.z, r * 0.7, 0.6 * s.mud + 0.6 * (1 - s.grip) + 0.08);   // pressed earth: deeper when soft and wet
     if (own ? !(save.season && g.farm.has('sow', w.x, w.z) && !g.farm.has('cut', w.x, w.z)) : !fieldAt(w.x, w.z)) continue;
     g.tracks.mark(w.x, w.z, r, 1); if (own) trample(g.farm, w.x, w.z, r);
   }
@@ -723,7 +733,7 @@ function frame() {
 }
 function tick(dt) {
   time += dt; g.dt = dt; if (!mood) return; if (playing) passTime(dt);
-  if (playing && (regrowT += dt) > 20) { regrowT = 0; g.tracks.regrow(20 / 2160); g.grazed.regrow(20 / 2160); }   // grass and crop grow back in about a game day and a half (24 min each)
+  if (playing && (regrowT += dt) > 20) { regrowT = 0; g.tracks.regrow(20 / 2160); g.grazed.regrow(20 / 2160); g.ruts.regrow(20 / 2160); }   // grass and crop grow back in about a game day and a half (24 min each)
   const w = weather.update(dt, innerHeight, save.day, save.clock), day = atmosphere(w);
   if (playing) {
     if (pressed.has('KeyT') && !ui.talking) weather.cycle();
@@ -754,6 +764,7 @@ function tick(dt) {
   if (g.leading && hand) drawRope();
   g.gatka.hold(player, playing && mode === 'walk' && !held && !g.carrying && !g.leading && !g.tool && !sitting && !save.job && !g.langar.serving && !g.spar.on && (still <= 0 || /^(gatka|stick)/.test(player.current)));
   if (playing) moveCamera(dt); else titleCamera(dt);
+  particles.update(w, fx.sunColor, scene.environmentIntensity, settings.quality); ground.updateRuts(g.ruts, camera.position, dt);
   haze.position.copy(camera.position); village.update(dt, time, w.rain, day); forest.update(camera); crops.update(camera);
   const bani = audio.path(save.clock, Math.hypot(camera.position.x - PLACES.gurdwara.x, camera.position.z - PLACES.gurdwara.z), playing);
   if (bani && bani !== heard) ui.toast(t(BANI[bani][2]), 5000); heard = bani;
@@ -836,9 +847,10 @@ async function init() {
   const [clips, colliders, anims] = await Promise.all([loadModels(['buildings', 'props', 'trees', 'crops', 'vehicles', 'traffic', 'animals', 'people', 'places', 'dastars', 'anims']), fetch('models/buildings-colliders.json').then(r => r.json()).catch(() => ({})), fetch('models/anims.json').then(r => r.json()).catch(() => ({}))]);
  
   weather = new Weather(scene, audio); weather.onChange = k => { if (playing) ui.toast(t(KINDS[k].name)); g.refreshStats(); };
-  ground = await createGround(g.farm); khalaView = createKhala(scene, ground.group.children[0].material, g.khala); hintMarks = new HintMarks(scene); village = createVillage(scene, colliders, camera); estate = new Estate(scene, g); canopy = createCanopy(); scene.add(ground.group, canopy.mesh);
+  ground = await createGround(g.farm, weather.u.rain); khalaView = createKhala(scene, ground.group.children[0].material, g.khala); hintMarks = new HintMarks(scene); village = createVillage(scene, colliders, camera); estate = new Estate(scene, g); canopy = createCanopy(); scene.add(ground.group, canopy.mesh);
   forest = new Forest(scene, renderer); crops = new CropScatter(scene, g.farm, ground.grassAt, renderer); crops.tracks = g.tracks; crops.grazed = g.grazed;
-  g.tractor = new Tractor(scene); g.things = new Things(scene); g.bike = new Bike(scene, 69.4, 35.4, 0.3); g.explore = new Explore(scene, g, colliders);
+  g.tractor = new Tractor(scene); g.things = new Things(scene); g.bike = new Bike(scene, 69.4, 35.4, 0.3);
+  particles = new Particles(scene, settings.quality); g.particles = particles; for (const v of [g.tractor, g.bike]) Object.assign(v, { fx: particles, soft: ground.softAt }); g.explore = new Explore(scene, g, colliders);
   const known = registerClips([...clips.people, ...clips.anims]); for (const k in anims) if (known[k]) known[k].root = anims[k].root, known[k].marks = anims[k].marks;   // curve di avanzamento e contatti
   const hv = (x, z) => toWorld(PLACES.haveli, x, z);
   g.spots = { bebe: hv(-6, 4.4), mirror: { ...hv(-3.4, -1.75), face: Math.PI / 2 }, almirah: hv(-5, -1.5), bed: hv(2.6, -1.95), shed: hv(6, 2.7), shedAngle: Math.PI, gate: hv(0, 9), starter: toWorld(PLACES.motor, -0.6, 2.1), tank: toWorld(PLACES.tubewell, 0, 0), gurdwara: toWorld(PLACES.gurdwara, 0, -1.6), shop: toWorld(PLACES.shop, 0, 2.6), mistri: hv(3.4, 10.4) };
@@ -853,7 +865,7 @@ async function init() {
   setTea({ ...hv(-7, 1.4), a: 0, price: 0 }, { ...toWorld(PLACES.shop, 2.2, 3.4), a: 0, price: 10 });
   { const s = stall(), p = STALL, a = outward(); s.position.set(p.x, floorAt(p.x, p.z), p.z); s.rotation.y = a; scene.add(s); addBox(p.x, p.z, 1.7, 1.3, 1.9, a); }   // hatti dei vestiti
   clipsKnown = known; crowd = new Crowd(scene, known); g.spar = new Spar(scene, g); g.gatka = new Gatka(scene, g); g.langar = new Langar(scene, g); g.traffic = new TrafficView(scene, { audio, lamps: o => village.findLamps?.(o) }); interactions.push(...g.langar.actions(idleHands)); wedding = new Wedding(scene, g, known); village.findLamps(scene);
-  herd = new Herd(clips.animals, scene); herd.grazed = g.grazed; g.herd = herd; const an = (...a) => herd.add(...a);
+  herd = new Herd(clips.animals, scene); herd.grazed = g.grazed; Object.assign(herd, { fx: particles, soft: ground.softAt, ruts: g.ruts }); g.herd = herd; const an = (...a) => herd.add(...a);
   g.cow = an('buffalo', g.spots.shed.x, g.spots.shed.z, 0, true);
   const cow2 = hv(6, -0.6); an('cow', cow2.x, cow2.z, g.spots.shedAngle, true);
   for (const [n, x, z, a] of [['buffalo', 34, -78, 1], ['buffalo', 40, -76, 2.4], ['cow', 28, -74, -0.6], ['dog', 8.2, 12.6, 2], ['dog', -11, -5, 0.4], ['dog', 78, 36, 1], ['rooster', 67.8, 45, 1], ['rooster', -14, 10, 2], ['egret', 99, 57, 0], ['egret', 104, 60, 2], ['egret', 101, 63, 1], ['egret', 34, -90, 1], ['egret', -204, 18, 1],

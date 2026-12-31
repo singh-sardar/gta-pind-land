@@ -40,3 +40,9 @@ test('fasna: nel fango si pianta, solo dondolando avanti e indietro esce', () =>
   for (let i = 0; i < 600; i++) sink(dry, 0.2, 1, 0.5, 1 / 30);
   assert.equal(dry.stuck, false);
 });
+test('Wear: il coltivatore cancella i solchi delle ruote (celle da 25 cm, coordinate negative)', () => {
+  const w = new Wear(0.25); w.mark(-3.1, 2, 0.3, 0.5); const v = w.version;
+  assert.ok(w.at(-3.1, 2) > 0);
+  assert.ok(w.erase(-3.1, 2, 0.6) && w.version > v && w.at(-3.1, 2) === 0);
+  assert.equal(w.erase(-3.1, 2, 0.6), false);
+});
