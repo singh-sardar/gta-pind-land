@@ -186,7 +186,7 @@ export const plots = [[106, 60, 106, 54.7], [106, 4, 106, 12.9], [134, 30, 122.6
 
 /* ---- Oggetti sparsi: [modello, x, z, angolo] ---- */
 export const props = [
-  ['manji', 55.25, 37.4, 0],
+  ['manji', 55.05, 37.4, Math.PI / 2],   // veranda of the haveli, along the back wall (haveli local 2.6, -1.95)
   ['manji', 4.9, -3.6, 0.5], ['manji', -4.9, 3.4, 2.4], ['nalka', -8.4, 7.6, 2.2],
   ['manji', 82.6, 30.2, 0.2], ['manji', -61.6, -45.2, 1.2], ['kahi', 87.2, 17.6, 1], ['transformer', 80.4, 11.5, 1.57],
   ['gohara', 30, -84, 0], ['gohara', 34.5, -86, 1], ['gohara', 27, -88, 2], ['tuuri_kup', 20, -92, 0], ['tuuri_kup', 26, -98, 1], ['tuuri_kup', 64.6, 58, 0],

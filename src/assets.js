@@ -45,7 +45,10 @@ function wetten(m) {
   return m;
 }
 const matCache = new Map();
+// Linear mean of diff.jpg: people's far LOD bakes only the base colour, so the near cloth must average to that same colour.
+const MEAN = { cotton_jersey: [0.539, 0.404, 0.337] };
 export function photoMaterial(id, color = new THREE.Color(1, 1, 1), src = {}) {
+  if (MEAN[id]) color = color.clone().multiply(new THREE.Color(...MEAN[id].map(c => 1 / c)));
   const vc = !!src.vertexColors, key = `${id}|${vc}|${color.toArray().map(c => c.toFixed(2))}|${src.side ?? 0}`;
   if (!matCache.has(key)) {
     const arm = sharedTexture(id, 'arm');
