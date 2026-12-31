@@ -4,6 +4,9 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+### Better
+- Textures use half the graphics memory (KTX2 compression).
+
 ## 0.7.0 · 2026-12-31
 
 ### Fixed
