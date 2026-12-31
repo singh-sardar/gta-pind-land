@@ -38,6 +38,21 @@ export class Farm {
     for (let i = 0; i < N; i++) if (this.cells[i * 4 + 2]) q += this.cells[i * 4 + 1] ? 1 : 0.5;
     return Math.round(q / N * YIELD_Q * health * 10) / 10;
   }
+
+  /* ---- Khaad: urea o gobar khad sparsa a mano sul grano già seminato. Canale a parte, fuori dalla texture RGBA. ---- */
+  // shortcut: the feed channel is not saved, so a reload mid-spreading starts it over; save it with cells if spreading gets longer.
+  feed = new Uint8Array(N);
+  /** Sparge la khaad entro r metri, solo sul seminato. Ritorna le celle cambiate. */
+  spread(x, z, r) {
+    let changed = 0;
+    for (let j = Math.floor(z - r); j <= z + r; j++) for (let i = Math.floor(x - r); i <= x + r; i++) {
+      const k = Math.hypot(i + 0.5 - x, j + 0.5 - z) > r ? -1 : this.index(i + 0.5, j + 0.5);
+      if (k < 0 || this.feed[k] || !this.cells[k * 4 + Farm.CH.sow]) continue;
+      this.feed[k] = 255; changed++;
+    }
+    return changed;
+  }
+  fed() { let n = 0; for (let i = 0; i < N; i++) if (this.feed[i]) n++; return n / N; }
 }
 
 /** Salute del grano (0.6-1.2) dopo dt secondi di questo meteo: la pioggia di gennaio aiuta, vento e temporali di aprile lo piegano. */
