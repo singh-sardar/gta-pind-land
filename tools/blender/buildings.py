@@ -10,7 +10,7 @@ from mathutils import Vector as V, Matrix as Mx, noise
 from mathutils.bvhtree import BVHTree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-TEX = os.path.join(ROOT, "public/textures")
+TEX = os.path.join(ROOT, "assets-src/textures")   # JPEG sources; the game loads the KTX2 copies in public/textures
 MODELS = os.path.join(ROOT, "public/models")
 # metri coperti da una ripetizione (solo anteprima; stimati contando i mattoni)
 SIZE = dict(red_brick_03=1.05, brick_wall_09=2.25, worn_brick_floor=2.2, corrugated_iron_02=2.2, worn_plaster_wall=2.6, reed_roof_04=2.5)

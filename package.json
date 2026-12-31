@@ -14,7 +14,8 @@
     "app": "vite build && electron-builder --publish never",
     "ship": "tools/ship.sh ship",
     "release": "tools/ship.sh release",
-    "models": "node tools/models.mjs"
+    "models": "node tools/models.mjs",
+    "textures": "node tools/textures.mjs"
   },
   "devDependencies": {
     "@gltf-transform/cli": "^4.5.1",

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { clamp, materialColor, materialRoughness, mix, normalWorldGeometry, output, vec3, vec4 } from 'three/tsl';
 import { sky } from './weather.js';
 import { toNode } from './tsl.js';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
 // Metri coperti da una ripetizione di ciascuna texture (dati Poly Haven).
 const SIZE = {
@@ -15,21 +15,19 @@ const SIZE = {
 };
 
 export const manager = new THREE.LoadingManager();
-const gltf = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);   // models are packed by tools/models.mjs
-const bitmaps = new THREE.ImageBitmapLoader(manager).setOptions({ imageOrientation: 'none', resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' });
-
-export const loadBitmap = url => bitmaps.loadAsync(url);
+/** Photo textures are KTX2 (tools/textures.mjs): main.js calls ktx2.detectSupport(renderer) after renderer.init(). */
+export const ktx2 = new KTX2Loader(manager).setTranscoderPath('basis/').setWorkerLimit(Math.max(4, navigator.hardwareConcurrency - 2));
+const gltf = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);   // models are packed by tools/models.mjs
 
 const texCache = new Map();
-function sharedTexture(id, kind) {
+export function sharedTexture(id, kind) {
   const key = `${id}/${kind}`;
   if (!texCache.has(key)) {
-    const t = new THREE.Texture();
+    const t = new THREE.CompressedTexture();   // empty until the file arrives: materials can be built now
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.setScalar(1 / (SIZE[id] ?? 2));
+    t.repeat.set(1, -1).multiplyScalar(1 / (SIZE[id] ?? 2));   // -1: the old JPEG path uploaded these flipped (flipY), keep the same look
     t.anisotropy = 8;
-    if (kind === 'diff') t.colorSpace = THREE.SRGBColorSpace;
-    bitmaps.load(`textures/${id}/${kind}.jpg`, b => { t.image = b; t.needsUpdate = true; });
+    ktx2.load(`textures/${id}/${kind}.ktx2`, c => { Object.assign(t, { image: c.image, mipmaps: c.mipmaps, format: c.format, type: c.type, colorSpace: c.colorSpace }); t.needsUpdate = true; });
     texCache.set(key, t);
   }
   return texCache.get(key);
@@ -44,7 +42,7 @@ function wetten(src) {
   return m;
 }
 const matCache = new Map();
-// Linear mean of diff.jpg: people's far LOD bakes only the base colour, so the near cloth must average to that same colour.
+// Linear mean of the diff texture: people's far LOD bakes only the base colour, so the near cloth must average to that same colour.
 const MEAN = { cotton_jersey: [0.539, 0.404, 0.337] };
 export function photoMaterial(id, color = new THREE.Color(1, 1, 1), src = {}) {
   if (MEAN[id]) color = color.clone().multiply(new THREE.Color(...MEAN[id].map(c => 1 / c)));
@@ -103,30 +101,4 @@ export function meshesOf(name) {
   const inv = root.matrixWorld.clone().invert();
   root.traverse(o => { if (o.isMesh) out.push({ geometry: o.geometry.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld)), material: o.material }); });
   return out;
-}
-
-/** Cielo HDR + direzione del sole ricavata dal pixel più luminoso, così luce e cielo coincidono. */
-export async function loadSky(name) {
-  const tex = await new HDRLoader(manager).setDataType(THREE.FloatType).loadAsync(`hdri/${name}.hdr`);
-  const { data, width, height } = tex.image;
-  let best = -1, bi = 0;
-  for (let i = 0; i < width * height / 2; i++) {
-    const l = data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2];
-    if (l > best) { best = l; bi = i; }
-  }
-  const u = (bi % width + 0.5) / width, v = 1 - (Math.floor(bi / width) + 0.5) / height;
-  const phi = (u - 0.5) * 2 * Math.PI, y = Math.sin((v - 0.5) * Math.PI);
-  const sun = new THREE.Vector3(Math.cos(phi) * Math.sqrt(1 - y * y), Math.max(y, 0.2), Math.sin(phi) * Math.sqrt(1 - y * y)).normalize();
-  // Il sole è già una luce direzionale: taglia il picco per non contarlo due volte.
-  for (let i = 0; i < data.length; i++) if (i % 4 !== 3 && data[i] > 12) data[i] = 12;
-  // Ogni HDR ha un'esposizione diversa: portali tutti alla stessa luminosità media del cielo.
-  let mean = 0; const half = width * height / 2;
-  for (let i = 0; i < half; i++) mean += Math.min(1.5, data[i * 4] * 0.21 + data[i * 4 + 1] * 0.72 + data[i * 4 + 2] * 0.07) / half;
-  for (let i = 0; i < data.length; i++) if (i % 4 !== 3) data[i] *= 0.42 / mean;
-  // Colore dell'orizzonte per la nebbia.
-  const fog = new THREE.Color(0, 0, 0), row = Math.floor(height * 0.47);
-  for (let x = 0; x < width; x++) { const i = (row * width + x) * 4; fog.r += Math.min(1, data[i]) / width; fog.g += Math.min(1, data[i + 1]) / width; fog.b += Math.min(1, data[i + 2]) / width; }
-  tex.mapping = THREE.EquirectangularReflectionMapping;
-  tex.needsUpdate = true;
-  return { background: tex, env: tex, sun, fog };   // WebGPURenderer prefiltra da solo (PMREM) la mappa d'ambiente
 }

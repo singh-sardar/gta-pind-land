@@ -1,6 +1,6 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
-import { manager, loadModels, spawn, has } from './assets.js';
+import { manager, loadModels, spawn, has, ktx2 } from './assets.js';
 import { createGround, createCanopy } from './ground.js';
 import { Particles } from './particles.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
@@ -75,7 +75,7 @@ const save = { step: 0, season: 0, money: 12500, style: 'parna', color: '#c8431b
 const renderer = new WebGPURenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance', forceWebGL: location.search.includes('webgl') });   // WebGPU, o WebGL 2 dove manca (?webgl per provarlo)
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = true;   // tono e gamma li decide la post-produzione
-await renderer.init();
+await renderer.init(); ktx2.detectSupport(renderer);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, 0.12, 2400);
 scene.fog = new THREE.FogExp2(0xffffff, 0.003);
 camera.layers.enable(1);
