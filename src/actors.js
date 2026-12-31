@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { model, has } from './assets.js';
 import { stepCloth } from './cloth.js';
 import { garment } from './shop.js';
@@ -156,6 +157,70 @@ function wrap(actor, kind) {
   const geo = new THREE.LatheGeometry(pts, 40, W.gap / 2, Math.PI * 2 - W.gap).scale(1, 1, 0.7).translate((l.x + r.x) / 2, 0, (l.z + r.z) / 2 + 0.04);
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: 'cloth_wool', map: woolMap(W.rib), roughness: kind === 'jacket' ? 0.6 : 1, side: THREE.DoubleSide }));
   m.castShadow = true; actor.root.add(m); chest.attach(m); return m;
+}
+
+/*  Bagno alla motor: il modello ha solo testa, mani e piedi sotto i vestiti. Qui un corpo a tubi ellittici legato allo
+    stesso scheletro (spazio di bind = spazio delle ossa, bindMatrix identità) e il kachhera bianco sopra. */
+const SKIN_BARE = 0xc08e6c, M4 = new THREE.Matrix4(), ZF = new THREE.Vector3(0, 0, 1);   // media della pelle delle mani (texture × colori ai vertici)
+/** rings: { c, x, z (assi dell'anello), rx, rz, j: [osso a, osso b], w (peso di a) } → geometria skinnata, normali dell'ellisse. */
+function tube(rings, seg = 16) {
+  const pos = [], nor = [], si = [], sw = [], idx = [], P = new THREE.Vector3(), N = new THREE.Vector3();
+  rings.forEach((r, k) => { for (let i = 0; i <= seg; i++) {
+    const a = i / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    P.copy(r.c).addScaledVector(r.x, c * r.rx).addScaledVector(r.z, s * r.rz); N.copy(r.x).multiplyScalar(c / r.rx).addScaledVector(r.z, s / r.rz).normalize();
+    pos.push(P.x, P.y, P.z); nor.push(N.x, N.y, N.z); si.push(r.j[0], r.j[1], 0, 0); sw.push(r.w, 1 - r.w, 0, 0);
+    if (k && i < seg) { const A = (k - 1) * (seg + 1) + i, B = A + seg + 1; idx.push(A, B, A + 1, B, B + 1, A + 1); }
+  } });
+  return new THREE.BufferGeometry().setIndex(idx).setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+    .setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)).setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+}
+/** Arto: punti P, raggi R, un osso per tratto; ai giunti metà e metà, così gomiti e ginocchia piegano morbidi. upTo taglia il primo tratto (kachhera). */
+function limb(P, R, B, upTo = 1) {
+  const rings = [], n = 8;
+  for (let k = 0; k < P.length - 1; k++) for (let i = k ? 1 : 0; i <= n; i++) {
+    const t = i / n; if (k === 0 && t > upTo + 1e-6) break; if (k && upTo < 1) break;
+    const d = P[k + 1].clone().sub(P[k]).normalize(), x = d.clone().cross(ZF).normalize(), z = x.clone().cross(d);
+    const into = k < P.length - 2 && t > 0.75 ? (t - 0.75) * 2 : 0, from = k && t < 0.25 ? (0.25 - t) * 2 : 0;   // 0..0.5 verso l'osso vicino
+    const r = R[k] + (R[k + 1] - R[k]) * t;
+    rings.push({ c: P[k].clone().lerp(P[k + 1], t), x, z, rx: r, rz: r, j: [B[k], into ? B[k + 1] : from ? B[k - 1] : B[k]], w: 1 - into - from });
+  }
+  return tube(rings);
+}
+/** Busto: anelli a quota f (0 = bacino, 1 = collo), larghezza in mezze spalle; pesi interpolati lungo la colonna. */
+const TORSO = [[-0.17, 0.85, 0.55], [0.04, 0.8, 0.53], [0.22, 0.73, 0.5], [0.48, 0.8, 0.57], [0.71, 0.88, 0.58], [0.83, 0.84, 0.5], [0.91, 0.55, 0.36], [1.02, 0.29, 0.28], [1.14, 0.25, 0.25]];
+const KACHH = [[0.15, 0.78, 0.55], [0.04, 0.84, 0.57], [-0.1, 0.9, 0.6], [-0.17, 0.62, 0.42], [-0.21, 0.15, 0.12]];
+function bareBody(actor) {
+  let src = null; actor.body.traverse(o => { if (!src && o.isSkinnedMesh && /^skin_/.test(o.material.name) && !actor.lo.includes(o)) src = o; });
+  const sk = src?.skeleton, bi = n => sk.bones.findIndex(b => b.name === n), at = n => new THREE.Vector3().setFromMatrixPosition(M4.copy(sk.boneInverses[bi(n)]).invert());
+  if (!sk || ['pelvis', 'spine_03', 'neck_01', 'upperarm_l', 'thigh_r', 'calf_r'].some(n => bi(n) < 0)) return null;
+  const hip = at('pelvis'), neck = at('neck_01'), S = at('upperarm_l').x, span = neck.y - hip.y;
+  const SPINE = [['pelvis', 0.97], ['spine_01', 1.06], ['spine_02', 1.13], ['spine_03', 1.22], ['spine_03', 1.47], ['neck_01', 1.56], ['head', 1.66]].map(([n, y]) => [bi(n), hip.y + (y - 0.976) / 0.574 * span]);
+  const ring = ([f, rx, rz], g = 1) => { const y = hip.y + f * span; let k = 0; while (k < SPINE.length - 2 && y > SPINE[k + 1][1]) k++; const [a, ya] = SPINE[k], [b, yb] = SPINE[k + 1], w = THREE.MathUtils.clamp((yb - y) / (yb - ya), 0, 1);
+    return { c: new THREE.Vector3(0, y, THREE.MathUtils.lerp(hip.z, neck.z, f) + 0.01), x: new THREE.Vector3(1, 0, 0), z: ZF, rx: rx * S * g, rz: rz * S * g, j: [a, b], w }; };
+  const parts = { skin: [tube(TORSO.map(r => ring(r)))], kachh: [tube(KACHH.map(r => ring(r, 1.04)))] };
+  for (const s of ['l', 'r']) {
+    const u = at(`upperarm_${s}`), e = at(`lowerarm_${s}`), h = at(`hand_${s}`), th = at(`thigh_${s}`), kn = at(`calf_${s}`), ft = at(`foot_${s}`);
+    parts.skin.push(limb([new THREE.Vector3(u.x * 0.45, u.y, u.z), u, e, h.clone().lerp(e, -0.05)], [0.055, 0.052, 0.04, 0.032], [bi(`clavicle_${s}`), bi(`upperarm_${s}`), bi(`lowerarm_${s}`)]));
+    const leg = [th.clone().setY(th.y + 0.03), kn, ft.clone().setY(ft.y + 0.02)], B = [bi(`thigh_${s}`), bi(`calf_${s}`)];
+    parts.skin.push(limb(leg, [0.08, 0.052, 0.04], B)); parts.kachh.push(limb(leg, [0.094, 0.07, 0], B, 0.5));
+  }
+  const mesh = (list, mat) => { const m = new THREE.SkinnedMesh(mergeGeometries(list), mat); m.bind(sk, src.bindMatrix); m.boundingSphere = BOUND; m.castShadow = true; m.visible = false; actor.body.add(m); return m; };
+  return [mesh(parts.skin, new THREE.MeshStandardMaterial({ name: 'skin_bare', color: SKIN_BARE, roughness: 0.6 })), mesh(parts.kachh, new THREE.MeshStandardMaterial({ name: 'cloth_kachhera', color: 0xf3f0e8, roughness: 0.9 }))];
+}
+/** Corpo nudo col kachhera (on) o di nuovo nascosto; le jutti si tolgono con i vestiti. */
+export function bare(actor, on) {
+  const b = actor.bare ??= bareBody(actor); if (b) for (const m of b) m.visible = on;
+  actor.body.traverse(o => { if (o.isMesh && o.material.name === 'jutti_leather' && !actor.lo.includes(o)) o.visible = !on; });
+  return !!b;
+}
+const TOP = /^(cloth_(kurta|shirt|waistcoat|wool)|zari)/;
+/** Toglie la parte di sopra (kurta, camicia, jacket, lana) o tutto il vestito; dress() lo rimette. Restituisce il colore del capo tolto. */
+export function strip(actor, all) {
+  let color = null;
+  const off = o => { if (!o.visible) return; const m = o.material, top = TOP.test(m.name); if (!all && !top) return; o.visible = false; if (/^cloth_(?!wool)/.test(m.name) && top !== !!all) color ??= m.color.clone(); };
+  for (const o of Object.values(actor.wraps ?? {})) off(o);
+  actor.body.traverse(o => { if (o.isMesh && (/^outfit_/.test(o.name) || /^outfit_/.test(o.parent?.name ?? ''))) off(o); });
+  return color;
 }
 
 /** Dastar del giocatore: stoffa modellata nello spazio dell'osso della testa, tinta con il colore scelto. */

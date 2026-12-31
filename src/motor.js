@@ -168,3 +168,20 @@ export function makeLather(scene) {
     },
   };
 }
+
+/** Vestiti piegati sul bordo della vasca (sotto la parte di sopra) e le jutti per terra; place() li mette e li tinge. */
+export function clothPile(scene) {
+  const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }), box = (w, h, d, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.castShadow = o.receiveShadow = true; return o; };
+  const lower = box(0.3, 0.045, 0.2, mat(0xf3f0e8)), upper = box(0.27, 0.055, 0.18, mat(0xf3f0e8)), shoes = new THREE.Group(), pile = new THREE.Group();
+  lower.position.y = 0.023; upper.position.set(0.01, 0.07, -0.005); upper.rotation.y = 0.12;
+  for (const x of [-0.07, 0.07]) { const s = box(0.085, 0.045, 0.25, mat(0x4a2c18)); s.position.set(x, 0.023, 0); s.rotation.y = x * 1.4; shoes.add(s); }
+  pile.add(lower, upper, shoes); pile.visible = false; scene.add(pile);
+  return {
+    pile,
+    /** at = punto sul bordo, yaw = verso l'esterno, drop = quanto sta più in basso il terreno, colori di sopra e di sotto. */
+    place(at, yaw, drop, top, bottom) {
+      pile.position.copy(at); pile.rotation.y = yaw; shoes.position.set(0.05, -drop, 0.5);
+      upper.material.color.set(top ?? 0xf3f0e8); lower.material.color.set(bottom ?? 0xf3f0e8);
+    },
+  };
+}

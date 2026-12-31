@@ -12,7 +12,7 @@ import { Wedding } from './wedding.js';
 import { createVillage, floorAt } from './village.js';
 import { addBox, collide, clearDistance, inFront, movers } from './physics.js';
 import { Things, dent, undent } from './things.js';
-import { Actor, HOLD, Player, registerClips, setDastar, dress } from './actors.js';
+import { Actor, HOLD, Player, registerClips, setDastar, dress, bare, strip } from './actors.js';
 import { ROPE, leash, ropePoints } from './rope.js';
 import { CLOTHES, buy, price, stall } from './shop.js';
 import { Tractor } from './tractor.js';
@@ -33,7 +33,7 @@ import { chat, persona } from './chatter.js';
 import { progress, drawProgress } from './progress.js';
 import { t, who, setLang, applyStatic } from './i18n.js';
 import { audio } from './audio.js';
-import { makeLather, SPOTS, reach, turn } from './motor.js';
+import { makeLather, SPOTS, reach, turn, clothPile } from './motor.js';
 import { dry, wetCloth } from './cloth.js';
 import { ui } from './ui.js';
 import { FieldMap, stepJob } from './fieldmap.js';
@@ -309,14 +309,66 @@ async function mirror() {
 /* ---- Bagno alla motor: si guada, si sta sotto il getto, schizzi, sapone, risciacquo; i vestiti si bagnano e asciugano ---- */
 const bath = { act: null, actT: 0, soap: SPOTS.map(() => 0), wet: [0, 0], slosh: 0, under: false, dur: { splash: 1.1, soap: 6, rinse: 3 } }; let lather = null;
 const kb = k => `<kbd style="padding:0 6px;margin-right:4px;border-radius:4px;background:#f3e6c8;color:#2a1c0c;font-weight:700">${k}</kbd>`;
+/*  Lui si spoglia prima, come al tubewell: via la kurta (sopra il dastar, che non si tocca), poi pajama e jutti; piega tutto
+    sul bordo e fa il bagno col kachhera. Uscendo (E) si asciuga, si riveste e i vestiti restano appena umidi. Lei entra col suit. */
+// shortcut: bordi della vasca del modello tubewell (+z lungo, -x corto) misurati a mano; da rifare se cambia il modello.
+const RIMS = [[0, 0.9, 0], [-1.38, 0, -Math.PI / 2]], RIM_Y = 0.22; let heap = null;
 async function bathe() {
-  if (mode === 'bath') return; mode = 'bath'; pressed.delete('KeyE'); showBody(true); const c = village.tankCenter, i = village.motor.impact; g.before = player.pos.clone(); lather ??= makeLather(scene);
-  player.pos.set(c.x, Math.max(0, c.y - 0.62), c.z); player.root.rotation.y = Math.atan2(i.x - c.x, i.z - c.z); vel = 0; player.play(null); bath.act = null; audio.splash(); village.motor.ripple(c.x, c.z, 1);
+  if (mode === 'bath') return; mode = 'bath'; pressed.delete('KeyE'); showBody(true); const c = village.tankCenter; g.before = player.pos.clone(); lather ??= makeLather(scene);
+  vel = 0; player.play(null); bath.act = null; bath.phase = null;
+  if (who !== 'f' && bare(player, false)) {   // il corpo c'è: si spoglia sul bordo più vicino
+    const [x, z, yaw] = RIMS.map(r => [c.x + r[0], c.z + r[1], r[2]]).sort((u, v) => Math.hypot(u[0] - g.before.x, u[1] - g.before.z) - Math.hypot(v[0] - g.before.x, v[1] - g.before.z))[0];
+    const rim = new THREE.Vector3(x, c.y + RIM_Y, z), out = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), at = rim.clone().addScaledVector(out, 0.5);
+    at.y = floorAt(at.x, at.z); Object.assign(bath, { phase: 'undress', T: 0, rim, yaw, stand: at, step: 0 }); player.pos.copy(at); player.root.rotation.y = yaw + Math.PI;
+    return;
+  }
+  enterTank();
+}
+function enterTank() {
+  const c = village.tankCenter, i = village.motor.impact; bath.phase = 'in';
+  player.pos.set(c.x, Math.max(0, c.y - 0.62), c.z); player.root.rotation.y = Math.atan2(i.x - c.x, i.z - c.z); audio.splash(); village.motor.ripple(c.x, c.z, 1);
   ui.toast(g.pump ? t(['Burrraah! Ice-cold, straight from the ground!', 'ਬੁਰਰਾਹ! ਠੰਢਾ ਠਾਰ ਪਾਣੀ!']) : t(['Ahh… sukoon.', 'ਆਹ… ਸਕੂਨ।']));
 }
 function leaveBath() {
-  mode = 'walk'; bath.act = null; showBody(!firstPerson); player.pos.copy(g.before); player.play('idle'); ui.drive(''); audio.bath(0); village.motor.body = village.motor.cut = null;
+  if (bath.stand && bath.phase === 'in') { Object.assign(bath, { phase: 'dress', T: 0, step: 0, act: null }); player.pos.copy(bath.stand); player.root.rotation.y = bath.yaw + Math.PI; village.motor.body = village.motor.cut = null; audio.bath(0); return; }
+  mode = 'walk'; bath.act = null; bath.phase = null; bath.stand = null; showBody(!firstPerson); player.pos.copy(g.before); player.play('idle'); ui.drive(''); audio.bath(0); village.motor.body = village.motor.cut = null;
   ui.toast(bath.soap.some(x => x > 0.2) ? t(['Still soapy… but fresh as a morning field.', 'ਹਾਲੇ ਸਾਬਣ ਲੱਗਾ… ਪਰ ਤਾਜ਼ਾ-ਤਾਜ਼ਾ!']) : t(['Fresh as a morning field.', 'ਤਾਜ਼ਾ-ਤਾਜ਼ਾ!']));
+}
+const bathBones = () => bath.bones ??= Object.fromEntries(['upperarm_l', 'lowerarm_l', 'hand_l', 'upperarm_r', 'lowerarm_r', 'hand_r', 'spine_01', 'spine_03', 'head', 'calf_l', 'calf_r', 'pelvis'].map(n => [n, player.bone(new RegExp(`^${n}$`))]));
+/** Spogliarsi e rivestirsi sul bordo: pose procedurali delle braccia (IK) sopra l'idle, con i capi che spariscono al momento giusto. */
+function changeFrame(dt) {
+  const B = bath, bn = bathBones(), T = B.T += dt, rot = player.root.rotation, up = new THREE.Vector3(0, 1, 0), fw = new THREE.Vector3(Math.sin(rot.y), 0, Math.cos(rot.y));
+  player.locomote(0, 0, 0, 0, 0, dt); player.root.updateMatrixWorld(true);
+  const side = bn.upperarm_l.getWorldPosition(new THREE.Vector3()).sub(bn.upperarm_r.getWorldPosition(new THREE.Vector3())).setY(0).normalize(), W = o => o.getWorldPosition(new THREE.Vector3());
+  const pole = sg => W(sg > 0 ? bn.upperarm_l : bn.upperarm_r).addScaledVector(up, -0.5).addScaledVector(side, 0.35 * sg).addScaledVector(fw, -0.15);
+  const arms = (tl, tr, k) => { reach(bn.upperarm_l, bn.lowerarm_l, bn.hand_l, tl, pole(1), k); reach(bn.upperarm_r, bn.lowerarm_r, bn.hand_r, tr, pole(-1), k); };
+  const pair = (p, w = 0.1) => [p.clone().addScaledVector(side, w), p.clone().addScaledVector(side, -w)];
+  const bend = d => { player.body.position.y -= 0.25 * d; turn(bn.spine_01, up.clone().cross(fw), 0.75 * d); };
+  const once = (n, at) => T >= at && B.step < n && (B.step = n);
+  const rustle = () => audio.hit(1800, 0.5, 0.06, 0.35);
+  const toRim = (a, b) => { const x = THREE.MathUtils.smoothstep(T, a, a + 0.35) * (1 - THREE.MathUtils.smoothstep(T, b - 0.3, b)); bend(x * 0.8); arms(...pair(B.rim.clone().setY(B.rim.y + 0.08), 0.08), x); };
+  if (B.phase === 'undress') {
+    if (T < 1.4) {   // kurta: le mani prendono l'orlo e la sfilano verso l'alto, larghe attorno al dastar
+      const a = T / 1.4, k = Math.min(1, a * 5, (1 - a) * 5), hip = W(bn.pelvis).addScaledVector(fw, 0.18), top = W(bn.head).addScaledVector(up, 0.32).addScaledVector(fw, 0.12);
+      const p = hip.clone().lerp(top, THREE.MathUtils.smoothstep(a, 0.25, 0.75)); arms(...pair(p, 0.12 + 0.1 * Math.sin(Math.PI * a)), k);
+      if (once(1, 0.35)) rustle(); if (once(2, 1.0)) { B.top = strip(player, false); bare(player, true); }
+    } else if (T < 2.6) {   // pajama (o jeans, o chadra) e jutti: giù fino alle caviglie
+      const a = (T - 1.4) / 1.2, d = Math.sin(Math.PI * a); bend(d); arms(...pair(W(bn.calf_l).lerp(W(bn.calf_r), 0.5).addScaledVector(fw, 0.2).addScaledVector(up, 0.1), 0.12), d);
+      if (once(3, 1.9)) { rustle(); B.bottom = strip(player, true); }
+    } else if (T < 3.0) { const k = Math.sin(Math.PI * (T - 2.6) / 0.4); arms(...pair(W(bn.spine_03).addScaledVector(fw, 0.3).addScaledVector(up, -0.15), 0.06 + 0.06 * Math.sin(T * 14)), k); }   // piega
+    else if (T < 3.7) { toRim(3.0, 3.7); if (once(4, 3.35)) { (heap ??= clothPile(scene)).place(B.rim, B.yaw, B.rim.y - B.stand.y, B.top, B.bottom); heap.pile.visible = true; } }
+    else enterTank();
+  } else {
+    B.wet = B.wet.map(x => Math.max(0, x - dt * 0.35));
+    if (T < 1.6) {   // si asciuga con le mani: braccia, poi petto
+      const sg = T < 0.8 ? 1 : -1, k = Math.min(1, T * 5, (1.6 - T) * 5), U = sg > 0 ? bn.upperarm_r : bn.upperarm_l, L = sg > 0 ? bn.lowerarm_r : bn.lowerarm_l, rub = 0.5 + 0.45 * Math.sin(T * 12);
+      const tgt = W(U).lerp(W(L), rub).addScaledVector(fw, 0.06), chest = W(bn.spine_03).addScaledVector(fw, 0.2).addScaledVector(side, 0.08 * Math.sin(T * 10));
+      if (sg > 0) arms(tgt, chest, k); else arms(chest, tgt, k);
+    } else if (T < 2.6) { toRim(1.6, 2.6); if (once(1, 2.1)) { rustle(); heap.pile.visible = false; bare(player, false); wear(save.outfit, save.cloth); B.wet = B.wet.map(x => x * 0.3); } }   // i vestiti sopra la pelle bagnata: appena umidi
+    else return leaveBath();
+  }
+  wetCloth(player, ...B.wet); if (lather) lather.update(player, B.soap);
+  ui.drive(`<div style="font-size:13px">${B.phase === 'undress' ? t(['Taking off clothes…', 'ਕੱਪੜੇ ਲਾਹ ਰਹੇ ਹੋ…']) : t(['Drying off and dressing…', 'ਸੁਕਾ ਕੇ ਕੱਪੜੇ ਪਾ ਰਹੇ ਹੋ…'])}</div>`);
 }
 /** Ogni frame, dopo il mixer: fuori dall'acqua i vestiti asciugano; dentro, movimento, azioni e pose delle braccia. */
 function bathFrame(dt, w) {
@@ -326,6 +378,7 @@ function bathFrame(dt, w) {
     if (B.soap.some(x => x > 0)) { B.soap = B.soap.map(x => Math.max(0, x - dt * 0.05)); lather.update(player, B.soap); }
     return;
   }
+  if (B.phase === 'undress' || B.phase === 'dress') return changeFrame(dt);
   const busy = ui.talking || quests.busy, f = busy ? 0 : axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), s = busy ? 0 : axis('KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft'); let v = 0;
   if (!busy && pressed.has('KeyE')) return leaveBath();
   if ((f || s) && !B.act) {   // si guada piano, dentro le pareti della vasca
@@ -335,7 +388,7 @@ function bathFrame(dt, w) {
   }
   player.locomote(v, 0, 0, 0, 0, dt);
   if (!busy && !B.act) for (const [k, a] of [['KeyQ', 'splash'], ['KeyF', 'soap'], ['KeyR', 'rinse']]) if (pressed.has(k) || (a === 'splash' && keys.has(k))) { B.act = a; B.actT = 0; break; }
-  const bn = B.bones ??= Object.fromEntries(['upperarm_l', 'lowerarm_l', 'hand_l', 'upperarm_r', 'lowerarm_r', 'hand_r', 'spine_01', 'spine_03', 'head'].map(n => [n, player.bone(new RegExp(`^${n}$`))]));
+  const bn = bathBones();
   player.root.updateMatrixWorld(true);
   const hit = g.pump ? M.hit(p.x, p.z, 0.24) : null, under = !!hit && hit.y > c.y + 0.15;   // il getto batte sul corpo sopra l'acqua
   if (under && !B.under) { audio.splash(); M.ripple(p.x, p.z, 1); } B.under = under; B.lean = THREE.MathUtils.damp(B.lean ?? 0, under && !B.act ? 1 : 0, 3, dt);

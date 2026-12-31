@@ -78,8 +78,8 @@ export function stepCloth(actor, dt) {
 }
 
 /*  Stoffa bagnata: più scura e più lucida (meno ruvida) in base a uWet = (sotto, sopra, linea dell'acqua nello spazio
-    di bind). Pelle e capelli diventano solo più lucidi. */
-const WET_DARK = [[/^(cloth_|zari|tex_cotton|dastar_|kadhai)/, 0.42], [/^hair/, 0.25], [/^skin_/, 0]];
+    di bind). Pelle e capelli diventano solo più lucidi; il kachhera bianco bagnato scurisce poco. */
+const WET_DARK = [[/^cloth_kachhera/, 0.16], [/^(cloth_|zari|tex_cotton|dastar_|kadhai)/, 0.42], [/^hair/, 0.25], [/^skin_/, 0]];
 
 /** Asciugatura (0..1) in dt secondi reali (1 s = 1 minuto di gioco): pochi minuti al sole, di più di notte; la pioggia bagna. */
 export function dry(w, dt, sun = 1, wind = 0.3, rain = 0) {
