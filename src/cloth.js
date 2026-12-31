@@ -72,6 +72,9 @@ function loosen(actor) {
   return n > 0 && { U, s: { x: 0, z: 0, vx: 0, vz: 0 }, last: actor.root.position.clone(), vel: new THREE.Vector3() };
 }
 
+/** Crea subito i materiali dei vestiti (di solito nascono a 13 m e fanno scattare la compilazione). */
+export const prepareCloth = actor => actor.cloth ??= loosen(actor);
+
 /** Avanza il pendolo dei vestiti di un personaggio. Chi è lontano (versione leggera) non paga niente. */
 export function stepCloth(actor, dt) {
   if (actor.far || !(dt > 0)) return;

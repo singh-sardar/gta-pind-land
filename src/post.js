@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RenderPipeline } from 'three/webgpu';
-import { Fn, If, clamp, unpackRGBToNormal, packNormalToRGB, dot, exp, float, fract, getViewPosition, length, max, min, mix, mrt, normalView, normalize, output, pass, pow, sample, screenCoordinate, select, smoothstep, texture, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl';
+import { Fn, If, clamp, unpackRGBToNormal, packNormalToRGB, dot, exp, float, fract, getViewPosition, length, max, min, mix, mrt, normalView, normalize, output, pass, pow, rtt, sample, screenCoordinate, select, smoothstep, texture, uniform, uv, vec2, vec3, vec4, velocity } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -50,28 +50,29 @@ export class Post {
       return vec4(vol, 0, 0, 1);
     })();
   }
-  build(q) {
-    const hi = q === 'high', low = q === 'low', U = this.U, camera = this.camera;
+  build(q, blur = this.blur) {
+    const hi = q === 'high', low = q === 'low', U = this.U, camera = this.camera; this.blur = blur;
     this.scenePass?.dispose(); for (const n of this.fx ?? []) n.dispose?.();
-    const sp = this.scenePass = pass(this.scene, camera, { samples: hi ? 4 : 2 });
-    sp.setMRT(mrt({ output, normal: packNormalToRGB(normalView), velocity }));
-    const color = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), nTex = sp.getTextureNode('normal'), vel = sp.getTextureNode('velocity');
+    const sp = this.scenePass = pass(this.scene, camera, { samples: hi ? 4 : 2 }); sp.setResolutionScale(this.res ?? 1);
+    sp.setMRT(mrt({ output, normal: packNormalToRGB(normalView), ...blur && { velocity } }));   // senza motion blur niente velocità: metà skinning in meno
+    sp.getTexture('normal').type = THREE.UnsignedByteType;   // normali impacchettate in RGB: 8 bit bastano
+    const color = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), nTex = sp.getTextureNode('normal'), vel = blur && sp.getTextureNode('velocity');
     const normal = sample(u => unpackRGBToNormal(nTex.sample(u)));   // GTAO e SSR la campionano alle proprie uv
     const aoPass = ao(depth, normal, camera);
     aoPass.resolutionScale = hi ? 0.5 : 0.34; aoPass.samples.value = hi ? 12 : low ? 6 : 8; aoPass.radius.value = 0.85;
     const bloomPass = bloom(min(color, vec4(12)), 0.22, 0.3, 1.6);   // tetto a 12 come prima: i riflessi del sole sull'acqua non accecano
     this.fx = [aoPass, bloomPass];
-    const volTex = !low && gaussianBlur(this.volume(depth, hi ? 14 : 8), 1, 2, { resolutionScale: hi ? 0.5 : 0.34 });
+    const volTex = !low && gaussianBlur(rtt(this.volume(depth, hi ? 14 : 8), null, null, { resolutionScale: hi ? 0.5 : 0.34 }), 1, 2);   // la marcia nel volume a mezza risoluzione, non solo la sfocatura
     let ssrPass = null;
     if (!low) {
       ssrPass = ssr(color, depth, normal, { metalnessNode: color.a.oneMinus(), roughnessNode: float(0.05), camera });
-      ssrPass.resolutionScale = 0.5; ssrPass.maxDistance.value = 30; ssrPass.thickness.value = 0.35; this.fx.push(ssrPass);
+      ssrPass.resolutionScale = hi ? 0.5 : 0.34; if (!hi) ssrPass.quality.value = 0.3; ssrPass.maxDistance.value = 30;   // medio: riflessi più grezzi, costano un terzo ssrPass.thickness.value = 0.35; this.fx.push(ssrPass);
     }
     this.pipeline.outputNode = Fn(() => {
       const u = uv(), d = depth.sample(u).x, p = getViewPosition(u, d, U.invProj), dist = length(p).toVar(), px = color.sample(u);
       // Motion blur: velocità della libreria; il soggetto vicino resta nitido.
-      const v = vel.sample(u).xy.mul(U.blur).mul(smoothstep(U.near, U.near.add(6), dist)).clamp(-0.03, 0.03);
-      const c = motionBlur(color, v, 8).rgb.toVar();
+      const c = px.rgb.toVar();
+      if (vel) If(U.blur.greaterThan(0), () => { c.assign(motionBlur(color, vel.sample(u).xy.mul(U.blur).mul(smoothstep(U.near, U.near.add(6), dist)).clamp(-0.03, 0.03), 8).rgb); });   // fermo o spento: niente 8 campioni
       if (ssrPass) {
         const refl = px.a.oneMinus(), s = ssrPass.getTextureNode().sample(u), n = unpackRGBToNormal(nTex.sample(u));
         const f = pow(max(0, dot(normalize(p).negate(), n)).oneMinus(), 4).mul(0.88).add(0.12);
@@ -89,8 +90,10 @@ export class Post {
     })();
     this.pipeline.needsUpdate = true;
   }
-  setQuality(q) { if (q !== this.quality || !this.scenePass) { this.quality = q; this.build(q); } }
+  setQuality(q, blur = true) { if (q !== this.quality || blur !== this.blur || !this.scenePass) { this.quality = q; this.build(q, blur); } }
   resize() {}
+  /** Risoluzione dinamica: scala solo il passaggio della scena (gli effetti seguono le sue texture). */
+  scale(s) { this.res = s; this.scenePass?.setResolutionScale(s); }
   /** look: { exposure, sat, contrast, lift, gain, density, sunColor, nearBlur, blur } */
   render(look) {
     const { camera, sun, U } = this;

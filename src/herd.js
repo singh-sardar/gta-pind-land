@@ -63,6 +63,6 @@ export class Herd {
   add(n, x, z, a, tied) { if (!has(n)) return null; const o = new Animal(n, x, z, a, this.clips, this.scene, tied); o.grazed = this.grazed; this.list.push(o); return o; }
   update(dt, me, camera, w) {
     this.flock.update(dt, camera, w.rain);
-    for (const a of this.list) { const d = a.pos.distanceTo(camera.position); a.obj.visible = d < 120; if (d > 90) continue; if (a.mode === 'home' && me) a.live(dt, me, w.rain); a.body.x = a.pos.x; a.body.z = a.pos.z; a.body.y = a.pos.y; a.actor.updateAt(dt, d); }
+    for (const a of this.list) { const d = a.pos.distanceTo(camera.position); a.obj.visible = d < 100; if (d > 90) { a.actor.updateAt(0, d); continue; }   /* lontano: solo via l'ombra, niente animazione */ if (a.mode === 'home' && me) a.live(dt, me, w.rain); a.body.x = a.pos.x; a.body.z = a.pos.z; a.body.y = a.pos.y; a.actor.updateAt(dt, d); }
   }
 }

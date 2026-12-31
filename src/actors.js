@@ -24,7 +24,9 @@ const LOD_AT = 13, SHADOW_AT = 26, BOUND = new THREE.Sphere(new THREE.Vector3(0,
 const pushed = new WeakMap(), back = Fn(() => { const clip = cameraProjectionMatrix.mul(vec4(positionView, 1)), b = cameraProjectionMatrix.mul(vec4(positionView.xy, positionView.z.sub(0.06), 1)); return vec4(clip.xy, b.z.div(b.w).mul(clip.w), clip.w); })();
 const behind = m => { if (!/pajama|salwar|jeans|chadra/.test(m.name) || m.userData.behind) return m; if (!pushed.has(m)) { const n = toNode(m); n.vertexNode = back; n.userData.behind = true; pushed.set(m, n); } return pushed.get(m); };
 export class Actor {
+  static all = new Set();   // per il riscaldamento degli shader prima di giocare
   constructor(name, scene) {
+    Actor.all.add(this);
     this.root = new THREE.Group();
     this.body = cloneSkinned(model(name)); this.body.position.set(0, 0, 0);
     // Le tracce puntano ai nomi unici del primo scheletro: costruisci la mappa osso → nome pulito.

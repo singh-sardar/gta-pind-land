@@ -72,7 +72,8 @@ export async function loadModels(files) {
     clips[file] = g.animations;
     g.scene.traverse(o => {
       if (!o.isMesh) return;
-      o.castShadow = o.receiveShadow = true;
+      o.receiveShadow = true; o.geometry.boundingSphere ?? o.geometry.computeBoundingSphere(); o.updateWorldMatrix(true, false);
+      o.castShadow = o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > 0.35;   // i pezzetti non proiettano: meno oggetti nel passaggio delle ombre
       for (const m of [o.material].flat()) if (/^(grime|crack)/.test(m.name)) { m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -1; o.castShadow = false; }
       const swap = m => {
         const id = /^tex_(.+?)(?:__.*)?(?:\.\d+)?$/.exec(m.name)?.[1];

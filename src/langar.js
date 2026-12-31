@@ -16,7 +16,7 @@ const THANKS = [['“Waheguru. Just a little, please.”', '“ਵਾਹਿਗ�
 export class Langar {
   constructor(scene, g) {
     this.g = g; this.serving = null;
-    const seat = (k, p, y, a, anim) => { const n = new Actor(cast(k), scene); n.kind = k; n.pos.set(p.x, y, p.z); n.root.rotation.y = a; n.play(anim, 0); movers.add({ x: p.x, z: p.z, y, r: 0.35, h: 1, ref: { person: n } }); return n; };
+    const seat = (k, p, y, a, anim) => { const n = new Actor(cast(k), scene); n.kind = k; n.pos.set(p.x, y, p.z); n.root.rotation.y = a; n.play(anim, 0); movers.add({ x: p.x, z: p.z, y, r: 0.35, h: 1, ref: { person: n } }); n.root.visible = false; return n; };   // update() li mostra da vicino
     this.eaters = EATERS.map(([k, x, z]) => seat(k, toWorld(L, x, z), FLOOR, Math.PI / 2, 'sit_ground'));
     this.sangat = SANGAT.map(([k, x, z, a, up = 0]) => seat(k, toWorld(G, x, z), HALL + up, a, 'sit_ground')); this.cook = seat('sevadar', toWorld(L, 4.8, -0.05), FLOOR, -Math.PI / 2, 'idle');
     const steel = new THREE.MeshStandardMaterial({ color: 0xc9ced2, metalness: 0.9, roughness: 0.3, side: THREE.DoubleSide }), o = this.balti = new THREE.Group();
