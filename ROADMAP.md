@@ -6,7 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Shower at the motor: take off the kurta first (kachhera and dastar stay); the woman bathes in her suit
+Nothing right now.
 
 ## To do
 
@@ -139,6 +139,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Bathing at the motor: the man undresses to his kachhera and folds his clothes on the rim, dries off and dresses again; the dastar stays on; the woman bathes in her suit
 - [x] NPC clothes keep the same colours up close and far away
 - [x] The manja in your kothi stands along the wall, and you sit on its side, feet on the ground
 - [x] Rani's rope is held in your right hand, 2.5 m long, sagging when slack and pulling when taut

@@ -5,6 +5,7 @@ What changed in each release of Gta Pind Land. Newest first.
 ## Unreleased
 
 ### Better
+- Bathing at the motor: you undress to the kachhera and fold your clothes on the rim, then dry off and dress again. The dastar stays on. The woman bathes in her suit.
 - People of the pind keep the same clothes colours as you walk up to them.
 - The manja in your kothi no longer sticks into the wall, and you sit on its side.
 - Rani's rope is in your hand and 2.5 m long: it sags when slack and pulls her along when taut.
