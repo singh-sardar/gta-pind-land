@@ -23,6 +23,7 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Different kinds of kheti and different mandis depending on the season
 - [ ] At least 10 crops to grow, each with its own way of farming
 - [ ] When the khet is sown, birds like gulls come to eat the worms
+- [ ] Bought fields work like your own: after sowing the fasal ripens over time, you harvest it, load the trolley and take it to the mandi to get paid; you can hire people (sepi, labourers, a tractor driver) to do the work for you, for wages
 
 ### Priority
 
