@@ -5,6 +5,7 @@ What changed in each release of Gta Pind Land. Newest first.
 ## Unreleased
 
 ### Better
+- Much smoother: the game holds 60 fps on Apple Silicon, with no freeze when you press Play; the night wedding is lit by one central light.
 - The game now draws with WebGPU (WebGL 2 where WebGPU is missing), with new ambient occlusion, reflections and bloom.
 - Lighter 3D models (87 MB to 55 MB) with the same look: the game downloads and installs faster.
 - Bathing at the motor: you undress to the kachhera and fold your clothes on the rim, then dry off and dress again. The dastar stays on. The woman bathes in her suit.

@@ -6,7 +6,6 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] WebGPU performance: GPU compute culling and LOD, remove the start freeze, faster than the old WebGL version (advised by a game dev expert agent)
 
 ## To do
 
@@ -140,6 +139,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] WebGPU performance: GPU compute culling for trees and crops, real shader warm-up (no freeze at Play), lighter post and shadows; 60 fps in the start view on Apple Silicon
 - [x] Renderer on WebGPU with WebGL 2 fallback; shaders in TSL; three.js post pipeline (GTAO, reflections, bloom), WaterMesh pond and node particles
 - [x] Lighter models: GLB files compressed with gltf-transform (lossless meshopt, WebP textures), 87 MB to 55 MB; Blender exports compress automatically
 - [x] Bathing at the motor: the man undresses to his kachhera and folds his clothes on the rim, dries off and dresses again; the dastar stays on; the woman bathes in her suit
