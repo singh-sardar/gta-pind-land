@@ -5,6 +5,7 @@ What changed in each release of Gta Pind Land. Newest first.
 ## Unreleased
 
 ### New
+- Realistic field soil: cracked crust, fresh clods and furrows that settle with time, sown rows, stubble and wet mud; dust and mud fly while you work.
 - Field map while you farm: percent covered, rows to work back and forth with checkpoints, your trail and the way to the next row.
 
 ## 0.6.0 · 2026-12-30

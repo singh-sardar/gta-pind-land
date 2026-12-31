@@ -13,7 +13,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] The manja in your kothi sticks into the wall, and you sit in the middle of it: sit on its side, like on a real manja
 - [ ] The rope of Rani and the other animals is held in your hand, not tied to your back, and has a set length
 - [ ] Kheti missions: ploughing, sowing, night watering, fertiliser, harvest, mandi
-- [ ] More realistic soil when you work the fields: tilled, workable, ready to sow (ask a game dev expert agent how)
 - [ ] Vehicles in a khet damage the crop, and handle differently by soil and by how wet it is
 - [ ] Grass and crop eaten by cows and other animals visibly disappear
 - [ ] Mission: kaddu time
@@ -150,6 +149,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Realistic field soil: cracked crust, fresh clods and furrows that settle, sown rows, stubble, wet mud in the furrows; dust and mud when you work
 - [x] Field map while you farm: the field grid, percent covered, rows worked back and forth with checkpoints, your trail and the way to the next row
 - [x] Water at the motor with waves, foam and spray; the jet breaks on your body
 - [x] A real shower at the motor: wade, splash, soap and rinse; clothes get wet and dry slowly; live water sound
