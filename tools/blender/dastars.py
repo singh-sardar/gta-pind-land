@@ -57,13 +57,13 @@ PROF_DUMALLA = [(.82, 0), (.85, .04), (.91, .08), (.97, .13), (1.0, .18), (.965,
 PROF_PARNA = [(.80, 0), (.84, .035), (.90, .07), (.97, .10), (1, .125), (.96, .152), (.83, .175), (.60, .191), (.32, .199), (0, .202)]
 PROF_PATKA = [(.88, 0), (.93, .035), (.97, .06), (.98, .08), (.93, .105), (.80, .128), (.58, .146), (.30, .1555), (0, .158)]
 BASE = dict(n=6, F=.083, S=.023, B=.006, df=.0222, ds=.0185, db=.0125, w=.050, lip=.0046, W=.118, Df=.119, Db=.127, prof=PROF, hs=1, keel=.008, peak=.024, tilt=.012, creases=6, camp=.00040, twist=0, wob=.0006, rough=.0003, capc=.0006, half=.45, stack=.0008, check=False, fan=False, tail=False, tuck=True, khanda=False, joora=0, one=False, M=40, K=28)
-# one: larh in vista solo a sinistra di chi porta, a destra la stoffa e' tirata liscia (pech) fino alla nok, come nelle pagg vere
-STYLE = {  # patiala: larga, larh regolari; morni: alta e appuntita con turla; vattan: fitta di grinze; amritsari: stretta, larh fini
- 'dastar_patiala': dict(BASE, one=True),
+# one: larh in vista solo a sinistra di chi porta, a destra la stoffa e' tirata liscia (pech) fino alla nok (morni / Ludhiana / Nikku wali)
+STYLE = {  # patiala: larga, larh netti su entrambi i lati; morni: alta e appuntita, larh da un lato; vattan: niente larh netti, solo grinze; amritsari: stretta, larh fini
+ 'dastar_patiala': dict(BASE),
  'dastar_dumalla': dict(BASE, n=9, F=.083, S=.036, B=.010, df=.0186, ds=.0212, db=.0232, w=.044, lip=.0036, W=.111, Df=.115, Db=.122, prof=PROF_DUMALLA, keel=.001, peak=0, tilt=.004, creases=5, camp=.0005, wob=.0012, stack=.0004, tuck=False, khanda=True, M=32, K=20, hs=.95),
  'parna': dict(BASE, n=3, F=.080, S=.027, B=.010, df=.0290, ds=.0260, db=.022, w=.070, lip=.0088, W=.111, Df=.115, Db=.122, prof=PROF_PARNA, keel=.001, peak=.004, tilt=.004, creases=9, camp=.0008, wob=.0042, rough=.0010, capc=.0022, stack=.0012, check=True, tail=True, tuck=False),
  'dastar_morni': dict(BASE, one=True, n=7, df=.0208, ds=.0172, db=.0115, w=.046, lip=.0044, W=.113, Df=.117, Db=.123, hs=1.13, keel=.018, peak=.046, creases=4, camp=.0003, fan=True, M=34),
- 'dastar_vattan': dict(BASE, one=True, n=6, lip=.0036, W=.116, creases=11, camp=.0005, stack=.0013, twist=.0008, wob=.0015, rough=.0007, capc=.0013, peak=.020),
+ 'dastar_vattan': dict(BASE, n=6, lip=.0015, W=.116, creases=11, camp=.0006, stack=.0013, twist=.0010, wob=.0015, rough=.0007, capc=.0013, peak=.020),
  'dastar_amritsari': dict(BASE, n=8, df=.0172, ds=.0140, db=.0092, w=.038, lip=.0036, W=.109, Df=.115, Db=.121, keel=.012, peak=.030, creases=4, camp=.0003, M=32),
  'patka': dict(BASE, n=0, K=44, F=.070, S=.036, B=.010, lip=.0024, W=.091, Df=.110, Db=.110, prof=PROF_PATKA, keel=0, peak=0, tilt=0, capc=.0009, wob=.001, joora=.040, tuck=False),
 }
