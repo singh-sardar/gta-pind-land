@@ -3,7 +3,7 @@ import json, subprocess, os
 from concurrent.futures import ThreadPoolExecutor
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 TEX = "brown_mud_dry dry_mud_field_001 farm_soil brown_mud_02 grass_path_2 sparse_grass leafy_grass red_brick_03 brick_wall_09 worn_brick_floor plastered_wall_04 painted_plaster_wall worn_plaster_wall clay_plaster concrete_wall_007 corrugated_iron_02 bark_brown_02 bark_willow eucalyptus_bark cotton_jersey road_damaged_clean raked_dirt rough_plaster_brick_02".split()
-MOD = "grass_medium_01 grass_bermuda_01 shrub_01 weed_plant_02 dandelion_01 wooden_bucket_01 metal_jug brass_pot_01 street_rat".split()
+MOD = []   # no Poly Haven models are used by the game
 HDR = "kloofendal_48d_partly_cloudy_puresky kloppenheim_06_puresky citrus_orchard_road_puresky".split()
 curl = lambda *a: subprocess.check_output(["curl", "-sfL", "--retry", "3", "-A", "asset-client/1.0", *a])
 files = lambda i: json.loads(curl("https://api.polyhaven.com/files/" + i))
