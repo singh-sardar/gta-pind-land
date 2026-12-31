@@ -14,6 +14,11 @@ Updated with every push. `main` only holds playable versions.
 
 ## To do
 
+### Next, after the release
+- [ ] KTX2 texture compression (install KTX-Software toktx): less GPU memory and faster loading
+- [ ] Contact shadows (three's sss()) under feet and objects, high quality only
+- [ ] Delete the unused HDRI skies (14 MB) and their entry in tools/fetch-assets.py
+
 ### Priority
 
 ### Main story: become the sarpanch
