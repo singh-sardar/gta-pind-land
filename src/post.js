@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BlendMode, RenderPipeline } from 'three/webgpu';
-import { Fn, If, clamp, unpackRGBToNormal, packNormalToRGB, dot, exp, float, fract, getViewPosition, length, max, min, mix, mrt, normalView, normalize, output, pass, pow, rtt, sample, screenCoordinate, select, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
+import { Fn, If, acesFilmicToneMapping, clamp, unpackRGBToNormal, packNormalToRGB, dot, exp, float, fract, getViewPosition, length, max, min, mix, mrt, normalView, normalize, output, pass, pow, rtt, sample, screenCoordinate, select, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -14,13 +14,6 @@ import { abs, context, depthToViewZ, getScreenPositionAndDepth, int, interleaved
     supporta le ombre a cascata di SunLight) e il color grading (lift/gain del look di ogni stagione).
     Convenzione: l'alpha della scena è 1 - riflettività (scritta da acqua e terreno bagnato); l'SSR pesa quella. */
 const ign = p => fract(float(52.9829189).mul(fract(dot(p, vec2(0.06711056, 0.00583715)))));
-const mul3 = (a, b, c, x) => a.mul(x.x).add(b.mul(x.y)).add(c.mul(x.z));   // matrice per colonne · vettore
-function aces(x) {   // curva RRT+ODT di Stephen Hill (la stessa di three, senza il suo 1/0.6 di esposizione)
-  x = mul3(vec3(0.59719, 0.076, 0.0284), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777), x);
-  x = x.mul(x.add(0.0245786)).sub(0.000090537).div(x.mul(x.mul(0.983729).add(0.4329510)).add(0.238081));
-  return clamp(mul3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602), x), 0, 1);
-}
-
 /*  Ombre di contatto: SSSNode di three con un solo cambio, uno scarto minimo fra ostacolo e raggio. A mezza risoluzione l'origine
     del raggio cade fra due texel della profondità e la superficie stessa gli passa davanti di pochi mm: senza scarto puntini e
     chiazze a blocchi su cofani, matke e ruote. Il resto è setup() della libreria (r188); al posto della luce riceve la direzione del sole in vista (SunLight non ha target). */
@@ -92,7 +85,7 @@ export class Post {
     const normal = sample(u => unpackRGBToNormal(nTex.sample(u)));   // GTAO e SSR la campionano alle proprie uv
     const aoPass = ao(depth, normal, camera);
     aoPass.resolutionScale = hi ? 0.5 : 0.34; aoPass.samples.value = hi ? 12 : low ? 6 : 8; aoPass.radius.value = 0.85;
-    const bloomPass = bloom(min(color, vec4(12)), 0.22, 0.3, 1.6);   // tetto a 12 come prima: i riflessi del sole sull'acqua non accecano
+    const bloomPass = bloom(min(color, select(depth.x.lessThan(1), vec4(12), vec4(2))), 0.22, 0.3, 1.6);   // tetto a 12: i riflessi del sole sull'acqua non accecano; il cielo attorno al sole ha un tetto basso, se no il suo alone sbianca mezzo quadro
     this.fx = [aoPass, bloomPass];
     const volTex = !low && gaussianBlur(rtt(this.volume(depth, hi ? 14 : 8), null, null, { resolutionScale: hi ? 0.5 : 0.34 }), 1, 2);   // la marcia nel volume a mezza risoluzione, non solo la sfocatura
     let ssrPass = null;
@@ -114,9 +107,9 @@ export class Post {
       c.mulAssign(mix(1, aoPass.getTextureNode().sample(u).r, 0.85));
       // solo da vicino (lontano il raggio è sotto il pixel) e solo sulle facce al sole: quelle in ombra propria le scurisce già la luce
       if (contact) c.mulAssign(mix(1, contact.getTextureNode().sample(u).r, smoothstep(18, 6, dist).mul(smoothstep(0.1, 0.4, dot(unpackRGBToNormal(nTex.sample(u)), U.sunView)))));
-      if (volTex) c.addAssign(U.sunCol.mul(volTex.sample(u).r));
+      if (volTex) c.addAssign(U.sunCol.mul(volTex.sample(u).r).mul(0.08));   // raggi appena percepibili: a piena forza, controsole, la foschia sbiancava tutto il quadro
       c.addAssign(bloomPass.getTextureNode().sample(u).rgb);
-      c.assign(aces(c.mul(U.exposure)));
+      c.assign(acesFilmicToneMapping(c, U.exposure.mul(0.6)));   // la curva di three divide per 0.6: lo stesso ACES di prima
       // Color grading: contrasto attorno al grigio medio, ombre/luci tinte, saturazione, vignetta e grana.
       c.assign(pow(max(c, 0), vec3(1 / 2.2))); c.assign(c.sub(0.45).mul(U.contrast).add(0.45));
       const l = dot(c, vec3(0.2126, 0.7152, 0.0722)).toVar(); c.addAssign(U.lift.mul(l.oneMinus()).mul(l.oneMinus())); c.mulAssign(mix(vec3(1), U.gain, smoothstep(0.2, 1, l))); c.assign(mix(vec3(l), c, U.sat));

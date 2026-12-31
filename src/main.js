@@ -170,27 +170,29 @@ const g = {
 };
 let particles, khalaView, weather, crowd, estate, wedding, ground, canopy, crops, forest, village, player, quests, glass, rope, mode = 'walk';
 let mood = null;
-const GREY = new THREE.Color(0.42, 0.45, 0.48), FOG_W = new THREE.Color(0.6, 0.63, 0.66), DUST = new THREE.Color(0.62, 0.45, 0.27), NIGHT = new THREE.Color(0.03, 0.03, 0.055), tmpC = new THREE.Color();
-const TWI = new THREE.Color(0.3, 0.17, 0.12), TWI_ENV = new THREE.Color(0.05, 0.04, 0.05), HAZE_LOW = new THREE.Color(0.86, 0.6, 0.42), HAZE_HIGH = new THREE.Color(0.62, 0.7, 0.8), MOON = new THREE.Color(0.62, 0.7, 0.9), MIE = new THREE.Color(0.451084, 0.681483, 1), MIE_DUST = new THREE.Color(1, 0.55, 0.22), ALB_DUST = new THREE.Color(0.95, 0.62, 0.36), WHITE = new THREE.Color(1, 1, 1);
+const GREY = new THREE.Color(0.34, 0.36, 0.39), FOG_W = new THREE.Color(0.44, 0.46, 0.48), DUST = new THREE.Color(0.62, 0.45, 0.27), NIGHT = new THREE.Color(0.03, 0.03, 0.055), tmpC = new THREE.Color();
+const TWI = new THREE.Color(0.3, 0.17, 0.12), TWI_ENV = new THREE.Color(0.05, 0.04, 0.05), HAZE_LOW = new THREE.Color(0.86, 0.6, 0.42), HAZE_HIGH = new THREE.Color(0.5, 0.58, 0.68), MOON = new THREE.Color(0.62, 0.7, 0.9), MIE = new THREE.Color(0.451084, 0.681483, 1), MIE_DUST = new THREE.Color(1, 0.55, 0.22), ALB_DUST = new THREE.Color(0.95, 0.62, 0.36), WHITE = new THREE.Color(1, 1, 1);
 const fx = { exposure: 1, sat: 1, contrast: 1, lift: new THREE.Color(), gain: new THREE.Color(1, 1, 1), density: 0.01, sunColor: new THREE.Color() };
 const ss = THREE.MathUtils.smoothstep, lerp = THREE.MathUtils.lerp;
 /** Fonde stagione, meteo e sera in luce, nebbia, cielo e color grading. */
 function atmosphere(w) {
   g.evening = Math.max(wedding?.dusk ?? 0, darkness(save.clock) * 0.8); const el = sunAt(w);
   const m = mood, e = g.evening, fl = weather.flash;
-  const day = lerp(1, 0.62, w.cloud) * lerp(1, 0.09, e); scene.environmentIntensity = m.env * lerp(1, 0.62, w.cloud) + fl * 0.8; scene.backgroundIntensity = 0.95 * lerp(1, 0.55, w.rain);
+  const day = lerp(1, 0.62, w.cloud) * lerp(1, 0.09, e);
+  scene.environmentIntensity = m.env * lerp(1, 0.62, w.cloud) * lerp(1, 0.6, ss(el, -2, 10)) + fl * 0.8;   // di giorno l'ombra è un terzo del sole, non quasi uguale: il kurta in ombra non resta bianco pieno
+  scene.backgroundIntensity = 0.3 * lerp(1, 0.55, w.rain);   // il cielo visto: Preetham è tarato per un'esposizione metà della nostra e attorno al sole sbiancava mezzo quadro; la luce del cielo (PMREM) resta piena
   // Cielo: foschia e polvere nella diffusione di Mie, nuvole dal meteo, il disco del sole sparisce nell'andhi.
   sky3.cloudCoverage.value = 0.22 + 0.78 * w.cloud; sky3.cloudDensity.value = 0.3 + 0.6 * w.cloud + 0.1 * w.rain; sky3.cloudSpeed.value = 0.00002 * (0.5 + 2 * w.wind);
   sky3.mieCoefficient.value = 0.005 + 0.012 * w.fog + 0.05 * w.dust; sky3.rayleigh.value = 1 - 0.4 * w.cloud - 0.5 * w.dust;
   sky3.mieColor.value.copy(MIE).lerp(MIE_DUST, w.dust); sky3.mieAlbedo.value.copy(WHITE).lerp(ALB_DUST, w.dust); sky3.showSunDisc.value = 1 - Math.max(w.dust, w.fog * 0.8);
   SKY.night.value.setRGB(0.012, 0.016, 0.03).lerp(TWI_ENV, (1 - ss(el, -4, 0.5)) * (1 - ss(-el, 6, 16)));   // il cielo di Preetham di notte è nero: crepuscolo e un filo di luce blu
-  SKY.gain.value = (1 + 1.7 * (1 - ss(el, 0, 30))) * lerp(1, 0.45, w.cloud);   // occhio che si adatta: il cielo di Preetham vicino all'alba è molto più scuro   // il cielo di Preetham di notte è nero: un filo di luce blu
+  SKY.gain.value = (1 + 1.7 * (1 - ss(el, 0, 30))) * lerp(1, 0.4, w.cloud);   // occhio che si adatta: il cielo di Preetham vicino all'alba è molto più scuro   // il cielo di Preetham di notte è nero: un filo di luce blu
   scene.fog.color.copy(HAZE_HIGH).lerp(HAZE_LOW, ss(-el, -25, -2)).multiplyScalar(0.9).lerp(GREY, w.cloud * 0.7).lerp(FOG_W, w.fog * 0.8 * (1 - w.dust)).lerp(DUST, w.dust * 0.85).lerp(TWI, (1 - ss(el, -4, 0.5)) * (1 - ss(-el, 6, 16)) * 0.8).lerp(NIGHT, Math.max(ss(-el, 6, 16), ss(e, 0.42, 0.8)) * 0.94);
   scene.fog.density = m.fog + w.fog * w.fog * 0.024 + w.rain * 0.006 + w.dust * 0.012;
   FOG.density.value = scene.fog.density * 1.25; FOG.height.value = lerp(lerp(80, 6, w.fog), 25, w.dust);
   HZ.top.value = 0.1 + scene.fog.density * 32; HZ.cloud.value = w.cloud; HZ.flash.value = fl; HZ.flashDir.value.copy(weather.flashDir); const twi = 1 - ss(el, -4, 0.5), deep = ss(-el, 6, 16); HZ.dusk.value = Math.max(ss(e, 0.42, 0.8), twi) * 0.985; HZ.deep.value = deep;
   sky.uLamp.value = Math.max(sky.uLamp.value, e);
-  fx.exposure = m.exp * lerp(1, 1.12, w.cloud) * lerp(1, 1.5, e); fx.sat = m.sat * lerp(1, 0.86, Math.max(w.cloud * 0.6, w.fog)); fx.contrast = m.con; fx.lift.setRGB(...m.lift); fx.gain.setRGB(...m.gain).lerp(tmpC.setRGB(0.96, 0.99, 1.05), w.cloud * 0.6); fx.density = 0.0045 + w.fog * 0.016 + w.dust * 0.01 + m.fog * 0.8;
+  fx.exposure = m.exp * lerp(1, 1.04, w.cloud) * lerp(1, 1.5, e); fx.sat = m.sat * lerp(1, 0.86, Math.max(w.cloud * 0.6, w.fog)); fx.contrast = m.con; fx.lift.setRGB(...m.lift); fx.gain.setRGB(...m.gain).lerp(tmpC.setRGB(0.96, 0.99, 1.05), w.cloud * 0.6); fx.density = 0.0045 + w.fog * 0.016 + w.dust * 0.01 + m.fog * 0.8;
   fx.sunColor.copy(sun.color).multiplyScalar(sun.intensity * (el > -1 ? 0.55 : 0.08));   // al chiaro di luna i raggi nell'aria quasi spariscono
   relight();
   return day;
