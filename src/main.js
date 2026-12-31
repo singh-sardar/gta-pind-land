@@ -23,6 +23,7 @@ import { Actor, HOLD, Player, registerClips, setDastar, revealDastar, dress, bar
 import { ROPE, leash, ropePoints } from './rope.js';
 import { makeRibbon, stepRibbon, stripVerts } from './ribbon.js';
 import { hangCloth } from './clothsim.js';
+import { makeMirror } from './mirror.js';
 import { CLOTHES, buy, price, stall } from './shop.js';
 import { Tractor } from './tractor.js';
 import { Bike, seatRider } from './bike.js';
@@ -71,7 +72,7 @@ const CANOPY = [
 
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 const saved = load();
-const save = { step: 0, season: 0, money: 12500, style: 'parna', color: '#c8431b', clean: 0, outfit: null, cloth: null, cells: null, front: 0, health: 1, house: 0, land: {}, trust: 0, clock: 6.6, day: 1, ...saved };
+const save = { step: 0, season: 0, money: 12500, style: 'parna', color: '#c8431b', clean: 0, outfit: null, cloth: null, cells: null, front: 0, health: 1, house: 0, land: {}, trust: 0, clock: 7.5, day: 1, ...saved };
 
 const renderer = new WebGPURenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance', forceWebGL: location.search.includes('webgl') });   // WebGPU, o WebGL 2 dove manca (?webgl per provarlo)
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -169,7 +170,7 @@ const g = {
   loadTrolley(v) { if (g.tractor.grain) g.tractor.grain.visible = v; },
   rani(mode) { g.cow.mode = mode; const p = mode === 'field' ? PLACES.mustard : mode === 'home' ? g.spots.shed : null; if (p) { g.cow.pos.set(p.x, 0, p.z); g.cow.obj.rotation.y = mode === 'home' ? g.spots.shedAngle : 1; } rope.visible = mode === 'lead'; },
 };
-let particles, khalaView, weather, crowd, estate, wedding, ground, canopy, crops, forest, village, player, quests, glass, rope, mode = 'walk';
+let particles, khalaView, weather, crowd, estate, wedding, ground, canopy, crops, forest, village, player, quests, glass, rope, mirrorGlass = null, mode = 'walk';
 let mood = null;
 const GREY = new THREE.Color(0.34, 0.36, 0.39), FOG_W = new THREE.Color(0.44, 0.46, 0.48), DUST = new THREE.Color(0.62, 0.45, 0.27), NIGHT = new THREE.Color(0.03, 0.03, 0.055), tmpC = new THREE.Color();
 const TWI = new THREE.Color(0.3, 0.17, 0.12), TWI_ENV = new THREE.Color(0.05, 0.04, 0.05), HAZE_LOW = new THREE.Color(0.86, 0.6, 0.42), HAZE_HIGH = new THREE.Color(0.5, 0.58, 0.68), MOON = new THREE.Color(0.62, 0.7, 0.9), MIE = new THREE.Color(0.451084, 0.681483, 1), MIE_DUST = new THREE.Color(1, 0.55, 0.22), ALB_DUST = new THREE.Color(0.95, 0.62, 0.36), WHITE = new THREE.Color(1, 1, 1);
@@ -356,7 +357,7 @@ async function tying(on, style, color, k = 0) {
     else { if (k === 1) player.play('tie_dastar', 0.3); tie.want = Math.min(1, (k - 1) / 3) * 0.86; }   // la baaj finisce il resto
     tie.k = k; return;
   }
-  g.tying = false; tie.k = -1; tieCloth.visible = false; setDastar(player, style, color); player.actions.tie_dastar.time = 6.8; await new Promise(r => setTimeout(r, 2200)); player.play('idle', 0.4);
+  g.tying = false; tie.k = -1; tieCloth.visible = false; setDastar(player, style, color); const a = player.actions.tie_dastar; if (a && player.current === 'tie_dastar') { a.time = 6.8; await new Promise(r => setTimeout(r, 2200)); } player.play('idle', 0.4);   // annullato ancora alla pooni: niente chiusura del nodo
 }
 /** La striscia tra i pugni: creata prima del riscaldamento, così il suo materiale è già compilato. */
 const tieCloth = (() => {
@@ -398,9 +399,11 @@ function baaj(on) {
 }
 async function mirror() {
   if (who === 'f') return wardrobe();
-  mode = 'mirror'; showBody(true); const sp = g.spots.mirror; player.pos.set(sp.x, 0, sp.z); player.root.rotation.y = sp.face; player.play('idle'); document.exitPointerLock?.();
+  mode = 'mirror'; showBody(true); const sp = g.spots.mirror; player.pos.set(sp.x, 0, sp.z); player.root.rotation.y = sp.face + Math.PI; player.play('idle'); document.exitPointerLock?.(); mirrorGlass?.show(true);   // davanti allo specchio, non di spalle
   const r = await ui.tieDastar({ style: save.style, color: save.color }, (s, c) => setDastar(player, s, c), k => audio.ui(k), tying, baaj);
-  Object.assign(save, r); mode = 'walk'; showBody(!firstPerson); audio.ui("good"); if (!quests.emit('dastar')) g.persist();
+  mirrorGlass?.show(false); mode = 'walk'; showBody(!firstPerson); player.root.rotation.y = yaw = sp.face; snap = true;
+  if (!r) return setDastar(player, save.style, save.color);   // annullato: resta la dastar di prima
+  Object.assign(save, r); audio.ui("good"); if (!quests.emit('dastar')) g.persist();
 }
 /* ---- Bagno alla motor: si guada, si sta sotto il getto, schizzi, sapone, risciacquo; i vestiti si bagnano e asciugano ---- */
 const bath = { act: null, actT: 0, soap: SPOTS.map(() => 0), wet: [0, 0], slosh: 0, under: false, dur: { splash: 1.1, soap: 6, rinse: 3 } }; let lather = null;
@@ -707,8 +710,11 @@ function gripTool() {
   if (g.tool === 'kahi' && /^(dig|hoe|work)$/.test(player.current)) {   // il manico passa per i due pugni; la lama guarda chi zappa
     hA.copy(inFist(r, 0.018)); hB.copy(inFist(fist('l'), 0.018)); gY.subVectors(hA, hB).normalize(); gZ.set(-Math.sin(a), 0, -Math.cos(a)); gX.crossVectors(gY, gZ).normalize(); gZ.crossVectors(gX, gY);
     o.quaternion.setFromRotationMatrix(gM.makeBasis(gX, gY, gZ)); o.position.copy(hA).addScaledVector(gY, -0.88);
-  } else {                   // daati (e kahi portata fra un colpo e l'altro): manico nel pugno destro, la lama esce dalla parte del pollice
-    gY.copy(r.ax); gX.copy(r.d); gX.addScaledVector(gY, -gX.dot(gY)).normalize(); gZ.crossVectors(gX, gY); o.quaternion.setFromRotationMatrix(gM.makeBasis(gX, gY, gZ)); o.position.copy(inFist(r, 0.016)).addScaledVector(gY, g.tool === 'kahi' ? -0.55 : -0.055);
+  } else if (g.tool === 'kahi') {   // portata fra un colpo e l'altro: presa in cima al manico, lama bassa davanti ai piedi; tutto sotto il pugno, mai vicino alla testa o alla dastar
+    gZ.set(Math.sin(a), 0, Math.cos(a)); gY.set(0, 0.77, 0).addScaledVector(gZ, -0.64); gX.crossVectors(gY, gZ).normalize(); gZ.crossVectors(gX, gY);
+    o.quaternion.setFromRotationMatrix(gM.makeBasis(gX, gY, gZ)); o.position.copy(inFist(r, 0.018)).addScaledVector(gY, -0.85); o.position.y = Math.max(o.position.y, player.pos.y + 0.03);
+  } else {                   // daati: manico nel pugno destro, la lama esce dalla parte del pollice
+    gY.copy(r.ax); gX.copy(r.d); gX.addScaledVector(gY, -gX.dot(gY)).normalize(); gZ.crossVectors(gX, gY); o.quaternion.setFromRotationMatrix(gM.makeBasis(gX, gY, gZ)); o.position.copy(inFist(r, 0.016)).addScaledVector(gY, -0.055);
   }
 }
 /** Bicchiere nella destra: dritto finché sta in basso, poi segue il polso e si inclina alla bocca. */
@@ -779,17 +785,31 @@ const musicLevel = () => g.party ? THREE.MathUtils.clamp(9 / Math.max(9, dist(PL
 
 /* ---- Telecamera ---- */
 const look = new THREE.Vector3(), camPos = new THREE.Vector3(), dir = new THREE.Vector3(), want = new THREE.Vector3();
-let camDist = 3.4, snap = true, firstPerson = localStorage.getItem('pind-fp') === '1';
+let talkGap = 0, camDist = 3.4, snap = true, firstPerson = localStorage.getItem('pind-fp') === '1';
 /** In prima persona il corpo non si disegna ma continua a proiettare l'ombra. */
 function setFirstPerson(on) {
   firstPerson = on; localStorage.setItem('pind-fp', on ? '1' : '0'); snap = true; showBody(!on);
 }
 function showBody(v) { player.body.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) { m.colorWrite = v; m.depthWrite = v; } }); }
+/** Chi sta parlando col giocatore: l'NPC visibile più vicino entro 4 m. */
+const speaker = () => { let b = null, bd = 16; for (const k in g.npc) { const n = g.npc[k], d = (n.pos.x - player.pos.x) ** 2 + (n.pos.z - player.pos.z) ** 2; if (n.root.visible && d < bd) { bd = d; b = n; } } return b; };
 function moveCamera(dt) {
   if (mode === 'mirror') {
     const a = g.tying && player.actions.tie_dastar; if (a && a.time > 6.6) a.time -= 5.23 / 5 * 4;   // un giro dura 1,046 s: il salto non si vede
+    if (!g.dressing && mirrorGlass) {   // dastar: si guarda lo specchio da dietro la spalla destra, il viso è nel riflesso
+      const p = player.pos, r = player.root.rotation.y, fx = Math.sin(r), fz = Math.cos(r); mirrorGlass.tag(player.root, tieCloth);
+      want.set(p.x - fx * 0.55 - fz * 0.42, 1.82, p.z - fz * 0.55 + fx * 0.42); camera.position.lerp(want, Math.min(1, dt * 5));
+      look.lerp(new THREE.Vector3(p.x + fx * 0.81, 1.7, p.z + fz * 0.81), Math.min(1, dt * 6)); camera.lookAt(look); snap = true; return;
+    }
     const r = player.root.rotation.y, full = g.dressing, h = full ? 1.02 : 1.66, d = full ? 2.7 : 1.25; want.set(player.pos.x + Math.sin(r - 0.28) * d, h + (full ? 0.25 : 0.06), player.pos.z + Math.cos(r - 0.28) * d);
     camera.position.lerp(want, Math.min(1, dt * 5)); look.lerp(new THREE.Vector3(player.pos.x - Math.cos(r) * 0.2, h, player.pos.z + Math.sin(r) * 0.2), Math.min(1, dt * 6)); camera.lookAt(look); snap = true; return;
+  }
+  const npc = ui.talking && mode === 'walk' && !sitting && speaker();
+  if (npc) {   // dialogo: sopra la spalla del giocatore, verso il viso di chi parla
+    const p = player.pos, dx = npc.pos.x - p.x, dz = npc.pos.z - p.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, face = Math.atan2(dx, dz), rot = player.root.rotation;
+    rot.y += Math.atan2(Math.sin(face - rot.y), Math.cos(face - rot.y)) * Math.min(1, dt * 6); yaw = face; pitch = 0.12;
+    want.set(p.x - ux * 1.25 + uz * 0.5, p.y + 1.7, p.z - uz * 1.25 - ux * 0.5); camera.position.lerp(want, Math.min(1, dt * 4));
+    look.lerp(new THREE.Vector3(p.x + dx * 0.65, p.y + 1.45, p.z + dz * 0.65), Math.min(1, dt * 4)); camera.lookAt(look); snap = true; return;
   }
   const rideV = vehicle(), driven = mode === 'drive' || onBike() || !!lent;
   if (firstPerson && mode !== 'bath' && mode !== 'dance') {
@@ -840,7 +860,8 @@ function tick(dt) {
       const grab = !target && !held && g.things.reach(player.pos.x + Math.sin(player.root.rotation.y) * 0.5, player.pos.z + Math.cos(player.root.rotation.y) * 0.5);
       const inField = (save.season !== 1 || g.feeding) && g.farm.index(player.pos.x, player.pos.z) >= 0 && !target;
       if (ui.talking || quests.busy || still > 0) ui.prompt(''); else if (sitting) ui.prompt('E', t(['Stand up', 'ਉੱਠੋ'])); else if (g.spar.on) ui.prompt(''); else if (held) ui.prompt('F', t(['Put down (click to throw)', 'ਰੱਖੋ (ਸੁੱਟਣ ਲਈ ਕਲਿੱਕ)'])); else if (grab && !inField) ui.prompt('F', t(['Pick up', 'ਚੁੱਕੋ'])); else ui.prompt('E', target ? (typeof target.label === 'function' ? target.label() : t(target.label)) : inField ? t(g.feeding ? ['Hold to scatter the khaad by hand', 'ਹੱਥੀਂ ਖਾਦ ਦਾ ਛੱਟਾ ਦੇਣ ਲਈ ਦੱਬੀ ਰੱਖੋ'] : save.season === 2 ? ['Hold to reap with the daati', 'ਦਾਤੀ ਨਾਲ ਵੱਢਣ ਲਈ ਦੱਬੀ ਰੱਖੋ'] : handJob(player.pos.x, player.pos.z) === 'khala' ? ['Hold: cut a batt or dig the khala with the kahi · R: raise a batt', 'ਦੱਬੀ ਰੱਖੋ: ਕਹੀ ਨਾਲ ਵੱਟ ਵੱਢੋ ਜਾਂ ਖਾਲ਼ ਪੁੱਟੋ · R: ਵੱਟ ਪਾਓ'] : ['Hold to dig with the kahi and sow by hand', 'ਕਹੀ ਨਾਲ ਪੁੱਟਣ ਤੇ ਛੱਟਾ ਦੇਣ ਲਈ ਦੱਬੀ ਰੱਖੋ']) : '');
-      if (target && !sitting && still <= 0 && pressed.has('KeyE')) target.act();
+      talkGap = ui.talking || quests.busy ? 0.4 : Math.max(0, talkGap - dt);   // l'E che chiude un dialogo non apre subito lo specchio (o altro) lì accanto
+      if (target && !sitting && still <= 0 && talkGap <= 0 && pressed.has('KeyE')) target.act();
     } else { ui.prompt(''); if (mode === 'drive') drive(dt); else g.tractor.update(dt, { x: 0, y: 0 }); if (onBike()) riding(dt); else g.bike.update(dt, { x: 0, y: 0 }); if (lent) borrowing(dt); }
     g.spar.update(dt, g.blocking); g.gatka.update(dt, camera.position, pressed); g.traffic.update(dt, player.pos, camera, save.clock, save.season); g.lend.update(dt, lent, player); g.langar.update(dt, camera.position, () => inFist(fist('r'), 0.012)); g.things.update(dt); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.solid ??= person(n); n.solid.x = n.pos.x; n.solid.z = n.pos.z; }
     runLater(dt); g.explore.update(dt, player.pos, g.tractor); if (pressed.has('KeyJ') && !ui.talking && !quests.busy) g.explore.journal();
@@ -941,12 +962,12 @@ async function init() {
   weather = new Weather(scene, audio); weather.onChange = k => { if (playing) ui.toast(t(KINDS[k].name)); g.refreshStats(); };
   ground = await createGround(g.farm, weather.u.rain); khalaView = createKhala(scene, ground.group.children[0].material, g.khala); hintMarks = new HintMarks(scene); village = createVillage(scene, colliders, camera); estate = new Estate(scene, g); canopy = createCanopy(); scene.add(ground.group, canopy.mesh);
   forest = new Forest(scene, renderer); crops = new CropScatter(scene, g.farm, ground.grassAt, renderer); crops.tracks = g.tracks; crops.grazed = g.grazed;
-  g.tractor = new Tractor(scene); g.things = new Things(scene); g.bike = new Bike(scene, 69.4, 35.4, 0.3);
+  g.tractor = new Tractor(scene); g.things = new Things(scene); g.bike = new Bike(scene, 68.5, 26.6, Math.PI - 0.35);   // la Bullet a nord del trattore, verso la strada: nessuno dei due blocca l'altro
   particles = new Particles(scene, settings.quality); g.particles = particles; for (const v of [g.tractor, g.bike]) Object.assign(v, { fx: particles, soft: ground.softAt }); g.explore = new Explore(scene, g, colliders);
   const known = registerClips([...clips.people, ...clips.anims]); for (const k in anims) if (known[k]) known[k].root = anims[k].root, known[k].marks = anims[k].marks, known[k].speed = anims[k].speed;   // curve di avanzamento, contatti, m/s del passo
   const hv = (x, z) => toWorld(PLACES.haveli, x, z);
   g.spots = { bebe: hv(-6, 4.4), mirror: { ...hv(-3.4, -1.75), face: Math.PI / 2 }, almirah: hv(-5, -1.5), bed: hv(2.6, -1.95), shed: hv(6, 2.7), shedAngle: Math.PI, gate: hv(0, 9), starter: toWorld(PLACES.motor, -0.6, 2.1), tank: toWorld(PLACES.tubewell, 0, 0), gurdwara: toWorld(PLACES.gurdwara, 0, -1.6), shop: toWorld(PLACES.shop, 0, 2.6), mistri: hv(3.4, 10.4) };
-  player = new Player(who === 'f' && has('player_f') ? 'player_f' : 'player', scene); const st = hv(0, 2); player.pos.set(save.at?.[0] ?? st.x, 0, save.at?.[1] ?? st.z); player.root.rotation.y = Math.PI / 2;
+  player = new Player(who === 'f' && has('player_f') ? 'player_f' : 'player', scene); const st = hv(0, 2); player.pos.set(save.at?.[0] ?? st.x, 0, save.at?.[1] ?? st.z); player.root.rotation.y = yaw = save.at ? Math.PI / 2 : Math.atan2(g.spots.bebe.x - st.x, g.spots.bebe.z - st.z);   // la prima volta si guarda Bebe nel vehra, non il cancello
   if (who === 'f') drape(save.chunni); else setDastar(player, save.style, save.color); wear(save.outfit, save.cloth); setFirstPerson(firstPerson);
   hand = player.bone(/hand.*r$|r.*hand$/i);
   const npc = (k, src, x, z, a, anim) => { const n = g.npc[k] = new Actor(cast(src), scene); n.pos.set(x, floorAt(x, z), z); n.root.rotation.y = a; n.play(anim, 0); return n; };
@@ -975,6 +996,7 @@ async function init() {
   Object.assign(g, { weather, crowd, estate, wedding, post, sky, fx, audio, scene, camera, renderer, player, ui, village, crops, forest, get quests() { return quests; }, get mode() { return mode; }, view(y, p) { yaw = y; pitch = p; snap = true; }, mount, dismount, ride, keys, pressed, tick, things: g.things, clips: known, get held() { return held; } });
   window.game = g;
   { const at = (x, z) => { const p = hv(x, z); return new THREE.Vector3(p.x, floorAt(p.x, p.z), p.z); }; cloths = hangCloth(scene, renderer, { tractor: g.tractor?.obj, line: [at(2.6, 5.6), at(5.6, 5.6)] }); await cloths?.warm(renderer); g.cloths = cloths; }   // stoffa libera sulla GPU (clothsim.js)
+  mirrorGlass = makeMirror(scene, camera);
   await texturesReady(); await warmUp(); audio.prepare();   // never show a material before its photo textures arrive
   clearInterval(tips); $('tip').hidden = $('load').hidden = true; const b = $('b-play'); b.disabled = false; playLabel(); b.focus(); $('b-new').hidden = !saved;
   g.titleShot = true; frame();
@@ -989,7 +1011,7 @@ async function warmUp() {
   const sp = post.scenePass;
   renderer.setRenderTarget(sp.renderTarget); renderer.setMRT(sp.getMRT());
   await renderer.compileAsync(scene, camera);
-  renderer.setRenderTarget(null); renderer.setMRT(null);
+  renderer.setRenderTarget(null); renderer.setMRT(null); await mirrorGlass?.warm(renderer, player.root, tieCloth);
   sun.shadow.needsUpdate = true; post.render(fx, 0);   // un fotogramma vero (sotto la schermata di caricamento): ombre e post
   for (const [o, v, f, c] of saved) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = c; }
 }
