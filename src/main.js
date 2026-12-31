@@ -1,13 +1,15 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
-import { manager, loadModels, loadSky, spawn, has } from './assets.js';
+import { manager, loadModels, spawn, has } from './assets.js';
 import { createGround, createCanopy } from './ground.js';
 import { Particles } from './particles.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
-import { GPUTimer, MeshBasicNodeMaterial, WebGPURenderer } from 'three/webgpu';
-import { Fn, If, clamp, float, floor, max, min, mix, normalize, positionLocal, pow, smoothstep, step, uniform, vec3, vec4 } from 'three/tsl';
-import { h21, vnoise } from './tsl.js';
+import { GPUTimer, MeshBasicNodeMaterial, PMREMGenerator, WebGPURenderer } from 'three/webgpu';
+import { Fn, clamp, densityFogFactor, dot, exp, floor, fog, max, mix, nodeObject, normalize, positionLocal, positionWorld, pow, smoothstep, step, uniform, vec3, vec4 } from 'three/tsl';
+import { sky as skyNode } from 'three/addons/objects/SkyMesh.js';
+import { h21 } from './tsl.js';
+import { sunDir, moonDir, elevation, kelvin, sunKelvin } from './sky.js';
 import { CropScatter, Forest } from './vegetation.js';
 import { Post } from './post.js';
 import { Weather, KINDS, sky } from './weather.js';
@@ -33,7 +35,7 @@ import { Langar } from './langar.js';
 import { TrafficView } from './traffic.js';
 import { Farm, FIELD, Khala, cropHealth, Wear, trample, soil, WET } from './farm.js';
 import { createKhala } from './khala.js';
-import { toWorld, PLACES, POND, fieldAt, plots, props, spots } from './layout.js';
+import { toWorld, PLACES, POND, fieldAt, plots, props, spots, trees } from './layout.js';
 import { Quests, CHATTER, NAMES, steps } from './quests.js';
 import { story } from './story.js';
 import { chat, persona } from './chatter.js';
@@ -49,15 +51,15 @@ import { settings, drawSettings } from './settings.js';
 import { drawSaves } from './saves.js';
 import { route } from './nav.js';
 import { milkRound, parcel, target as jobStop, deliver } from './jobs.js';
-import { advance, darkness, lowSun, hhmm, moment } from './clock.js';
+import { advance, darkness, hhmm, moment, setSeason as clockSeason } from './clock.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'pind-save-1';
 const SEASONS = [['Kattak, November', 'ਕੱਤਕ'], ['Poh, January', 'ਪੋਹ'], ['Vaisakh, April', 'ਵਿਸਾਖ']];
 const MOODS = [
-  { sky: 'kloofendal_48d_partly_cloudy_puresky', sun: 3.7, tint: 0xffedd0, env: 0.85, fog: 0.0026, green: 0.75, dry: 0.12, exp: 1.04, sat: 1.12, con: 1.06, lift: [-0.004, 0.006, 0.014], gain: [1.03, 1.0, 0.95] },
-  { sky: 'citrus_orchard_road_puresky', sun: 2.4, tint: 0xffe2bd, env: 0.9, fog: 0.0042, green: 0.95, dry: 0, exp: 1.2, sat: 1.05, con: 1.04, lift: [0.0, 0.008, 0.02], gain: [1.0, 1.0, 0.99] },
-  { sky: 'kloppenheim_06_puresky', sun: 4, tint: 0xffd9a0, env: 0.78, fog: 0.0026, green: 0.35, dry: 0.3, exp: 1.02, sat: 1.12, con: 1.07, lift: [0.006, 0.004, 0.004], gain: [1.05, 1.0, 0.92] },
+  { sun: 3.7, env: 0.85, fog: 0.0026, green: 0.75, dry: 0.12, exp: 1.04, sat: 1.12, con: 1.06, lift: [-0.004, 0.006, 0.014], gain: [1.03, 1.0, 0.95] },
+  { sun: 2.4, env: 0.9, fog: 0.0042, green: 0.95, dry: 0, exp: 1.2, sat: 1.05, con: 1.04, lift: [0.0, 0.008, 0.02], gain: [1.0, 1.0, 0.99] },
+  { sun: 4, env: 0.78, fog: 0.0026, green: 0.35, dry: 0.3, exp: 1.02, sat: 1.12, con: 1.07, lift: [0.006, 0.004, 0.004], gain: [1.05, 1.0, 0.92] },
 ];
 // Colore e altezza della chioma lontana per coltura (ordine di CROPS), stagione per stagione.
 const CANOPY = [
@@ -81,23 +83,39 @@ SunLight.registerNode(SunLightNode);
 const sun = new SunLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.06; sun.shadow.radius = 1.6; sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 135; scene.add(sun);   // ombre a cascata
 const post = new Post(renderer, scene, camera, sun);
 
-// Cupola: foschia all'orizzonte e nuvole procedurali che coprono il cielo quando il tempo cambia.
-const HZ = { top: uniform(0.16), cloud: uniform(0), dark: uniform(1), flash: uniform(0), dusk: uniform(0) };
+// Nebbia che si addensa in basso: la dhund resta a pochi metri dal suolo, l'andhi sale di più.
+const FOG = { color: uniform(scene.fog.color), density: uniform(0.003), height: uniform(80) };
+scene.fogNode = fog(FOG.color, densityFogFactor(FOG.density.mul(exp(max(positionWorld.y, 0).div(FOG.height).negate()).mul(0.65).add(0.35))));
+// Cielo: modello di Preetham della libreria con le sue nuvole, sole e luna dall'ora e dalla stagione.
+const sky3 = skyNode(positionLocal), SKY = { gain: uniform(1), night: uniform(new THREE.Color()) };
+scene.backgroundNode = nodeObject(sky3).xyz.mul(SKY.gain);
+// Luce del cielo: PMREM di una scena con il solo cielo, rifatta solo quando sole o nuvole cambiano davvero.
+const envScene = new THREE.Scene(), pmrem = new PMREMGenerator(renderer), envAt = { dir: new THREE.Vector3(0, -1, 0), cloud: -1, night: -1, t: -1 };
+envScene.backgroundNode = nodeObject(sky3).xyz.mul(SKY.gain).add(SKY.night);
+let envRT = null;
+function relight(force = false) {
+  const d = sun.position, c = sky3.cloudCoverage.value, n = HZ.dusk.value;
+  if (!force && (time - envAt.t < 2 || (d.dot(envAt.dir) > 0.99966 && Math.abs(c - envAt.cloud) < 0.1 && Math.abs(n - envAt.night) < 0.08))) return;   // 1.5°
+  envAt.dir.copy(d); envAt.cloud = c; envAt.night = n; envAt.t = time;
+  const disc = sky3.showSunDisc.value; sky3.showSunDisc.value = 0;   // il disco è già la luce del sole
+  envRT = pmrem.fromScene(envScene, 0, 0.1, 100, { size: 256, renderTarget: envRT }); scene.environment = envRT.texture;
+  sky3.showSunDisc.value = disc;
+}
+// Cupola: foschia all'orizzonte, cielo notturno con stelle e luna, bagliore dei lampi.
+const HZ = { top: uniform(0.16), cloud: uniform(0), flash: uniform(0), dusk: uniform(0), deep: uniform(0), moon: uniform(new THREE.Vector3(0, 1, 0)), flashDir: uniform(new THREE.Vector3(0, 1, 0)) };
 const haze = new THREE.Mesh(new THREE.SphereGeometry(1900, 48, 24), (() => {
   const m = new MeshBasicNodeMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false });
-  const fbm = Fn(([q]) => { const p = q.toVar(), a = float(0.5).toVar(), s = float(0).toVar(); for (let i = 0; i < 5; i++) { s.addAssign(a.mul(vnoise(p))); p.assign(p.mul(2.03).add(17)); a.mulAssign(0.5); } return s; }, { q: 'vec2', return: 'float' });
-  const out = Fn(() => {
-    const c = uniform(scene.fog.color), n = normalize(positionLocal), h = max(n.y, 0).toVar(), col = vec3(c).toVar(), a = pow(clamp(h.div(HZ.top), 0, 1).oneMinus(), 2.2).mul(0.97).toVar();
-    const night = mix(vec3(0.30, 0.13, 0.07), vec3(0.012, 0.02, 0.055), smoothstep(0, 0.45, h)), star = step(0.9985, h21(floor(n.xz.div(h.add(0.2)).mul(260)))).mul(smoothstep(0.15, 0.5, h));
-    const na = HZ.dusk.mul(0.985); col.assign(mix(col, night.add(star.mul(0.8)), na.mul(a.mul(-0.4).add(1)))); a.assign(max(a, na));
-    If(HZ.cloud.greaterThan(0.02).and(h.greaterThan(0)), () => {
-      const p = n.xz.div(h.add(0.14)).mul(1.25).add(sky.uTime.mul(0.006)).toVar(), f = fbm(p.add(fbm(p.mul(1.7)).mul(0.6))), mk = smoothstep(HZ.cloud.mul(-0.62).add(0.72), HZ.cloud.mul(-0.5).add(0.98), f);
-      const cc = c.mul(mix(1.12, 0.55, smoothstep(0.35, 0.85, fbm(p.mul(1.3).add(3))))).mul(mix(1, 0.62, HZ.dark.oneMinus())).mul(HZ.dusk.mul(-0.93).add(1)).add(HZ.flash.mul(vec3(0.9, 1, 1.3)).mul(mk.add(0.4)));
-      const ca = mk.mul(min(1, HZ.cloud.mul(1.6))).mul(smoothstep(0, 0.1, h)); col.assign(mix(col, cc, ca)); a.assign(max(a, ca));
-    });
+  m.colorNode = Fn(() => {
+    const c = FOG.color, n = normalize(positionLocal), h = max(n.y, 0).toVar(), col = vec3(c).toVar(), a = pow(clamp(h.div(HZ.top), 0, 1).oneMinus(), 2.2).mul(0.97).toVar();
+    const clear = HZ.cloud.mul(-0.85).add(1), night = mix(mix(vec3(0.42, 0.2, 0.1), vec3(0.03, 0.035, 0.06), HZ.deep), mix(vec3(0.03, 0.05, 0.14), vec3(0.008, 0.014, 0.04), HZ.deep), smoothstep(0, 0.45, h)), star = step(0.9985, h21(floor(n.xz.div(h.add(0.2)).mul(260)))).mul(smoothstep(0.15, 0.5, h)).mul(clear);
+    const md = max(dot(n, HZ.moon), 0), moon = smoothstep(0.99986, 0.99993, md).mul(2.2).add(pow(md, 2000).mul(0.25)).add(pow(md, 120).mul(0.025)).mul(clear);
+    const na = HZ.dusk;   // crepuscolo e notte: il cielo di Preetham è già nero due gradi sotto l'orizzonte
+    col.assign(mix(col, night.add(star.mul(0.8)).add(vec3(0.75, 0.82, 1).mul(moon)), na.mul(a.mul(-0.4).add(1)))); a.assign(max(a, na));
+    const fl = HZ.flash.mul(pow(max(dot(n, HZ.flashDir), 0), 5).mul(1.6).add(0.25)).mul(HZ.cloud.mul(0.6).add(0.4));   // il lampo illumina le nubi dalla sua parte
+    col.addAssign(vec3(0.9, 1, 1.3).mul(fl)); a.assign(max(a, fl.min(1)));
     return vec4(col, a);
   })();
-  m.colorNode = out; return m;
+  return m;
 })()); haze.frustumCulled = false; haze.renderOrder = -1; scene.add(haze);
 
 const MAXR = { low: 1, medium: 1.25, high: 1.5 }, top = () => Math.min(devicePixelRatio, MAXR[settings.quality]);
@@ -147,26 +165,46 @@ const g = {
   rani(mode) { g.cow.mode = mode; const p = mode === 'field' ? PLACES.mustard : mode === 'home' ? g.spots.shed : null; if (p) { g.cow.pos.set(p.x, 0, p.z); g.cow.obj.rotation.y = mode === 'home' ? g.spots.shedAngle : 1; } rope.visible = mode === 'lead'; },
 };
 let particles, khalaView, weather, crowd, estate, wedding, ground, canopy, crops, forest, village, player, quests, glass, rope, mode = 'walk';
-const skies = {};
-let moodId = 0, mood = null;
-const GREY = new THREE.Color(0.42, 0.45, 0.48), FOG_W = new THREE.Color(0.6, 0.63, 0.66), DUST = new THREE.Color(0.62, 0.45, 0.27), NIGHT = new THREE.Color(0.03, 0.03, 0.055), WARM = new THREE.Color(1, 0.62, 0.35), tmpC = new THREE.Color();
+let mood = null;
+const GREY = new THREE.Color(0.42, 0.45, 0.48), FOG_W = new THREE.Color(0.6, 0.63, 0.66), DUST = new THREE.Color(0.62, 0.45, 0.27), NIGHT = new THREE.Color(0.03, 0.03, 0.055), tmpC = new THREE.Color();
+const TWI = new THREE.Color(0.3, 0.17, 0.12), TWI_ENV = new THREE.Color(0.05, 0.04, 0.05), HAZE_LOW = new THREE.Color(0.86, 0.6, 0.42), HAZE_HIGH = new THREE.Color(0.62, 0.7, 0.8), MOON = new THREE.Color(0.62, 0.7, 0.9), MIE = new THREE.Color(0.451084, 0.681483, 1), MIE_DUST = new THREE.Color(1, 0.55, 0.22), ALB_DUST = new THREE.Color(0.95, 0.62, 0.36), WHITE = new THREE.Color(1, 1, 1);
 const fx = { exposure: 1, sat: 1, contrast: 1, lift: new THREE.Color(), gain: new THREE.Color(1, 1, 1), density: 0.01, sunColor: new THREE.Color(), nearBlur: 6, blur: 0.5 };
+const ss = THREE.MathUtils.smoothstep, lerp = THREE.MathUtils.lerp;
 /** Fonde stagione, meteo e sera in luce, nebbia, cielo e color grading. */
 function atmosphere(w) {
-  g.evening = Math.max(wedding?.dusk ?? 0, darkness(save.clock) * 0.8); const low = lowSun(save.clock); sunAt(low);
-  const m = mood, e = g.evening, lerp = THREE.MathUtils.lerp, fl = weather.flash ** 2 * (0.6 + 0.4 * Math.sin(weather.flash * 40));
-  sun.color.set(m.tint).lerp(WARM, Math.max(e * 0.8, low * 0.45)); sun.intensity = m.sun * (1 - 0.88 * w.cloud) * (1 - 0.55 * w.fog) * (1 - 0.97 * e) + fl * 1.5;
-  const day = lerp(1, 0.62, w.cloud) * lerp(1, 0.09, e); scene.environmentIntensity = m.env * day + fl * 0.8; scene.backgroundIntensity = 0.95 * day;
-  scene.fog.color.copy(m.haze).multiplyScalar(0.9).lerp(GREY, w.cloud * 0.7).lerp(FOG_W, w.fog * 0.8 * (1 - w.dust)).lerp(DUST, w.dust * 0.85).lerp(NIGHT, e * 0.94);
+  g.evening = Math.max(wedding?.dusk ?? 0, darkness(save.clock) * 0.8); const el = sunAt(w);
+  const m = mood, e = g.evening, fl = weather.flash;
+  const day = lerp(1, 0.62, w.cloud) * lerp(1, 0.09, e); scene.environmentIntensity = m.env * lerp(1, 0.62, w.cloud) + fl * 0.8; scene.backgroundIntensity = 0.95 * lerp(1, 0.55, w.rain);
+  // Cielo: foschia e polvere nella diffusione di Mie, nuvole dal meteo, il disco del sole sparisce nell'andhi.
+  sky3.cloudCoverage.value = 0.22 + 0.78 * w.cloud; sky3.cloudDensity.value = 0.3 + 0.6 * w.cloud + 0.1 * w.rain; sky3.cloudSpeed.value = 0.00002 * (0.5 + 2 * w.wind);
+  sky3.mieCoefficient.value = 0.005 + 0.012 * w.fog + 0.05 * w.dust; sky3.rayleigh.value = 1 - 0.4 * w.cloud - 0.5 * w.dust;
+  sky3.mieColor.value.copy(MIE).lerp(MIE_DUST, w.dust); sky3.mieAlbedo.value.copy(WHITE).lerp(ALB_DUST, w.dust); sky3.showSunDisc.value = 1 - Math.max(w.dust, w.fog * 0.8);
+  SKY.night.value.setRGB(0.012, 0.016, 0.03).lerp(TWI_ENV, (1 - ss(el, -4, 0.5)) * (1 - ss(-el, 6, 16)));   // il cielo di Preetham di notte è nero: crepuscolo e un filo di luce blu
+  SKY.gain.value = (1 + 1.7 * (1 - ss(el, 0, 30))) * lerp(1, 0.45, w.cloud);   // occhio che si adatta: il cielo di Preetham vicino all'alba è molto più scuro   // il cielo di Preetham di notte è nero: un filo di luce blu
+  scene.fog.color.copy(HAZE_HIGH).lerp(HAZE_LOW, ss(-el, -25, -2)).multiplyScalar(0.9).lerp(GREY, w.cloud * 0.7).lerp(FOG_W, w.fog * 0.8 * (1 - w.dust)).lerp(DUST, w.dust * 0.85).lerp(TWI, (1 - ss(el, -4, 0.5)) * (1 - ss(-el, 6, 16)) * 0.8).lerp(NIGHT, Math.max(ss(-el, 6, 16), ss(e, 0.42, 0.8)) * 0.94);
   scene.fog.density = m.fog + w.fog * w.fog * 0.024 + w.rain * 0.006 + w.dust * 0.012;
-  HZ.top.value = 0.1 + scene.fog.density * 32; HZ.cloud.value = w.cloud; HZ.dark.value = 1 - w.rain * 0.9; HZ.flash.value = fl; HZ.dusk.value = e;
+  FOG.density.value = scene.fog.density * 1.25; FOG.height.value = lerp(lerp(80, 6, w.fog), 25, w.dust);
+  HZ.top.value = 0.1 + scene.fog.density * 32; HZ.cloud.value = w.cloud; HZ.flash.value = fl; HZ.flashDir.value.copy(weather.flashDir); const twi = 1 - ss(el, -4, 0.5), deep = ss(-el, 6, 16); HZ.dusk.value = Math.max(ss(e, 0.42, 0.8), twi) * 0.985; HZ.deep.value = deep;
   sky.uLamp.value = Math.max(sky.uLamp.value, e);
   fx.exposure = m.exp * lerp(1, 1.12, w.cloud) * lerp(1, 1.5, e); fx.sat = m.sat * lerp(1, 0.86, Math.max(w.cloud * 0.6, w.fog)); fx.contrast = m.con; fx.lift.setRGB(...m.lift); fx.gain.setRGB(...m.gain).lerp(tmpC.setRGB(0.96, 0.99, 1.05), w.cloud * 0.6); fx.density = 0.0045 + w.fog * 0.016 + w.dust * 0.01 + m.fog * 0.8;
-  fx.sunColor.copy(sun.color).multiplyScalar(sun.intensity * 0.55);
+  fx.sunColor.copy(sun.color).multiplyScalar(sun.intensity * (el > -1 ? 0.55 : 0.08));   // al chiaro di luna i raggi nell'aria quasi spariscono
+  relight();
   return day;
 }
-/** Il sole gira intorno alla posizione della foto del cielo e si abbassa all'alba e al tramonto. */
-const sunAt = low => { const s = mood.sun3, r = Math.hypot(s.x, s.z), a = Math.atan2(s.x, s.z) + THREE.MathUtils.clamp((save.clock - 12.5) / 6, -1, 1) * 0.5, up = THREE.MathUtils.lerp(s.y / r, 0.16, low * 0.85); sun.position.set(Math.sin(a) * r, up * r, Math.cos(a) * r); sun.updateMatrixWorld(); };
+/** Sole vero per ora e stagione (sky.js); sotto l'orizzonte la stessa luce diventa la luna, senza una seconda mappa d'ombre. */
+function sunAt(w) {
+  const el = elevation(save.clock, save.season), s = sunDir(save.clock, save.season), mo = moonDir(save.clock, save.season), m = mood;
+  sky3.sunPosition.value.set(...s); HZ.moon.value.set(...mo);
+  if (el > -1) {   // giorno: colore di corpo nero dall'altezza, più debole vicino all'orizzonte
+    sun.position.set(s[0], Math.max(s[1], 0.03), s[2]); sun.color.setRGB(...kelvin(sunKelvin(el)));
+    sun.intensity = m.sun * ss(el, -1, 2) * (0.7 + 0.3 * ss(el, 3, 25)) * (1 - 0.88 * w.cloud) * (1 - 0.55 * w.fog) * (1 - 0.6 * w.dust);
+  } else {
+    sun.position.set(...mo); sun.color.copy(MOON);
+    sun.intensity = 0.14 * (1 - ss(el, -4, -1)) * ss(Math.asin(mo[1]) * 57.3, 0, 10) * (1 - 0.8 * w.cloud) * (1 - 0.5 * w.fog);
+  }
+  sun.shadow.normalBias = 0.06 + 0.08 * (1 - ss(el, 5, 25));   // sole radente: meno acne
+  sun.updateMatrixWorld(); return el;
+}
 /** Passa il tempo solo mentre si gioca, non durante i dialoghi. */
 let shown = '';
 function passTime(dt) {
@@ -174,10 +212,8 @@ function passTime(dt) {
   const m = moment(was, save.clock); if (m) ui.toast(t(m), 4500); if (shown !== hhmm(save.clock)) { shown = hhmm(save.clock); g.refreshStats(); }
 }
 async function applyMood(i) {
-  const m = MOODS[i], my = ++moodId, s = skies[m.sky] ??= await loadSky(m.sky);
-  if (my !== moodId) return;
-  scene.background = s.background; scene.environment = s.env; mood = { ...m, haze: s.fog, sun3: s.sun.clone() };
-  ground.uniforms.uGreen.value = m.green; ground.uniforms.uDry.value = m.dry;
+  mood = MOODS[i]; clockSeason(i); envAt.cloud = -1;
+  ground.uniforms.uGreen.value = mood.green; ground.uniforms.uDry.value = mood.dry;
 }
 
 /* ---- Animali ---- */
@@ -921,6 +957,7 @@ async function init() {
    così la partita non si ferma a compilare quando appare qualcosa di nuovo (vestiti a 13 m, matrimonio, pioggia, LOD). */
 async function warmUp() {
   for (const a of Actor.all) prepareCloth(a);
+  weather.camera = camera; weather.roofs(renderer, scene, trees, spawn, has); relight(true);   // tetti per la pioggia e prima luce del cielo
   const saved = [];
   scene.traverse(o => { saved.push([o, o.visible, o.frustumCulled, o.count]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; });
   const sp = post.scenePass;

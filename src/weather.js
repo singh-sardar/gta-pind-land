@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { LineBasicNodeMaterial, PointsNodeMaterial } from 'three/webgpu';
-import { attribute, cameraPosition, cameraViewMatrix, color, cos, floor, fract, instancedBufferAttribute, length, max, min, mod, positionGeometry, screenDPR, sin, smoothstep, step, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { MeshBasicNodeMaterial } from 'three/webgpu';
+import { Fn, attribute, cameraPosition, cameraViewMatrix, clamp, color, cos, floor, fract, instancedBufferAttribute, length, materialColor, materialRoughness, max, min, mix, mod, normalWorldGeometry, output, positionGeometry, positionWorld, screenDPR, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { vnoise } from './tsl.js';
+import { Lightning } from './lightning.js';
 
 /*  Meteo del Punjab. Ogni stato è un insieme di valori 0-1 verso cui la scena scivola dolcemente.
     cloud: copertura; fog: foschia aggiunta; rain; wind; dust: polvere (andhi). */
@@ -50,7 +53,30 @@ export function forecast(day, season) {
 }
 
 /** Uniform condivisi da tutti i materiali sensibili al tempo (nodi TSL: .value resta come prima). */
-export const sky = { uTime: uniform(0), uWet: uniform(0), uWind: uniform(0.35), uLodge: uniform(0), uLamp: uniform(0) };
+export const sky = { uTime: uniform(0), uWet: uniform(0), uWind: uniform(0.35), uLodge: uniform(0), uLamp: uniform(0), uWindDir: uniform(new THREE.Vector2(0.95, 0.33)) };
+
+/** Raffiche visibili: chiazze di vento che corrono sottovento sul terreno. gust(xz) → 0-1 (già scalato dal vento): da moltiplicare
+    allo spostamento di erba, colture e stoffa. Stessa formula in gustAt() per la CPU. */
+export const gust = Fn(([p]) => {
+  const q = p.mul(0.035).sub(sky.uWindDir.mul(sky.uTime.mul(sky.uWind.mul(0.12).add(0.05))));
+  return smoothstep(0.45, 0.85, vnoise(q).mul(0.65).add(vnoise(q.mul(2.3).add(7)).mul(0.35))).mul(sky.uWind);
+}, { p: 'vec2', return: 'float' });
+
+/** Superfici bagnate: albedo più scuro, ruvidità verso 0.3 sopra, rigagnoli sui muri. Da applicare al caricamento, prima dei cloni di gpucull. */
+export function wet(m) {
+  if (!m.isNodeMaterial) return m;
+  const up = clamp(normalWorldGeometry.y, 0, 1), wall = up.oneMinus().mul(step(normalWorldGeometry.y.abs(), 0.5));
+  const streak = smoothstep(0.55, 0.9, vnoise(vec2(positionWorld.x.add(positionWorld.z).mul(7), positionWorld.y.mul(0.35)))).mul(wall);
+  const soak = sky.uWet.mul(up.mul(0.55).add(0.45).add(streak.mul(0.5))).clamp(0, 1);
+  m.colorNode = (m.colorNode ?? materialColor).mul(vec4(vec3(soak.mul(-0.35).add(1)), 1));
+  m.roughnessNode = mix(m.roughnessNode ?? materialRoughness, 0.3, soak.mul(up.mul(0.7).add(0.3)));
+  m.outputNode = vec4(output.rgb, sky.uWet.mul(up).mul(up).mul(-0.35).add(1));   // alpha = 1 - riflettività per l'SSR
+  return m;
+}
+
+/** Mappa dei tetti: altezza della superficie più alta vista dall'alto (0 = cielo aperto), per non far piovere sotto tetti e chiome. */
+const ROOF = 300, roofTex = texture(new THREE.DataTexture(new Uint16Array(4), 1, 1, THREE.RedFormat, THREE.HalfFloatType));
+const roofAt = p => roofTex.sample(vec2(p.x.add(ROOF).div(2 * ROOF), p.z.add(ROOF).div(2 * ROOF).oneMinus())).r;
 
 /** Particelle: sprite istanziati di PointsNodeMaterial (WebGPU non ha punti più grandi di un pixel). */
 function sprites(count, material) { const s = new THREE.Sprite(material); s.count = count; return s; }
@@ -71,7 +97,7 @@ export class Weather {
       const wp = cameraPosition.add(rel).add(vec3(u.lean.negate(), 1, 0).mul(y).mul(seed.w.mul(0.3).add(0.35)));
       const m = new LineBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
       m.positionNode = wp; m.colorNode = vec3(0.78, 0.84, 0.9);
-      m.opacityNode = varying(step(seed.w, u.rain).mul(step(0, wp.y)).mul(y.mul(0.22).add(0.10)).mul(smoothstep(13, 6, length(rel.xz)))); m.alphaTest = 0.01;
+      m.opacityNode = varying(step(seed.w, u.rain).mul(step(0, wp.y)).mul(step(roofAt(wp), wp.y.add(0.05))).mul(y.mul(0.22).add(0.10)).mul(smoothstep(13, 6, length(rel.xz)))); m.alphaTest = 0.01;
       this.rain = new THREE.LineSegments(rg, m);
     }
     // Schizzi a terra.
@@ -82,7 +108,7 @@ export class Weather {
       const m = new PointsNodeMaterial({ transparent: true, depthWrite: false, fog: false, sizeAttenuation: false });
       const q = uv().sub(0.5).mul(vec2(1, 2)), r = length(q);
       m.positionNode = wp; m.sizeNode = f.mul(70).add(16).div(max(dz, 0.6)).div(screenDPR); m.colorNode = vec3(0.85, 0.9, 0.95);
-      m.opacityNode = varying(step(seed.w, u.splash).mul(f.oneMinus()).mul(0.5)).mul(smoothstep(0.5, 0.4, r)).mul(smoothstep(0.18, 0.38, r)); m.alphaTest = 0.01;
+      m.opacityNode = varying(step(seed.w, u.splash).mul(step(roofAt(wp), 0.45)).mul(f.oneMinus()).mul(0.5)).mul(smoothstep(0.5, 0.4, r)).mul(smoothstep(0.18, 0.38, r)); m.alphaTest = 0.01;
       this.splash = sprites(1400, m);
     }
     const cloud = (count, hex, o) => {
@@ -100,6 +126,30 @@ export class Weather {
     this.motes = cloud(260, '#fff2c8', { size: 0.014, fall: 0.03, swirl: 0.35, vel: [0.35, 0, 0.12], box: [16, 5, 16], alpha: 0.4, soft: 0.1 });   // pulviscolo e insetti nella luce
     this.leaves = cloud(160, '#8c7a2e', { size: 0.075, fall: 0.5, swirl: 0.9, vel: [3.2, 0, 1.1], box: [30, 7, 30], alpha: 1, soft: 0.42 });
     for (const o of [this.rain, this.splash, this.dust, this.motes, this.leaves]) { o.frustumCulled = false; o.renderOrder = 5; o.raycast = () => {}; this.group.add(o); }
+    this.bolt = new Lightning(this.group); this.flashDir = this.bolt.dir;
+  }
+  /** Disegna una volta la mappa dei tetti: mesh fisse della scena (quelle cotte con matrixAutoUpdate false) e chiome degli alberi. */
+  roofs(renderer, scene, trees, spawn, has) {
+    const rs = new THREE.Scene(), mat = new MeshBasicNodeMaterial({ side: THREE.DoubleSide }), box = new THREE.Box3(), size = new THREE.Vector3(), crown = {};
+    mat.colorNode = vec3(positionWorld.y, 0, 0); mat.fog = false; mat.lights = false;
+    scene.traverse(o => {
+      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.matrixAutoUpdate || this.group === o.parent) return;
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      if (o.geometry.boundingSphere.radius > 200) return;   // il terreno
+      const p = new THREE.Mesh(o.geometry, mat); p.matrixAutoUpdate = false; p.matrix.copy(o.matrixWorld); p.matrixWorld.copy(o.matrixWorld); rs.add(p);
+    });
+    const cyl = new THREE.CylinderGeometry(1, 1, 1, 10);
+    for (const t of trees) {
+      if (/hedge|pot|reeds|lotus|shrub|bel/.test(t.kind)) continue;
+      crown[t.kind] ??= (box.setFromObject(spawn(has(`${t.kind}_lod1`) ? `${t.kind}_lod1` : t.kind)).getSize(size), size.y > 1.5 ? [Math.max(size.x, size.z) * 0.38, size.y] : null);
+      const c = crown[t.kind]; if (!c) continue;
+      const p = new THREE.Mesh(cyl, mat), s = t.s ?? 1; p.scale.set(c[0] * s, c[1] * s * 0.45, c[0] * s); p.position.set(t.x, (t.y ?? 0) + c[1] * s * 0.72, t.z); rs.add(p);
+    }
+    const rt = new THREE.RenderTarget(1024, 1024, { type: THREE.HalfFloatType, format: THREE.RedFormat, depthBuffer: true }), cam = new THREE.OrthographicCamera(-ROOF, ROOF, ROOF, -ROOF, 1, 400);
+    cam.position.set(0, 300, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+    const clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), was = renderer.getRenderTarget();
+    renderer.setClearColor(0x000000, 1); renderer.setRenderTarget(rt); renderer.render(rs, cam); renderer.setRenderTarget(was); renderer.setClearColor(clear, alpha);
+    roofTex.value = rt.texture; this.roofRT = rt; mat.dispose(); cyl.dispose();
   }
   setSeason(s) { this.season = s; this.left = 0; this.snap = true; sky.uWet.value = s === 1 ? 0.25 : 0; }
   /** Forza un tempo (missioni, debug): dopo un paio di minuti si torna al piano del giorno. */
@@ -111,21 +161,27 @@ export class Weather {
     const planned = (this.left -= dt) <= 0;
     if (planned && day) { const b = forecast(day, this.season).find(b => hour < b.to); this.hold(b.kind, b.strength); }
     const w = this.now, t = KINDS[this.kind], k = this.snap ? 1 : Math.min(1, dt * (planned ? 0.1 : 0.28));
+    for (const p of ['cloud', 'fog', 'rain', 'wind', 'dust']) w[p] += (KINDS.clear[p] + (t[p] - KINDS.clear[p]) * this.strength - w[p]) * (p === 'dust' && !this.snap && t.dust > w.dust ? k * 0.3 : k);   // l'andhi arriva come un muro in circa un minuto
     if (day) this.snap = false;
-    for (const p of ['cloud', 'fog', 'rain', 'wind', 'dust']) w[p] += (KINDS.clear[p] + (t[p] - KINDS.clear[p]) * this.strength - w[p]) * k;
     sky.uTime.value += dt;
     // Ci si bagna in fretta e ci si asciuga piano, prima con vento e sole.
     const wet = sky.uWet; wet.value = THREE.MathUtils.clamp(wet.value + dt * (w.rain > 0.05 ? w.rain * 0.05 : -0.006 * (1.3 - w.cloud) * (0.6 + w.wind)), 0, 1);
     const gust = 0.75 + 0.35 * Math.sin(sky.uTime.value * 0.37) + 0.2 * Math.sin(sky.uTime.value * 1.13); sky.uWind.value = w.wind * gust;
     sky.uLamp.value = THREE.MathUtils.smoothstep(w.cloud + w.fog * 0.3, 0.6, 1);
-    this.u.rain.value = this.u.splash.value = w.rain; this.u.lean.value = Math.min(0.45, w.wind * 0.2); this.rain.visible = this.splash.visible = w.rain > 0.02;
+    this.u.rain.value = this.u.splash.value = w.rain; this.u.lean.value = Math.min(0.45, w.wind * 0.2 * (0.6 + gust * 0.5)); this.rain.visible = this.splash.visible = w.rain > 0.02;
     this.dust.amount.value = w.dust; this.dust.visible = w.dust > 0.05;
     this.motes.amount.value = (1 - w.cloud) * 0.8; this.motes.visible = w.cloud < 0.6;
     this.leaves.amount.value = Math.max(0, w.wind - 0.6) * 0.7; this.leaves.visible = w.wind > 0.65;
     this.u.tall.value = viewHeight;
-    // Fulmini e tuoni solo nel temporale.
-    this.flash = Math.max(0, this.flash - dt * 3.2);
-    if (this.kind === 'storm' && w.rain > 0.5 && (this.growl -= dt) < 0) { this.growl = 6 + Math.random() * 12; this.flash = 1; this.audio.thunder(0.4 + Math.random() * 2); }
+    // Fulmini e tuoni solo nel temporale: il tuono arriva dopo distanza / 343 m/s.
+    if (this.kind === 'storm' && w.rain > 0.5 && this.camera && (this.growl -= dt) < 0) { this.growl = 6 + Math.random() * 12; this.strike(); }
+    this.flash = this.bolt.update(dt);
     return w;
+  }
+  /** Un fulmine sopravvento: a terra fra 0.5 e 2.2 km (il canale si vede), tra le nubi fino a 6 km. */
+  strike(ground = Math.random() < 0.4, camera = this.camera) {
+    const d = ground ? 500 + Math.random() * 1700 : 600 + Math.random() * 5400, w = sky.uWindDir.value;
+    this.bolt.strike(camera, Math.atan2(-w.y, -w.x) + (Math.random() - 0.5) * 2.4, d, ground);
+    this.audio.thunder(d / 343, d);
   }
 }
