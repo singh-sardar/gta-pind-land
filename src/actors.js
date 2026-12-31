@@ -3,6 +3,8 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { model, has } from './assets.js';
 import { stepCloth } from './cloth.js';
+import { Fn, cameraProjectionMatrix, positionView, vec4 } from 'three/tsl';
+import { toNode } from './tsl.js';
 import { garment } from './shop.js';
 
 let clips = null;
@@ -19,14 +21,15 @@ export function registerClips(list) {
 const LOD_AT = 13, SHADOW_AT = 26, BOUND = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.6);   // sfera fissa: basta per scartare chi è fuori vista
 
 /** I pantaloni si disegnano 6 cm più indietro: quando il ginocchio si alza non bucano la kurta. */
-const behind = m => { if (!/pajama|salwar|jeans|chadra/.test(m.name) || m.customProgramCacheKey() === 'behind') return m; m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvec4 back = projectionMatrix * vec4(mvPosition.xy, mvPosition.z - 0.06, 1.); gl_Position.z = back.z / back.w * gl_Position.w;'); }; m.customProgramCacheKey = () => 'behind'; m.needsUpdate = true; return m; };
+const pushed = new WeakMap(), back = Fn(() => { const clip = cameraProjectionMatrix.mul(vec4(positionView, 1)), b = cameraProjectionMatrix.mul(vec4(positionView.xy, positionView.z.sub(0.06), 1)); return vec4(clip.xy, b.z.div(b.w).mul(clip.w), clip.w); })();
+const behind = m => { if (!/pajama|salwar|jeans|chadra/.test(m.name) || m.userData.behind) return m; if (!pushed.has(m)) { const n = toNode(m); n.vertexNode = back; n.userData.behind = true; pushed.set(m, n); } return pushed.get(m); };
 export class Actor {
   constructor(name, scene) {
     this.root = new THREE.Group();
     this.body = cloneSkinned(model(name)); this.body.position.set(0, 0, 0);
     // Le tracce puntano ai nomi unici del primo scheletro: costruisci la mappa osso → nome pulito.
     let skeleton = null; this.hi = []; this.lo = [];
-    this.body.traverse(o => { cleanName(o); if (o.isSkinnedMesh) { o.boundingSphere = BOUND; o.castShadow = true; skeleton ??= o.skeleton; } if (o.isMesh) { for (const m of [o.material].flat()) behind(m); const low = /_lod1/.test(o.name) || /_lod1/.test(o.parent?.name ?? ''); (low ? this.lo : this.hi).push(o); if (low) o.visible = false; } });
+    this.body.traverse(o => { cleanName(o); if (o.isSkinnedMesh) { o.boundingSphere = BOUND; o.castShadow = true; skeleton ??= o.skeleton; } if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map(behind) : behind(o.material); const low = /_lod1/.test(o.name) || /_lod1/.test(o.parent?.name ?? ''); (low ? this.lo : this.hi).push(o); if (low) o.visible = false; } });
     // Versione leggera per la distanza, legata allo stesso scheletro: si anima una volta sola.
     if (skeleton && !this.lo.length && has(`${name}_lod1`)) cloneSkinned(model(`${name}_lod1`)).traverse(o => {
       if (!o.isSkinnedMesh || o.skeleton.bones.length !== skeleton.bones.length) return;

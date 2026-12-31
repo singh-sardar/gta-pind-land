@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { KH, WET } from './farm.js';
+import { MeshStandardNodeMaterial } from 'three/webgpu';
+import { abs, attribute, cameraViewMatrix, fract, length, materialColor, min, mix, normalize, positionWorld, smoothstep, texture, vec3, vec4 } from 'three/tsl';
 import { sky } from './weather.js';
 
 /* Vista della khala: un heightfield di terra (battan, nakke, khala scavate) con lo stesso materiale del suolo,
@@ -25,30 +27,19 @@ function ripples() {   // normali d'acqua procedurali, ripetibili
 
 export function createKhala(scene, groundMat, sim) {
   // Terra: stesso shader del suolo (coordinate di mondo, quindi senza cuciture); polygonOffset vince dove coincide col piano.
-  const earthMat = groundMat.clone(); earthMat.onBeforeCompile = groundMat.onBeforeCompile; earthMat.polygonOffset = true; earthMat.polygonOffsetFactor = earthMat.polygonOffsetUnits = -2;
+  const earthMat = groundMat.clone(); earthMat.polygonOffset = true; earthMat.polygonOffsetFactor = earthMat.polygonOffsetUnits = -2;
   const earth = new THREE.Mesh(grid(), earthMat); earth.receiveShadow = true;
   const wg = grid(), n = NX * NZ, flow = new THREE.BufferAttribute(new Float32Array(n * 2), 2), depth = new THREE.BufferAttribute(new Float32Array(n), 1);
   wg.setAttribute('aFlow', flow); wg.setAttribute('aDepth', depth);
-  const u = { tR: { value: ripples() }, uTime: sky.uTime, uRain: sky.uWet };
-  const waterMat = new THREE.MeshStandardMaterial({ color: 0x5e4c31, roughness: 0.06, metalness: 0, transparent: true, envMapIntensity: 1.2 });
-  waterMat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aFlow; attribute float aDepth; varying vec2 vFlow; varying float vDepth; varying vec3 vW;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvFlow = aFlow; vDepth = aDepth; vW = (modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tR; uniform float uTime, uRain; varying vec2 vFlow; varying float vDepth; varying vec3 vW;')
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        float dp = smoothstep(.0, .06, vDepth);
-        diffuseColor.rgb = mix(diffuseColor.rgb*1.25, diffuseColor.rgb*.72, dp);          // basso: si vede la terra; fondo: acqua torbida
-        diffuseColor.a = .32 + .45*dp;`)
-      .replace('#include <normal_fragment_maps>', `
-        // flow map a due fasi (Vlachos 2010): le increspature scorrono col flusso senza stirarsi
-        float p0 = fract(uTime*.45), p1 = fract(uTime*.45 + .5), wt = abs(p0*2. - 1.);
-        vec2 uv = vW.xz*1.6, fl = vFlow*.9;
-        vec3 n0 = texture2D(tR, uv - fl*p0).xyz*2. - 1., n1 = texture2D(tR, uv*1.3 - fl*p1 + .37).xyz*2. - 1.;
-        vec3 n2 = texture2D(tR, vW.zx*.23 + uTime*.02).xyz*2. - 1.;
-        vec2 rn = mix(n0.xy, n1.xy, wt)*(.08 + min(length(vFlow), 1.)*.35) + n2.xy*(.04 + uRain*.3);
-        normal = normalize((viewMatrix*vec4(normalize(vec3(rn.x, 1., rn.y)), 0.)).xyz);`);
-  };
+  const tR = ripples(), T = sky.uTime, vFlow = attribute('aFlow', 'vec2'), vDepth = attribute('aDepth', 'float'), pw = positionWorld;
+  const waterMat = new MeshStandardNodeMaterial({ color: 0x5e4c31, roughness: 0.06, metalness: 0, transparent: true, envMapIntensity: 1.2 });
+  const dp = smoothstep(0, 0.06, vDepth);
+  waterMat.colorNode = vec4(mix(materialColor.rgb.mul(1.25), materialColor.rgb.mul(0.72), dp), dp.mul(0.45).add(0.32));   // basso: si vede la terra; fondo: acqua torbida
+  // flow map a due fasi (Vlachos 2010): le increspature scorrono col flusso senza stirarsi
+  const p0 = fract(T.mul(0.45)), p1 = fract(T.mul(0.45).add(0.5)), wt = abs(p0.mul(2).sub(1)), uvw = pw.xz.mul(1.6), fl = vFlow.mul(0.9);
+  const n0 = texture(tR, uvw.sub(fl.mul(p0))).xyz.mul(2).sub(1), n1 = texture(tR, uvw.mul(1.3).sub(fl.mul(p1)).add(0.37)).xyz.mul(2).sub(1), n2 = texture(tR, pw.zx.mul(0.23).add(T.mul(0.02))).xyz.mul(2).sub(1);
+  const rn = mix(n0.xy, n1.xy, wt).mul(min(length(vFlow), 1).mul(0.35).add(0.08)).add(n2.xy.mul(sky.uWet.mul(0.3).add(0.04)));
+  waterMat.normalNode = cameraViewMatrix.mul(vec4(normalize(vec3(rn.x, 1, rn.y)), 0)).xyz;
   for (let v = 0; v < n; v++) wg.attributes.position.setY(v, -0.05);   // il bordo resta sotto terra
   const water = new THREE.Mesh(wg, waterMat); water.renderOrder = 1; water.visible = false;
   scene.add(earth, water);
