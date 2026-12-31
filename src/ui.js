@@ -59,20 +59,23 @@ export const ui = {
     draw();
     $('d-step').textContent = tr(['Pick a style and a colour. Then stop the needle in the green zone for every wrap.', 'ਸਟਾਈਲ ਤੇ ਰੰਗ ਚੁਣੋ। ਫਿਰ ਹਰ ਲੜ ਲਈ ਸੂਈ ਨੂੰ ਹਰੇ ਹਿੱਸੇ ਵਿੱਚ ਰੋਕੋ।']);
     $('d-track').hidden = true; go.textContent = tr(['Start tying', 'ਸ਼ੁਰੂ ਕਰੋ']); go.focus();
-    await new Promise(r => { go.onclick = r; });
-    $('d-style').replaceChildren(); $('d-color').replaceChildren(); $('d-track').hidden = false; go.textContent = tr(['Stop (Space)', 'ਰੋਕੋ (ਸਪੇਸ)']);
-    tying?.(true, style, color); let clean = 0;
-    for (let i = 0; i < STEPS.length; i++) {
+    let quit = false, halt = null; const leave = document.createElement('button'); leave.textContent = tr(['Cancel', 'ਰਹਿਣ ਦਿਓ']); leave.onclick = () => { quit = true; halt?.(); }; go.after(leave);   // Annulla: si esce con la dastar di prima
+    await new Promise(r => { go.onclick = halt = r; });
+    $('d-style').replaceChildren(); $('d-color').replaceChildren(); $('d-track').hidden = quit; go.textContent = tr(['Stop (Space)', 'ਰੋਕੋ (ਸਪੇਸ)']);
+    const started = !quit; if (started) tying?.(true, style, color); let clean = 0;
+    for (let i = 0; i < STEPS.length && !quit; i++) {
       const [name, text] = STEPS[i], w = 0.24 - i * 0.025, z = 0.12 + Math.random() * (0.76 - w);
       baaj?.(i === STEPS.length - 1); $('d-step').textContent = `${tr(name)}: ${tr(text)}`; $('d-zone').style.cssText = `left:${z * 100}%;width:${w * 100}%`;
       let raf, p = 0; const t0 = performance.now();
       const tick = () => { p = 0.5 - 0.5 * Math.cos((performance.now() - t0) / 1000 * (2 + i * 0.35)); $('d-needle').style.left = `${p * 100}%`; raf = requestAnimationFrame(tick); }; tick();
-      await new Promise(res => { const stop = () => { removeEventListener('keydown', key); res(); }, key = e => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); stop(); } }; addEventListener('keydown', key); go.onclick = stop; go.blur(); });
-      cancelAnimationFrame(raf);
+      await new Promise(res => { const stop = () => { removeEventListener('keydown', key); res(); }, key = e => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); stop(); } }; addEventListener('keydown', key); go.onclick = halt = stop; go.blur(); });
+      cancelAnimationFrame(raf); if (quit) break;
       if (p >= z && p <= z + w) { clean++; sound('good'); tying?.(true, style, color, i + 1); } else { sound('bad'); $('d-step').textContent = tr(['Phir ton! A fold slipped, do this wrap again.', 'ਫਿਰ ਤੋਂ! ਪੇਚ ਖਿਸਕ ਗਿਆ, ਇਹ ਲੜ ਦੁਬਾਰਾ।']); await wait(1100); i--; clean -= 0.5; }
       await wait(180);
     }
-    baaj?.(false); root.hidden = true; await tying?.(false, style, color); await wait(60); this.talking = false;
+    leave.remove(); baaj?.(false); root.hidden = true;
+    if (quit) { preview(current.style, current.color); if (started) await tying?.(false, current.style, current.color); await wait(60); this.talking = false; return null; }
+    await tying?.(false, style, color); await wait(60); this.talking = false;
     return { style, color, clean };
   },
 
