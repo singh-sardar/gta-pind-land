@@ -12,7 +12,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Weather: more realistic
 - [ ] The sun moves and the light changes through the day
 - [ ] Lightning
-- [ ] More textures and more types of houses
 - [ ] Dust, work and mud in the field look more realistic
 - [ ] When you tie a dastar, parna and the like, the cloth is in your hands during the movements
 
@@ -137,6 +136,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Five new kinds of houses (kacha mud house with chhappar, old Nanakshahi brick house with jharokha, modern kothi with football water tank, shop-house, dera with dalaan) and seven new textures; 37 houses in the pind
 - [x] WebGPU performance: GPU compute culling for trees and crops, real shader warm-up (no freeze at Play), lighter post and shadows; 60 fps in the start view on Apple Silicon
 - [x] Renderer on WebGPU with WebGL 2 fallback; shaders in TSL; three.js post pipeline (GTAO, reflections, bloom), WaterMesh pond and node particles
 - [x] Lighter models: GLB files compressed with gltf-transform (lossless meshopt, WebP textures), 87 MB to 55 MB; Blender exports compress automatically

@@ -15,6 +15,7 @@ What changed in each release of Gta Pind Land. Newest first.
 - The game is about half the size: textures at the 1024 px the game actually uses (202 MB to 26 MB), lighter loudspeaker audio.
 
 ### New
+- Five new kinds of houses in the pind and out in the fields: kacha mud house, old Nanakshahi brick house, modern kothi, shop-house and dera. Older saves find the village rearranged.
 - A farming year: plough, sow, water at night, spread urea or gobar khad by hand, harvest with the combine and sell at the mandi. It repeats every season.
 - Kaddu time: pick the kaddu for Bebe's sabzi and bring one to Jeeta's house.
 - Battan hints while watering: gold markers show where to dig (E), blue ones where to raise or repair (R), also on the field map.
