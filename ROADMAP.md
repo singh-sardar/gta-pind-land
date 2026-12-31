@@ -20,6 +20,9 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Delete the unused HDRI skies (14 MB) and their entry in tools/fetch-assets.py
 - [ ] On the bullet the rider looks like he is flying in turns: better riding feel and lean
 - [ ] Morni, Patiala Shahi and Wattan Wali paggs: lines on one side, plain on the other, as real ones usually are; study reference photos and remake the models
+- [ ] Different kinds of kheti and different mandis depending on the season
+- [ ] At least 10 crops to grow, each with its own way of farming
+- [ ] When the khet is sown, birds like gulls come to eat the worms
 
 ### Priority
 
@@ -99,9 +102,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Random houses, places and shops (hattian) around the pind can be explored inside
 
 ### Kheti and the khet
-- [ ] Different kinds of kheti and different mandis depending on the season
-- [ ] At least 10 crops to grow, each with its own way of farming
-- [ ] When the khet is sown, birds like gulls come to eat the worms
 
 ### Physics and collisions
 - [ ] Vehicles get damaged and can break down when they crash into things
