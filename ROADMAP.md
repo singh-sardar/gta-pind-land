@@ -6,7 +6,6 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Lighter, faster-loading models: compress the GLB files with gltf-transform (meshopt, quantize, prune), plus other asset-side speedups
 - [ ] WebGPU: move the renderer to three's WebGPURenderer (WebGL 2 fallback), shaders to TSL; then GPU culling and LOD per meshlet with compute
 
 ## To do
@@ -139,6 +138,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Lighter models: GLB files compressed with gltf-transform (lossless meshopt, WebP textures), 87 MB to 55 MB; Blender exports compress automatically
 - [x] Bathing at the motor: the man undresses to his kachhera and folds his clothes on the rim, dries off and dresses again; the dastar stays on; the woman bathes in her suit
 - [x] NPC clothes keep the same colours up close and far away
 - [x] The manja in your kothi stands along the wall, and you sit on its side, feet on the ground
