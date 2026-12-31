@@ -32,7 +32,8 @@ def load_head():
     for m in [m for m in bpy.data.materials if m.name.startswith('dastar')]: bpy.data.materials.remove(m)
     hair = {i for i, m in enumerate(o.data.materials) if m.name.startswith(('hair', 'eyes'))}; g = {o.vertex_groups[n].index for n in ('head', 'neck_01')}; V = [v.co.copy() for v in o.data.vertices]; hv = [any(x.group in g and x.weight > .4 for x in v.groups) for v in o.data.vertices]
     F = [p.vertices[:] for p in o.data.polygons if p.material_index not in hair and all(hv[i] for i in p.vertices)]; bv = BVHTree.FromPolygons(V, F); top = max(V[i].z for f in F for i in f)
-    d = open(PEOPLE, 'rb').read(); n = struct.unpack('<I', d[12:16])[0]; j = json.loads(d[20:20+n]); sk = j['skins'][next(x['skin'] for x in j['nodes'] if x.get('name') == 'player_mesh')]; k = [j['nodes'][i].get('name') for i in sk['joints']].index('head'); a = j['accessors'][sk['inverseBindMatrices']]; off = 20+n+8+j['bufferViews'][a['bufferView']].get('byteOffset', 0)+a.get('byteOffset', 0)+64*k
+    raw = os.path.join(bpy.app.tempdir or '/tmp', 'people_raw.glb'); subprocess.run(['node', os.path.join(ROOT, 'tools/models.mjs'), '--decode', PEOPLE, raw], check=True)   # people.glb e' meshopt: i byte della inverse bind matrix vanno letti dalla copia decompressa
+    d = open(raw, 'rb').read(); n = struct.unpack('<I', d[12:16])[0]; j = json.loads(d[20:20+n]); sk = j['skins'][next(x['skin'] for x in j['nodes'] if x.get('name') == 'player_mesh')]; k = [j['nodes'][i].get('name') for i in sk['joints']].index('head'); a = j['accessors'][sk['inverseBindMatrices']]; off = 20+n+8+j['bufferViews'][a['bufferView']].get('byteOffset', 0)+a.get('byteOffset', 0)+64*k
     ibm = np.frombuffer(d, '<f4', 16, off).reshape(4, 4).T.astype(float); C = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1.]]); return o, r, bv, top, np.linalg.inv(C) @ ibm @ C
 class Head:
     """raggio minimo (testa con orecchie) attorno all'asse, su griglia (azimut, z)"""
@@ -55,13 +56,14 @@ PROF = [(.78, 0), (.81, .035), (.87, .07), (.94, .105), (.99, .140), (1, .16), (
 PROF_DUMALLA = [(.82, 0), (.85, .04), (.91, .08), (.97, .13), (1.0, .18), (.965, .22), (.84, .255), (.62, .280), (.33, .292), (0, .296)]
 PROF_PARNA = [(.80, 0), (.84, .035), (.90, .07), (.97, .10), (1, .125), (.96, .152), (.83, .175), (.60, .191), (.32, .199), (0, .202)]
 PROF_PATKA = [(.88, 0), (.93, .035), (.97, .06), (.98, .08), (.93, .105), (.80, .128), (.58, .146), (.30, .1555), (0, .158)]
-BASE = dict(n=6, F=.083, S=.023, B=.006, df=.0222, ds=.0185, db=.0125, w=.050, lip=.0046, W=.118, Df=.119, Db=.127, prof=PROF, hs=1, keel=.008, peak=.024, tilt=.012, creases=6, camp=.00040, twist=0, wob=.0006, rough=.0003, capc=.0006, half=.45, stack=.0008, check=False, fan=False, tail=False, tuck=True, khanda=False, joora=0, M=40, K=28)
+BASE = dict(n=6, F=.083, S=.023, B=.006, df=.0222, ds=.0185, db=.0125, w=.050, lip=.0046, W=.118, Df=.119, Db=.127, prof=PROF, hs=1, keel=.008, peak=.024, tilt=.012, creases=6, camp=.00040, twist=0, wob=.0006, rough=.0003, capc=.0006, half=.45, stack=.0008, check=False, fan=False, tail=False, tuck=True, khanda=False, joora=0, one=False, M=40, K=28)
+# one: larh in vista solo a sinistra di chi porta, a destra la stoffa e' tirata liscia (pech) fino alla nok, come nelle pagg vere
 STYLE = {  # patiala: larga, larh regolari; morni: alta e appuntita con turla; vattan: fitta di grinze; amritsari: stretta, larh fini
- 'dastar_patiala': dict(BASE),
+ 'dastar_patiala': dict(BASE, one=True),
  'dastar_dumalla': dict(BASE, n=9, F=.083, S=.036, B=.010, df=.0186, ds=.0212, db=.0232, w=.044, lip=.0036, W=.111, Df=.115, Db=.122, prof=PROF_DUMALLA, keel=.001, peak=0, tilt=.004, creases=5, camp=.0005, wob=.0012, stack=.0004, tuck=False, khanda=True, M=32, K=20, hs=.95),
  'parna': dict(BASE, n=3, F=.080, S=.027, B=.010, df=.0290, ds=.0260, db=.022, w=.070, lip=.0088, W=.111, Df=.115, Db=.122, prof=PROF_PARNA, keel=.001, peak=.004, tilt=.004, creases=9, camp=.0008, wob=.0042, rough=.0010, capc=.0022, stack=.0012, check=True, tail=True, tuck=False),
- 'dastar_morni': dict(BASE, n=7, df=.0208, ds=.0172, db=.0115, w=.046, lip=.0044, W=.113, Df=.117, Db=.123, hs=1.08, keel=.015, peak=.036, creases=4, camp=.0003, fan=True, M=34),
- 'dastar_vattan': dict(BASE, n=6, lip=.0036, W=.116, creases=11, camp=.0005, stack=.0013, twist=.0008, wob=.0015, rough=.0007, capc=.0013, peak=.020),
+ 'dastar_morni': dict(BASE, one=True, n=7, df=.0208, ds=.0172, db=.0115, w=.046, lip=.0044, W=.113, Df=.117, Db=.123, hs=1.13, keel=.018, peak=.046, creases=4, camp=.0003, fan=True, M=34),
+ 'dastar_vattan': dict(BASE, one=True, n=6, lip=.0036, W=.116, creases=11, camp=.0005, stack=.0013, twist=.0008, wob=.0015, rough=.0007, capc=.0013, peak=.020),
  'dastar_amritsari': dict(BASE, n=8, df=.0172, ds=.0140, db=.0092, w=.038, lip=.0036, W=.109, Df=.115, Db=.121, keel=.012, peak=.030, creases=4, camp=.0003, M=32),
  'patka': dict(BASE, n=0, K=44, F=.070, S=.036, B=.010, lip=.0024, W=.091, Df=.110, Db=.110, prof=PROF_PATKA, keel=0, peak=0, tilt=0, capc=.0009, wob=.001, joora=.040, tuck=False),
 }
@@ -98,10 +100,24 @@ def band(S, k, sd, x0=-.34, x1=PI+.44, fade=.10):
         j = S.wob*ns(x*2.2, 0*x+.3, seed)+S.rough*ns(x*7, 0*x+.3, seed+1); e = S.edge(x, k, sd)+j; pit = S.df
         ctr = np.exp(-(x/.45)**2); lip = S.lip*(1+.22*(1-ctr)*ns(x*2.6, 0*x+.7, seed+2))
         prof = np.interp(dd, [0, .0006, .0016, .0034, pit*.55, pit*1.15, w], [.25, .62, .92, 1, .72, .30, -.5])*lip; prof = np.where(d < 0, lip*.25+d*1.1, prof); L = np.where(d < 0, e-d*.35, e+dd)
-        prof = prof*(1-.6*(sm(.03, .10, -x)+sm(PI+.02, PI+.14, x))); prof = prof+S.rough*2*ns(x*3, dd*90, seed+3)*sm(0, .006, dd)
+        one = S.one and sd > 0; fl = .6*sm(.03, .10, -x)   # one: oltre la nok il larh passa sotto il lato liscio
+        prof = prof*(1-fl-.6*sm(PI+.02, PI+.14, x)); prof = prof+S.rough*2*ns(x*3, dd*90, seed+3)*sm(0, .006, dd)
         if hi: prof = prof+sm(0, .003, d)*(creases(l, dd, w*.6, S.creases, S.camp, seed)+S.camp*.45*ns(l*22, dd*420, seed+5)+S.camp*.25*ns(l*60, dd*900, seed+6)+S.twist*(np.abs(ns((dd+l*.16)*210, l*16, seed+7))+.6*np.abs(ns((dd-l*.05)*380, l*24, seed+8))-.55))
-        return S(a, L, prof+S.stack*(2*k+(sd < 0))*(ctr+np.exp(-((x-PI)/.45)**2))-.0035*dd/w*(sm(0, .10, -x)+sm(PI, PI+.10, x))-.015*(sm(fade, -x0, -x)+sm(PI+.18, x1, x)))
+        return S(a, L, prof+S.stack*(2*k+(sd < 0))*(ctr+np.exp(-((x-PI)/.45)**2))-.0035*dd/w*(sm(0, .10, -x)+sm(PI, PI+.10, x))-.015*(sm(fade, -x0, -x)+sm(PI+.18, x1, x))-(.007*sm(0, .07, -x) if one else 0))
     return dict(name='larh', f=f, S=np.linspace(0, 1, len(cx)), T=np.linspace(0, 1, len(dT)), S1=np.unique(np.r_[np.linspace(0, len(cx)-1, max(8, 86//S.n)).round(), nn])/(len(cx)-1), T1=np.array([1, 3, 6])/6, size=(.45, w), row=True, uvm=lambda s, t: (np.interp(s, np.linspace(0, 1, len(cx)), cx)*.115, np.interp(t, np.linspace(0, 1, len(dT)), dT)))
+def sheet(S, x0=-.025, x1=PI+.16):
+    """lato liscio (one): un solo telo tirato dal bordo basso fino sotto il telo di copertura; davanti chiude la nok con un risvolto sopra i larh, dietro ci passa sotto"""
+    seed = 1900; M = S.M; nn = max(3, round(M*.10)); cx = np.r_[np.linspace(x0, 0, nn, endpoint=False), np.linspace(0, 1, M-nn+1)**1.12*x1]; fold = [-.0045, -.0012, .0006, .0032]; nb = 10; T = np.r_[np.linspace(0, .24, 4), np.linspace(.24, 1, nb+1)[1:]]
+    def f(s, t, hi):
+        x = np.interp(s, np.linspace(0, 1, len(cx)), cx); j = S.wob*ns(x*2.2, 0*x+.3, seed)+S.rough*ns(x*7, 0*x+.3, seed+1); e = S.edge(x, 0, -1)+j; top = S.edge(np.abs(x), S.n, 1)-e+.012
+        g = np.clip((t-.24)/.76, 0, 1); d = np.where(t < .24, np.interp(t, T[:4], fold), .0032+g*(top-.0032)); dd = np.maximum(d, 0); lip = S.lip; ctr = np.exp(-(x/.45)**2)+np.exp(-((x-PI)/.45)**2)
+        prof = np.interp(dd, [0, .0006, .0016, .0034, .012], [.25, .62, .92, 1, .75])*lip*(1-.8*sm(.85, 1, g)); prof = np.where(d < 0, lip*.25+d*1.1, prof); L = np.where(d < 0, e-d*.35, e+dd)
+        prof = prof*(np.interp(x-x0, [0, .006, .016, .04, .12], [-.8, .4, 1.25, 1.1, 1])-.6*sm(PI+.02, PI+.14, x))+S.stack*2*S.n*g*ctr+S.rough*2*ns(x*3, dd*90, seed+3)*sm(0, .006, dd)
+        if hi:   # tirato: poche grinze lunghe in diagonale e l'ombra appena accennata dei giri sotto
+            gh = sum(np.exp(-((L-S.edge(x, k, -1))/.0025)**2) for k in range(1, S.n))
+            prof = prof+sm(0, .003, d)*(creases(x*.115+dd*.6, dd, top*.8, max(3, S.creases//2), S.camp*.7, seed)+S.camp*.3*ns(x*2.5+dd*40, dd*300, seed+5)+.00035*gh*sm(.10, -.10, x-2.2))
+        return S(-x, L, prof-.015*sm(PI+.04, x1, x))
+    return dict(name='larh', f=f, S=np.linspace(0, 1, len(cx)), T=T, S1=np.unique(np.r_[np.linspace(0, len(cx)-1, 24).round(), nn])/(len(cx)-1), T1=T[[1, 3, 6, 9, 11, 13]], size=(.45, .13), row=True, rows=2)
 def cap(S):
     """telo di copertura: disco (mappa quadrato->disco) con bordo piegato che segue l'ultimo giro"""
     q = np.r_[0, np.linspace(0, .80, S.K//2-2)[1:], .90, .965, 1.]; q = np.r_[-q[:0:-1], q]
@@ -165,9 +181,9 @@ def fifty(S):
 # ------------------------------------------------------------------ mesh, atlante, cottura
 def layout(parts):
     """rettangoli UV: le bande a tutta larghezza, il resto nella fascia sopra"""
-    rows = [p for p in parts if p.get('row')]; rest = [p for p in parts if not p.get('row') and 'px' not in p]; H = 330 if rest else 0; h = min(90, (RES-H)//max(1, len(rows)))
-    for i, p in enumerate(rows): p['px'] = (0, i*h, RES, h)
-    y0 = len(rows)*h; sq = min(RES-y0, 640); x = 0; yy = y0
+    rows = [p for p in parts if p.get('row')]; rest = [p for p in parts if not p.get('row') and 'px' not in p]; H = 330 if rest else 0; h = min(90, (RES-H)//max(1, sum(p.get('rows', 1) for p in rows))); y0 = 0
+    for p in rows: p['px'] = (0, y0, RES, h*p.get('rows', 1)); y0 += p['px'][3]
+    sq = min(RES-y0, 640); x = 0; yy = y0
     for p in sorted(rest, key=lambda p: -p['size'][1]):
         if p['name'] == 'telo': p['px'] = (0, y0, sq, sq); x = sq; continue
         hh = max(24, min(120, int(p['size'][1]*1400))); p['px'] = (x, yy, RES-x, hh); yy += hh; assert yy <= RES, 'atlante pieno'
@@ -223,7 +239,7 @@ def build(name, head):
     S = Shape(STYLE.get(name, BASE), head); RES = 256 if name == 'fifty' else 1024
     if name == 'fifty': parts = [fifty(S)]
     else:
-        parts = [band(S, k, sd) for k in range(S.n) for sd in (1, -1)]+[cap(S), rim(S)]+([tuck(S)] if S.tuck else [])+([fan(S)] if S.fan else [])
+        parts = [band(S, k, sd) for k in range(S.n) for sd in ((1,) if S.one else (1, -1))]+([sheet(S)] if S.one else [])+[cap(S), rim(S)]+([tuck(S)] if S.tuck else [])+([fan(S)] if S.fan else [])
         if S.tail: parts += [hang(S, 2.25, .030, .235, .042, (.022, .012), 3)]
         if S.joora: parts += [hang(S, PI-.10, .020, .075, .012, (.018, .012), 1), hang(S, PI+.10, .020, .060, .012, (-.018, .012), 5)]
     layout(parts); parts += khanda(S) if S.khanda and name != 'fifty' else []; nor, col = bake(name, parts, S); mats = [cloth_mat('dastar_fifty' if name == 'fifty' else 'dastar_cloth_'+name.removeprefix('dastar_'), nor, col)]; out = []
@@ -241,7 +257,7 @@ def export(objs, M):
     subprocess.run(['node', os.path.join(ROOT, 'tools/models.mjs'), OUT])   # meshopt + WebP, see tools/models.mjs
     print('## glb', round(os.path.getsize(OUT)/1e6, 2), 'MB')
 
-def preview(body, objs, tag, views=(0, 40, 90, 180), tint=(.55, .02, .05)):
+def preview(body, objs, tag, views=(0, 40, 90, 180, 270, 320), tint=(.55, .02, .05)):
     sc = bpy.context.scene; sc.render.engine = 'BLENDER_EEVEE'; sc.render.resolution_x = sc.render.resolution_y = 700; sc.view_settings.view_transform = 'AgX'; sc.world.use_nodes = True; sc.world.node_tree.nodes['Background'].inputs[0].default_value = (.55, .65, .8, 1); sc.world.node_tree.nodes['Background'].inputs[1].default_value = .55
     if 'sun' not in bpy.data.objects:
         for n, e, r in (('sun', 3.2, (.75, .25, .7)), ('fill', .7, (1.0, 0, -1.0)), ('rim', 1.4, (1.0, 0, 2.9))): l = bpy.data.objects.new(n, bpy.data.lights.new(n, 'SUN')); l.data.energy = e; l.data.angle = .05; l.rotation_euler = r; sc.collection.objects.link(l)
