@@ -5,6 +5,9 @@ What changed in each release of Gta Pind Land. Newest first.
 ## Unreleased
 
 ### Better
+- People of the pind keep the same clothes colours as you walk up to them.
+- The manja in your kothi no longer sticks into the wall, and you sit on its side.
+- Rani's rope is in your hand and 2.5 m long: it sags when slack and pulls her along when taut.
 - The game is about half the size: textures at the 1024 px the game actually uses (202 MB to 26 MB), lighter loudspeaker audio.
 
 ### New
