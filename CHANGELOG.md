@@ -4,7 +4,12 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+### Fixed
+- Dust, smoke and rain no longer show dark circles or squares around them.
+
 ### Better
+- Motion blur is gone for good.
+- Grass and crops no longer pop in close to you when you run or drive fast.
 - Much smoother: the game holds 60 fps on Apple Silicon, with no freeze when you press Play; the night wedding is lit by one central light.
 - The game now draws with WebGPU (WebGL 2 where WebGPU is missing), with new ambient occlusion, reflections and bloom.
 - Lighter 3D models (87 MB to 55 MB) with the same look: the game downloads and installs faster.

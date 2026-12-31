@@ -133,6 +133,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Fixes: motion blur removed completely; no more dark discs and squares around dust, smoke and rain; grass and crops no longer pop in near the camera when running or driving fast
 - [x] The sun follows its real path by hour and season, with a physical sky, clouds that follow the weather, moonlight at night and low fog in dhund and andhi; rain stays out under roofs and trees
 - [x] Lightning: visible bolts with a flash of light from their direction, thunder delayed by distance; never near people or animals
 - [x] Tying the dastar or parna: the cloth is between your hands and the dastar grows wrap by wrap; it never goes below the shoulders
