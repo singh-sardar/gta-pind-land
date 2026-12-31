@@ -6,6 +6,8 @@ const { pathToFileURL } = require('node:url');
 protocol.registerSchemesAsPrivileged([{ scheme: 'pind', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 const root = path.join(__dirname, '..', 'dist');
 
+// After a GPU reset (Windows TDR, sleep) Chromium would block WebGPU/WebGL for this origin and the reloaded game could not draw.
+app.disableDomainBlockingFor3DAPIs();
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
 app.whenReady().then(() => {
