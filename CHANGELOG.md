@@ -17,6 +17,8 @@ What changed in each release of Gta Pind Land. Newest first.
 - Textures use half the graphics memory (KTX2 compression).
 
 ### Fixed
+- Borrowing: trust grows only after really using a vehicle, owners stand by their vehicles, a clear message when you must return one first, and your mission marker stays on screen. Buses and trucks on duty can only be asked for.
+- Settings fit on smaller screens, the HUD hides under menus, the clock is readable in bright sky, and the field map shows the right step.
 - People in the pind walk for real instead of sliding: women carrying things, the sevadar and the jaago procession included.
 - The world no longer shows flat untextured colours while loading, and the game recovers by itself after a GPU reset.
 
