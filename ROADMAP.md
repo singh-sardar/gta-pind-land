@@ -6,8 +6,6 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] The field map opens by itself during field missions, on vehicles too
-- [ ] Battan hints: markers in the khet showing where to dig and where to raise
 - [ ] Shower at the motor: take off the kurta first (kachhera and dastar stay); the woman bathes in her suit
 - [ ] NPCs change clothes when you come close: they should not
 - [ ] The manja in your kothi sticks into the wall, and you sit in the middle of it: sit on its side, like on a real manja
@@ -146,6 +144,8 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] The field map opens by itself during field missions, on foot, tractor or bike
+- [x] Battan hints while watering: gold markers where to dig (E), blue where to raise or repair (R), also on the field map
 - [x] Vehicles in a khet leave ruts and flatten the crop (less grain there); soft and wet soil slows them, the bike skids in mud, the tractor can get stuck (fasna) and rock its way out
 - [x] Grazing animals visibly eat grass and crop, which grows back over a day and a half
 - [x] Realistic field soil: cracked crust, fresh clods and furrows that settle, sown rows, stubble, wet mud in the furrows; dust and mud when you work
