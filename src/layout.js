@@ -105,7 +105,9 @@ export const roads = [
 ];
 
 /* ---- Case lungo i gali: una fila di edifici con muri nei vuoti ---- */
-const DIM = { house_a: [10, 8], house_b: [12, 9], house_c: [8, 6] };
+// d kacha di fango, e Nanakshahi di mattoni sottili, f kothi a due piani, g casa-bottega, h dera con dalaan
+export const DIM = { house_a: [10, 8], house_b: [12, 9], house_c: [8, 6], house_d: [9.2, 8.4], house_e: [9.4, 7.8], house_f: [12.2, 10], house_g: [8.6, 8.6], house_h: [13.2, 9] };
+const MIX = ['house_a', 'house_b', 'house_c', 'house_d', 'house_e', 'house_f', 'house_g', 'house_a', 'house_e', 'house_g', 'house_b', 'house_h'];
 const PASTEL = ['#e9d9b8', '#cfe0d2', '#e6bfae', '#b9d3dc', '#f0e2c0', '#d9c7dd', '#ead0a0', '#dfe5e0'];
 export const houses = [], walls = [];
 function row(axis, line, from, to, side) {
@@ -113,7 +115,7 @@ function row(axis, line, from, to, side) {
   let p = from;
   const rot = axis === 'x' ? (side < 0 ? 0 : 2) : (side < 0 ? 1 : 3);
   while (p < to - 4) {
-    const gap = 1 + rnd() * 3.5, kind = ['house_a', 'house_b', 'house_c', 'house_a', 'house_b'][Math.floor(rnd() * 5)];
+    const gap = 1 + rnd() * 3.5, kind = MIX[Math.floor(rnd() * MIX.length)];
     const [w, d] = DIM[kind];
     if (p + gap + w > to) { wall(p, to); break; }
     wall(p, p + gap);
@@ -131,12 +133,15 @@ row('x', 2.9, 13, 36, 1); row('x', 2.9, 40, 72, 1); row('x', 2.9, -36, -13, 1); 
 row('z', 3.2, 22, 60, 1); row('z', -3.2, 14, 60, -1); row('z', 3.2, -60, -14, 1);
 row('z', 36, 20, 60, -1); row('z', 36, -60, -18, -1); row('z', -36, 18, 60, -1 * -1);
 row('z', -40, 18, 44, -1); row('z', -40, -60, -18, -1); row('z', 40, -60, -18, 1);
+houses.push({ kind: 'house_h', x: -261, z: 8.5, rot: 2, tint: PASTEL[4] }, { kind: 'house_h', x: 154, z: -14.5, rot: 0, tint: PASTEL[0] });   // dere tra i campi, il dalaan verso la strada
 
 /* ---- Alberi ---- */
+const toSeg = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * k, z - az - dz * k); };
+const offRoad = (x, z, m) => roads.every(r => r.pts.every((p, i) => !i || toSeg(x, z, r.pts[i - 1], p) > r.w / 2 + m));
 export const trees = [{ kind: 'bohar', x: 0, z: 0, s: 1, r: 1.2 }];
 const clear = (x, z) => spots.every(s => !s.model || Math.abs(x - s.x) > 12 || Math.abs(z - s.z) > 12) && Math.abs(x - CANAL.x) > 5 && (Math.abs(x - PLACES.shamiana.x) > 11 || Math.abs(z - PLACES.shamiana.z) > 11) && Math.hypot((x - POND.x) / POND.rx, (z - POND.z) / POND.rz) > 1.12
   && !(x > FIELD.x - 1 && x < FIELD.x + FIELD.w + 1 && z > FIELD.z - 2.5 && z < FIELD.z + FIELD.h + 1);
-const tree = (kind, x, z, s = 0.85 + rnd() * 0.35) => { if (clear(x, z)) trees.push({ kind, x, z, s, a: rnd() * 6.28, r: 0.35 }); };
+const tree = (kind, x, z, s = 0.85 + rnd() * 0.35) => { if (clear(x, z) && offRoad(x, z, 0.5)) trees.push({ kind, x, z, s, a: rnd() * 6.28, r: 0.35 }); };
 for (let z = 78; z < 330; z += 9) { tree('safeda', -6 + rnd(), z + rnd() * 3); if (z < 150 || z > 205) tree('safeda', 6 - rnd(), z + 4 + rnd() * 3); }
 for (const f of fields) {                                       // alberi sui bordi dei campi
   const n = 1 + Math.floor(rnd() * 3), kind = ['kikkar', 'tahli', 'kikkar', 'neem'][Math.floor(rnd() * 4)];
@@ -153,8 +158,6 @@ for (let i = 0; i < 620; i++) {                                 // orizzonte alb
 }
 
 /* ---- Verde del pind: alberi nei cortili, vasi, rampicanti, siepi, frutteti, canneti ---- */
-const toSeg = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * k, z - az - dz * k); };
-const offRoad = (x, z, m) => roads.every(r => r.pts.every((p, i) => !i || toSeg(x, z, r.pts[i - 1], p) > r.w / 2 + m));
 const offBuildings = (x, z, m) => houses.every(h => { const [w, d] = DIM[h.kind], odd = h.rot & 1; return Math.abs(x - h.x) > (odd ? d : w) / 2 + m || Math.abs(z - h.z) > (odd ? w : d) / 2 + m; })
   && [[PLACES.haveli, 12, 11], [PLACES.gurdwara, 13, 13], [PLACES.nishan, 2, 2], [PLACES.motor, 4, 4], [PLACES.tubewell, 4, 4], [PLACES.shop, 5, 5], [PLACES.tower, 5, 5], [PLACES.sath, 9, 9], [PLACES.mandi, 20, 24], [PLACES.shamiana, 11, 11], ...spots.filter(s => s.model).map(s => [s, 13, 13])].every(([p, a, b]) => Math.abs(x - p.x) > a || Math.abs(z - p.z) > b);
 const plant = (kind, x, z, a = rnd() * 6.28, s = 0.8 + rnd() * 0.4, r = 0, y = 0) => { if (kind !== 'shrub' || Math.hypot(x + 67, z + 43) > 7.5) trees.push({ kind, x, z, a, s, r, y }); };   // niente cespugli nella chhauni

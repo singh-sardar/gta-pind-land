@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 TEX = os.path.join(ROOT, "public/textures")
 MODELS = os.path.join(ROOT, "public/models")
 # metri coperti da una ripetizione (solo anteprima; stimati contando i mattoni)
-SIZE = dict(red_brick_03=1.05, brick_wall_09=2.25, worn_brick_floor=2.2, corrugated_iron_02=2.2, worn_plaster_wall=2.6)
+SIZE = dict(red_brick_03=1.05, brick_wall_09=2.25, worn_brick_floor=2.2, corrugated_iron_02=2.2, worn_plaster_wall=2.6, reed_roof_04=2.5)
 
 # nome -> tinta (tex_*) oppure (colore, metallic, roughness[, immagine])
 BRICK, BRICKR, PLA, CLAY, CON, TIN, FLOOR = ("tex_brick_wall_09__terracotta", "tex_red_brick_03", "tex_worn_plaster_wall",
@@ -36,7 +36,11 @@ MATS = {
 GLOW = {"lamp_glow": (1, .60, .22), "lamp_glow__red": (1, .06, .03), "lamp_glow__green": (.05, .9, .12), "lamp_glow__blue": (.06, .22, 1), "lamp_glow__yellow": (1, .75, .05)}   # emissivi
 MATS |= {k: (c, 0, .4) for k, c in GLOW.items()}; GLOW["gur_hot"] = (.80, .22, .02)
 MATS |= {"gur_hot": ((.36, .10, .012), 0, .5), "water_dark": ((.02, .035, .03), 0, .06), **{k + "_face": ((.82, .80, .72), 0, .45) for k in ("dhaba", "bus", "school", "stadium")}}
-TWOSIDED = {"flag_cloth", TIN, "rope", "grime", "shamiana_cloth", "drape"}
+# texture Poly Haven aggiunte per le case d..h (il gioco le ripete ogni 2 m)
+NBR, LIPAI, REED, SHUT, FTILE, TERR, PLANK = ("tex_medieval_red_brick", "tex_patterned_clay_plaster", "tex_reed_roof_04", "tex_painted_metal_shutter__green",
+    "tex_rectangular_facade_tiles", "tex_terrazzo_tiles", "tex_weathered_planks")
+MATS |= {LIPAI: (1, .9, .8), SHUT: (.62, .9, .8), NBR: (1, .9, .82)}
+TWOSIDED = {"flag_cloth", TIN, "rope", "grime", "shamiana_cloth", "drape", REED}
 WOOD, OLDWOOD, IRON, RUST, BLUE, GREEN, BLACK = (.62, .42, .27), (.42, .32, .24), (.23, .24, .25), (.33, .17, .10), (.10, .27, .45), (.10, .27, .19), (.025, .025, .028)
 
 
@@ -1463,9 +1467,250 @@ def haveli_up3():
     with b.at(0, -5.62, 6.3): b.lathe("gold", [(.2, -.05), (.2, .02), (.05, .1), (.16, .28), (.04, .46), (.09, .56), (.02, .68), (.002, .95)], 12)
     return b
 
+# ---------- case del pind, seconda serie (d..h): stesso kit, texture nuove ----------
+def kandh(b, segs, h=1.15, th=.3, mat=LIPAI, cap=DUNG):
+    """Muretto basso di fango attorno al cortile: [(x0, y0, x1, y1)] in pianta, con collider."""
+    for x0, y0, x1, y1 in segs:
+        b.box(mat, x0, x1, y0, y1, 0, h - .08, .05); b.box(cap, x0 - .03, x1 + .03, y0 - .03, y1 + .03, h - .08, h, .04); b.coll(x0, x1, y0, y1, h)
+
+def house_d():
+    """Kacha: stanza di fango con lipai di gobar, chhappar di sarkanda su pali storti, kandh bassa attorno al vehra."""
+    b = B(31); H = 2.55; P = .22; x0, x1, y0, y1 = -4.2, 1.4, .2, 3.8; ow = (.30, .2, .12)
+    b.box(DUNG, x0 - .1, x1 + .1, y0 - .45, y1 + .1, 0, P, .06)
+    of = [(.9, 1.8, .1, 1.9), (3.1, 3.8, .9, 1.55)]; orr = [(1.5, 2.1, 1.0, 1.5)]
+    b.room(x0, x1, y0, y1, P, H, .4, dict(f=of, r=orr), LIPAI, bev=.06)
+    with b.frame((x0, y0), (x1, y0), P):
+        with b.at(0, .12): door(b, of[0], ow); window(b, of[1], "shutter", ow, False, 0)
+        with b.col(OLDWOOD): b.box("wood", .7, 2.0, -.02, .2, 1.9, 2.02, .015); b.box("wood", 2.95, 3.95, -.02, .2, 1.55, 1.65, .015)
+        with b.at(4.6, 0, 1.0), b.col((.05, .035, .02)): b.box("matte", 0, .26, -.006, .0, 0, .3, 0)   # aala per il diya
+        b.damp(0, 5.6, 0, .75, -.012)
+        for x in (.4, 2.5, 5.1): b.drip(x, H, .8, 1.1, -.012)
+    with b.frame((x1, y0), (x1, y1), P):
+        with b.at(0, .12): window(b, orr[0], "shutter", ow, False, 0)
+        b.damp(0, 3.6, 0, .8, -.012)
+    for k in "bl":
+        S = b.sides(x0, x1, y0, y1)[k]
+        with b.frame(*S, P): L = (V(S[1]) - V(S[0])).length; b.damp(0, L, 0, .9, -.012); spout(b, L * .6, H - .1, 1.6)
+    zt = P + H; b.floor(DUNG, x0, x1, y0, y1, zt - .1)
+    for k, (p, q) in b.sides(x0, x1, y0, y1).items():
+        with b.frame(p, q, zt - .03): b.box(LIPAI, -.04, (V(q) - V(p)).length + .04, -.04, .36, -.14, .26, .06, .5)
+    # chhappar: tetto di sarkanda inclinato appoggiato al muro, su pali di kikkar
+    za, zb = zt - .35, 1.95
+    b.quad(REED, (x1, -.2, za), (4.45, -.2, zb), (4.45, 3.95, zb), (x1, 3.95, za), 3, 3, sag=-.04)
+    b.quad(REED, (x1, -.2, za + .07), (x1, 3.95, za + .07), (4.45, 3.95, zb + .07), (4.45, -.2, zb + .07), 2, 2)
+    with b.col(OLDWOOD):
+        for y in (-.05, 1.9, 3.8):
+            b.tube("wood", [(4.15, y, 0), (4.13 + .04 * sin(y * 5), y + .03, 1.05), (4.17, y - .02, zb + .02)], .07, 7)
+            b.tube("wood", [(x1 + .05, y, za - .05), (4.4, y, zb - .05)], .045, 6); b.coll(4.05, 4.25, y - .1, y + .1, 2.0)
+        b.tube("wood", [(4.17, -.15, zb), (4.17, 3.95, zb)], .06, 7)
+    b.box(DUNG, 2.0, 3.8, 2.8, 3.5, 0, .55, .08); b.box("water_dark", 2.12, 3.68, 2.92, 3.38, .52, .53, 0); b.coll(2.0, 3.8, 2.8, 3.5, .6)   # khurli
+    with b.at(-2.9, -2.6, 0): chulha(b)
+    b.coll(-2.9 - .5, -2.9 + 1.6, -2.6 - .45, -2.6 + .45, .7)
+    kandh(b, [(-4.45, -3.95, -.75, -3.65), (.75, -3.95, 4.45, -3.65), (-4.45, -3.65, -4.15, y0 - .45), (4.15, -3.65, 4.45, -.25)])
+    b.coll(x0, x1, y0, y1, 3.0); b.coll(x0 - .1, x1 + .1, y0 - .45, y0, P); return b
+
+def house_e():
+    """Nanakshahi: mattoni sottili a vista, porta e finestre ad arco con bordo di calce, jharokha di legno, cornicione a dentelli."""
+    b = B(32); b.seg = 3; P = .3; F = 3.2; x0, x1, y0, y1 = -4.3, 4.3, -2.5, 3.7; L = x1 - x0; LI = "whitewash"; ow = (.36, .22, .12)
+    b.box(NBR, x0 - .08, x1 + .08, y0 - 1.15, y1 + .08, 0, P, .012); b.floor(FLOORB, x0, x1, y0 - 1.1, y0, P + .003)
+    D = (3.6, 5.0, 0, 2.95); WG = [(1.0, 2.0, .75, 2.55), (6.6, 7.6, .75, 2.55)]
+    b.room(x0, x1, y0, y1, P, F, .3, dict(f=[D] + WG, r=[(2.6, 3.4, 1.0, 2.2)], l=[(2.6, 3.4, 1.0, 2.2)], b=[(3.9, 4.7, 1.2, 2.2)]), NBR, bev=.008)
+    def arched(o, glass=True):
+        w = o[1] - o[0]; xc = (o[0] + o[1]) / 2; zs = o[3] - w * .5
+        arch(b, NBR, xc, w, zs, o[3], .3, arch_pts(w, zs, o[3] - .04), .09, tmat=LI)
+        if glass: b.add([(o[0], .2, zs - .05), (o[1], .2, zs - .05), (o[1], .2, o[3]), (o[0], .2, o[3])], [(0, 1, 2, 3)], "glass_dark")
+        return zs
+    S = b.sides(x0, x1, y0, y1)
+    with b.frame(*S["f"], P):
+        zs = arched(D); door(b, (D[0], D[1], D[2], zs), ow)
+        for o in WG: z = arched(o); window(b, (o[0], o[1], o[2], z), "shutter", ow, True, 0, LI)
+        b.damp(0, L, 0, .5, -.012); b.drip(.4, F, .5, 1.6, -.012); b.drip(8.2, F, .5, 1.4, -.012)
+    for k in "rlb":
+        with b.frame(*S[k], P):
+            Lk = (V(S[k][1]) - V(S[k][0])).length; o = (3.9, 4.7, 1.2, 2.2) if k == "b" else (2.6, 3.4, 1.0, 2.2)
+            z = arched(o); window(b, (o[0], o[1], o[2], z), "grille", ow, True, 0, LI); b.damp(0, Lk, 0, .7, -.012)
+            if k != "b": b.skin(PLA, Lk, .0, 1.1, (), damage=.9, seed=60 + ord(k) % 7, top_damage=.8)   # resti dell'intonaco di calce
+    # fascia a dentelli tra i piani
+    z1 = P + F; b.box(NBR, x0 - .06, x1 + .06, y0 - .06, y1 + .06, z1, z1 + .12, .006); b.box(LI, x0 - .1, x1 + .1, y0 - .1, y1 + .1, z1 + .26, z1 + .32, .008)
+    with b.frame(*S["f"], z1 + .12):
+        for i in range(int(L / .22)): x = .12 + i * .22; b.box(NBR, x - .055, x + .055, -.09, 0, 0, .14, 0)
+    z2 = z1 + .32; F2 = 3.0; J = (3.55, 5.05, .55, 2.45); WU = [(1.1, 1.9, 1.0, 2.3), (6.7, 7.5, 1.0, 2.3)]
+    b.room(x0, x1, y0, y1, z2, F2, .3, dict(f=[J] + WU, r=[(2.6, 3.4, 1.1, 2.1)], l=[(2.6, 3.4, 1.1, 2.1)]), NBR, bev=.008)
+    with b.frame(*S["f"], z2):
+        zs = arched(J)
+        for o in WU: z = arched(o); window(b, (o[0], o[1], o[2], z), "shutter", ow, True, 0, LI)
+        # jharokha: balconcino chiuso di legno su mensole
+        jx0, jx1, jy = J[0] - .35, J[1] + .35, -.8
+        with b.col(OLDWOOD):
+            b.box(PLANK, jx0, jx1, jy, .02, .38, .5, .01)
+            for x in (jx0 + .2, (jx0 + jx1) / 2, jx1 - .2): b.loft([[(x - .06, 0, .38), (x + .06, 0, .38), (x + .06, -.05, .38), (x - .06, -.05, .38)], [(x - .05, 0, -.35), (x + .05, 0, -.35), (x + .05, -.02, -.35), (x - .05, -.02, -.35)]], PLANK); b.tube(PLANK, [(x, -.04, -.3), (x, jy + .08, .36)], .035, 6)
+            b.box(PLANK, jx0, jx1, jy, jy + .05, .5, 1.15, .006); [b.box(PLANK, x, x + .05, jy, .0, .5, 1.15, .006) for x in (jx0, jx1 - .05)]
+            for i in range(5): x = jx0 + .12 + i * (jx1 - jx0 - .24) / 4; b.box(PLANK, x - .035, x + .035, jy - .01, jy + .06, 1.15, 2.4, .006)
+            for x in (jx0, jx1 - .05): b.box(PLANK, x, x + .05, jy, 0, 1.15, 2.4, .006)
+            with b.col((.30, .12, .07)):
+                for i in range(4): x = jx0 + .15 + i * (jx1 - jx0 - .3) / 4; b.box("paint", x + .03, x + (jx1 - jx0 - .3) / 4 - .03, jy - .012, jy, .6, 1.05, .004)
+        b.box(LI, jx0 - .15, jx1 + .15, jy - .35, .02, 2.4, 2.5, .012); b.quad(LI, (jx0 - .15, jy - .35, 2.5), (jx1 + .15, jy - .35, 2.5), (jx1 - .2, -.1, 2.85), (jx0 + .2, -.1, 2.85), 4, 1, sag=-.08)
+        b.damp(0, L, 0, .3, -.012)
+    for k in "rl":
+        with b.frame(*S[k], z2): o = (2.6, 3.4, 1.1, 2.1); z = arched(o); window(b, (o[0], o[1], o[2], z), "grille", ow, True, 0, LI); spout(b, 5.2, F2 - .1, 2.6)
+    zt = z2 + F2; b.box(NBR, x0 - .12, x1 + .12, y0 - .12, y1 + .12, zt, zt + .14, .006); b.floor(CON, x0, x1, y0, y1, zt + .145)
+    b.room(x0, x1, y0, y1, zt + .14, .7, .23, {}, NBR); coping(b, x0, x1, y0, y1, zt + .84, .23, LI)
+    with b.frame(*S["f"], zt + .9):
+        for i in range(12): x = .36 + i * (L - .72) / 11; b.box(NBR, x - .1, x + .1, 0, .23, 0, .28, .006); b.box(LI, x - .12, x + .12, -.01, .24, .28, .32, .006)   # kangure
+    for i in range(2): b.box(LI, -1.0 - .35 * (1 - i), 1.0 + .35 * (1 - i), y0 - 1.45 + i * .3, y0 - 1.1, 0, .15 + i * .15, .012)
+    b.coll(x0, x1, y0, y1, zt + 1.2); b.coll(x0 - .08, x1 + .08, y0 - 1.15, y0, P); return b
+
+def football_tank(b, x, y, z, r=.72):
+    """Serbatoio sul tetto a forma di pallone: bianco con le 12 pezze nere a cinque lati, su un collo di cemento."""
+    with b.col((.92, .92, .9)): ball(b, "paint", x, y, z + r, r, 16, 8)
+    k = (1 + 5 ** .5) / 2
+    for d in [V(v).normalized() for a in (-1, 1) for c in (-k, k) for v in ((0, a, c), (a, c, 0), (c, 0, a))]:
+        u = d.orthogonal().normalized(); w = d.cross(u); c0 = V((x, y, z + r))
+        pts = [c0 + (d + (u * cos(2 * pi * i / 5) + w * sin(2 * pi * i / 5)) * .36).normalized() * r * 1.012 for i in range(5)]
+        with b.col(BLACK): b.add([c0 + d * r * 1.03] + pts, [(0, i + 1, (i + 1) % 5 + 1) for i in range(5)], "paint")
+    b.lathe(CON, [(.3, z - .4), (.28, z + .1), (.18, z + .18)], 12, x, y, (False, True))
+
+def house_f():
+    """Kothi moderna a due piani: piastrelle in facciata, grate MS, balcone, parapetto a jali, serbatoio a pallone sul tetto."""
+    b = B(33); b.seg = 4; P = .45; F = 3.2; x0, x1, y0, y1 = -5.6, 5.6, -2.2, 4.6; L = x1 - x0; T = "whitewash"; W = CREAM; GR = (.12, .13, .14)
+    b.box(CON, x0 - .05, x1 + .05, -4.4, y1 + .05, 0, P, .02); b.quad(TERR, (x0, -4.4, P + .004), (x1, -4.4, P + .004), (x1, y0, P + .004), (x0, y0, P + .004), 8, 2)
+    of = [(1.0, 2.8, .8, 2.3), (4.4, 5.6, 0, 2.35), (7.4, 9.6, .8, 2.3)]; os_ = [(1.4, 2.6, .9, 2.2), (4.2, 5.4, .9, 2.2)]
+    b.room(x0, x1, y0, y1, P, F, .23, dict(f=of, r=os_, l=os_, b=[(2, 3, 1.4, 2.2), (7, 8.2, .9, 2.2)]), W)
+    S = b.sides(x0, x1, y0, y1)
+    with b.frame(*S["f"], P):
+        for a, c in ((0, .8), (3.0, 4.2), (5.8, 7.2), (9.8, L)): b.box(FTILE, a + .02, c - .02, -.035, 0, 0, F - .05, .004)   # rivestimento a piastrelle
+        for i, o in enumerate(of): door(b, o, (.35, .22, .14)) if i == 1 else window(b, o, "grille", GR, chajja=0, mat=T)
+        b.damp(0, L, 0, .25, -.04)
+    for k in "rlb":
+        with b.frame(*S[k], P):
+            for o in (os_ if k != "b" else [(2, 3, 1.4, 2.2), (7, 8.2, .9, 2.2)]): window(b, o, "grille", GR, chajja=.3, mat=T)
+            if k == "b": downpipe(b, 5, F, .1)
+    z2 = P + F + .25; b.box(T, x0 - .08, x1 + .08, y0 - .08, y1 + .08, P + F, z2, .03)
+    # balcone a sbalzo con ringhiera MS
+    b.box(T, x0 - .1, x1 + .1, -3.6, y0, z2 - .25, z2, .03); b.quad(TERR, (x0, -3.55, z2 + .003), (x1, -3.55, z2 + .003), (x1, y0, z2 + .003), (x0, y0, z2 + .003), 8, 1)
+    for p, q in (((x0, -3.55), (x1, -3.55)), ((x1, -3.55), (x1, y0)), ((x0, y0), (x0, -3.55))):
+        with b.frame(p, q, z2): railing(b, (V(q) - V(p)).length, col=GR)
+    og = [(1.0, 2.8, .7, 2.3), (4.4, 5.6, 0, 2.3), (7.4, 9.6, .7, 2.3)]
+    b.room(x0, x1, y0, y1, z2, F, .23, dict(f=og, r=os_, l=os_), W)
+    with b.frame(*S["f"], z2):
+        for i, o in enumerate(og): door(b, o, (.35, .22, .14)) if i == 1 else window(b, o, "grille", GR, chajja=.4, mat=T)
+    for k in "rl":
+        with b.frame(*S[k], z2):
+            for o in os_: window(b, o, "grille", GR, chajja=.3, mat=T)
+            spout(b, 6.0, F - .1, 3)
+    zt = z2 + F; b.box(T, x0 - .3, x1 + .3, y0 - .45, y1 + .3, zt, zt + .15, .03); b.floor(CON, x0, x1, y0, y1, zt + .155)
+    # parapetto a jali di mattoni intonacati
+    for k, (p, q) in b.sides(x0, x1, y0, y1).items():
+        Lk = (V(q) - V(p)).length
+        with b.frame(p, q, zt + .15):
+            b.box(T, 0, Lk, 0, .12, 0, .2 if k != "b" else .6, .008)
+            if k != "b":
+                with b.at(0, .005, .2): jali(b, Lk, 3, bh=.13, mat=W)
+            for i in range(round(Lk / 2.2) + 1): x = min(max(i * Lk / round(Lk / 2.2), .13), Lk - .13); b.box(T, x - .13, x + .13, -.02, .15, .2, .62, .008)
+            b.box(T, -.03, Lk + .03, -.03, .15, .6, .68, .012)
+    # mumty della scala e serbatoio a pallone
+    mx0, mx1, my0, my1 = 1.8, 5.2, 1.4, 4.4
+    b.room(mx0, mx1, my0, my1, zt + .15, 2.5, .2, dict(f=[(1.2, 2.2, 0, 2.05)]), W)
+    with b.frame((mx0, my0), (mx1, my0), zt + .15): door(b, (1.2, 2.2, 0, 2.05), GR)
+    b.box(T, mx0 - .25, mx1 + .25, my0 - .3, my1 + .1, zt + 2.65, zt + 2.8, .03)
+    football_tank(b, 3.6, 2.9, zt + 3.2)
+    with b.col((.55, .56, .58)): b.tube("paint", [(3.6, 3.62, zt + 3.3), (3.6, 4.6, zt + 3.3), (3.6, 4.6, zt + .3)], .025, 6)
+    # muro di cinta basso con cancello aperto e pilastri
+    for a, c in ((x0 - .3, -1.9), (1.6, x1 + .3)):
+        b.box(T, a, c, -4.95, -4.75, 0, .9, .01); b.box(T, a - .02, c + .02, -4.98, -4.72, .9, .98, .01); b.coll(a, c, -4.95, -4.75, 1.0)
+        with b.frame((a, -4.85), (c, -4.85), .98): railing(b, c - a, .45, 1, GR)
+    for x in (-2.1, 1.8): b.box(T, x - .2, x + .2, -5.0, -4.6, 0, 1.6, .02); ball(b, T, x, -4.8, 1.75, .16, 8, 3); b.coll(x - .2, x + .2, -5.0, -4.6, 1.7)
+    for i in range(3): b.box(TERR, -1.6, 1.4, y0 - 2.2 - .2 * (2 - i), y0 - 2.15, i * .15, .15 + i * .15, .01); b.coll(-1.6, 1.4, y0 - 2.2 - .2 * (2 - i), y0 - 2.2, .15 + i * .15)
+    b.coll(x0, x1, y0, y1, zt + 3.9); b.coll(x0 - .05, x1 + .05, -4.4, y0, P); return b
+
+def house_g():
+    """Casa-bottega: serranda abbassata, insegna senza scritte, tenda di lamiera, scala esterna al piano di sopra con balcone."""
+    b = B(34); b.seg = 3; P = .25; F = 3.1; x0, x1, y0, y1 = -3.9, 2.55, -2.5, 3.8; L = x1 - x0; W = PEACH; T = "whitewash"
+    b.box(CON, x0 - .05, x1 + .05, -3.15, y1 + .05, 0, P, .015)
+    SO = (.5, 4.3, 0, 2.6); DO = (4.9, 5.85, 0, 2.2)
+    b.room(x0, x1, y0, y1, P, F, .23, dict(f=[SO, DO], l=[(2.5, 3.5, 1.0, 2.0)]), BRICK, PLA)
+    S = b.sides(x0, x1, y0, y1)
+    with b.frame(*S["f"], P):
+        b.skin(W, L, 0, F, [SO, DO], damage=.35, seed=71)
+        b.quad(SHUT, (SO[0], .1, SO[2]), (SO[1], .1, SO[2]), (SO[1], .1, SO[3]), (SO[0], .1, SO[3]), 2, 2)
+        with b.col((.3, .45, .4)):
+            with b.at((SO[0] + SO[1]) / 2, .02, SO[3] + .17, ry=pi / 2): b.lathe("metal", [(.001, -1.95), (.19, -1.95), (.19, 1.95), (.001, 1.95)], 12)
+            for x in (SO[0] - .04, SO[1] - .02): b.box("metal", x, x + .06, .02, .14, 0, SO[3], .006)
+            b.box("metal", SO[0] + .1, SO[0] + .3, .04, .08, .05, .12, .005); b.box("metal", SO[1] - .3, SO[1] - .1, .04, .08, .05, .12, .005)   # maniglie e lucchetti
+        door(b, DO, (.38, .26, .16))
+        with b.col((.08, .32, .55)): b.box("paint", .3, 4.5, -.10, -.015, 2.85, 3.05, .008)   # insegna vuota (niente marchi)
+        with b.col((.95, .78, .2)): b.box("paint", .33, 4.47, -.105, -.095, 2.87, 2.89, .002, 9); b.box("paint", .33, 4.47, -.105, -.095, 3.01, 3.03, .002, 9)
+        for i in range(4): xa = .3 + i * 1.05; b.quad(TIN, (xa, -1.0, 2.25), (xa + 1.08, -1.0, 2.25), (xa + 1.08, -.03, 2.78), (xa, -.03, 2.78), 1, 2)
+        with b.col(IRON):
+            for x in (.35, 2.4, 4.45): b.tube("metal", [(x, -.95, 2.24), (x, -.02, 2.74)], .016, 6)
+        b.damp(0, L, 0, .4, -.04)
+    with b.frame(*S["l"], P): window(b, (2.5, 3.5, 1.0, 2.0), "grille", IRON); b.damp(0, 6.3); b.skin(PLA, 6.3, 0, F, [(2.5, 3.5, 1.0, 2.0)], damage=1.3, seed=72, top_damage=.6)
+    with b.frame(*S["b"], P): b.damp(0, L); b.skin(PLA, L, 0, F, (), damage=1.5, seed=73, top_damage=.5); spout(b, 2, F - .1)
+    with b.frame(*S["r"], P): b.damp(0, 6.3); b.skin(PLA, 6.3, 0, F, (), damage=1.2, seed=74)
+    z2 = P + F; b.box(CON, x0 - .1, x1 + .1, -3.5, y1 + .1, z2, z2 + .18, .015); z2 += .18
+    with b.frame((x0, -3.45), (x1, -3.45), z2): railing(b, L, col=(.12, .3, .26))
+    with b.frame((x0, y0), (x0, -3.45), z2): railing(b, .95, col=(.12, .3, .26))
+    UO = [(.8, 2.2, .8, 2.1), (3.0, 3.95, 0, 2.15), (4.6, 6.0, .8, 2.1)]
+    b.room(x0, x1, y0, y1, z2, F - .2, .23, dict(f=UO, r=[(4.9, 5.9, 0, 2.1)]), W)
+    with b.frame(*S["f"], z2):
+        for i, o in enumerate(UO): door(b, o, (.12, .3, .26)) if i == 1 else window(b, o, "grille", (.12, .3, .26), chajja=.4)
+    with b.frame(*S["r"], z2): door(b, (4.9, 5.9, 0, 2.1), (.12, .3, .26))
+    zt = z2 + F - .2; b.box(CON, x0 - .25, x1 + .25, y0 - .3, y1 + .25, zt, zt + .13, .015); b.floor(CON, x0, x1, y0, y1, zt + .135)
+    b.room(x0, x1, y0, y1, zt + .13, .8, .12, {}, W); coping(b, x0, x1, y0, y1, zt + .93, .12, CON)
+    tank(b, -2.6, 2.6, zt + .3, .55, 1.2)
+    # scala esterna lungo il fianco destro, fino al pianerottolo davanti alla porta di sopra
+    n = 17; run = .31; ys = -2.4
+    with b.at(x1 + .05, ys, 0): stairs(b, 1.1, n, z2 / n, run)
+    b.box(BRICK, x1 + .05, x1 + 1.15, ys + n * run, y1, 0, z2 - .06, .012); b.box(CON, x1 + .03, x1 + 1.18, ys + n * run, y1 + .02, z2 - .06, z2, .012)
+    with b.col((.12, .3, .26)):
+        b.tube("metal", [(x1 + 1.1, ys + .1, 1.15), (x1 + 1.1, ys + n * run, z2 + .9), (x1 + 1.1, y1, z2 + .9)], .022, 6)
+        for i in range(7): t = i / 6; b.tube("metal", [(x1 + 1.1, ys + .1 + t * (n * run - .1), .2 + t * (z2 - .2)), (x1 + 1.1, ys + .1 + t * (n * run - .1), .2 + t * (z2 - .2) + .95)], .014, 5, False)
+    b.coll(x0, x1, y0, y1, zt + 1.6); b.coll(x1 + .05, x1 + 1.15, ys, y1, z2); b.coll(x0 - .05, x1 + .05, -3.15, y0, P); return b
+
+def house_h():
+    """Dera in campagna: stanze in fila dietro un dalaan aperto su pilastri, travi di legno a vista, tettoia di lamiera per il trattore."""
+    b = B(35); b.seg = 4; P = .25; H = 3.1; x0, x1, yd, y0, y1 = -6.2, 3.6, -1.9, .8, 4.2; T = "whitewash"; ow = (.42, .28, .16)
+    b.box(BRICKR, x0 - .1, x1 + .1, yd - .1, y1 + .1, 0, P, .012); b.floor(FLOORB, x0, x1, yd, y0, P + .003)
+    L = x1 - x0; od = [(1.0, 2.0, 0, 2.2), (3.3, 4.2, .9, 1.9), (5.4, 6.4, 0, 2.2), (7.6, 8.5, .9, 1.9)]
+    b.room(x0, x1, y0, y1, P, H, .3, dict(f=od, l=[(1.4, 2.2, 1.0, 1.9)], b=[(2.0, 2.8, 1.4, 2.0), (6.5, 7.3, 1.4, 2.0)]), BRICK, bev=.01)
+    S = b.sides(x0, x1, y0, y1)
+    with b.frame(*S["f"], P):
+        b.skin(PLA, L, 0, H, od, damage=.6, seed=81)
+        for i, o in enumerate(od): door(b, o, ow) if i % 2 == 0 else window(b, o, "shutter", ow, True, 0)
+        with b.at(2.7, 0, 1.15), b.col((.05, .035, .02)): b.box("matte", 0, .28, -.02, .0, 0, .34, 0)
+    for k in "lb":
+        with b.frame(*S[k], P):
+            Lk = (V(S[k][1]) - V(S[k][0])).length; b.damp(0, Lk, 0, .9)
+            for o in ([(1.4, 2.2, 1.0, 1.9)] if k == "l" else [(2.0, 2.8, 1.4, 2.0), (6.5, 7.3, 1.4, 2.0)]): window(b, o, "grille", IRON, True, .25)
+    with b.frame(*S["r"], P): b.skin(PLA, 3.4, 0, H, (), damage=1.4, seed=82, top_damage=.4); b.damp(0, 3.4)
+    # dalaan: pilastri di mattoni, travi e karri di legno, tetto piano che copre tutto
+    zt = P + H
+    for i in range(5):
+        x = x0 + .25 + i * (L - .5) / 4
+        b.box(BRICKR, x - .22, x + .22, yd, yd + .44, P, P + .4, .01); b.box(BRICKR, x - .17, x + .17, yd + .05, yd + .39, P + .4, zt - .35, .01); b.box(T, x - .24, x + .24, yd - .02, yd + .46, zt - .35, zt - .25, .01)
+        b.coll(x - .22, x + .22, yd, yd + .44, zt)
+    with b.col(OLDWOOD):
+        b.box(PLANK, x0, x1, yd + .02, yd + .42, zt - .25, zt - .05, .012)
+        for i in range(14): x = x0 + .35 + i * (L - .7) / 13; b.box(PLANK, x - .05, x + .05, yd - .05, y0, zt - .14, zt - .04, .006)
+    b.box(BRICKR, x0 - .25, x1 + .25, yd - .35, y1 + .2, zt - .04, zt + .12, .01); b.floor(CON, x0, x1, yd, y1, zt + .125)
+    with b.frame((x0 - .25, yd - .35), (x1 + .25, yd - .35), zt - .04):
+        for x in (1.5, 4.8, 8.1): b.drip(x, .14, .9, .5, -.006)
+    b.room(x0, x1, yd, y1, zt + .12, .5, .2, {}, BRICK); coping(b, x0, x1, yd, y1, zt + .62, .2, CON)
+    # tettoia di lamiera su tubi (tractor shed) e khurli di mattoni
+    sx0, sx1 = 3.8, 6.35
+    with b.col(RUST):
+        for x in (sx0 + .1, sx1 - .1):
+            for y in (-1.8, 1.2, 4.1): b.tube("metal", [(x, y, 0), (x, y, 2.9 - (x - sx0) * .16)], .045, 8); b.coll(x - .08, x + .08, y - .08, y + .08, 2.6)
+        for y in (-1.8, 1.2, 4.1): b.tube("metal", [(sx0, y, 2.95), (sx1 + .2, y, 2.95 - (sx1 + .2 - sx0) * .16)], .035, 6, False)
+    b.quad(TIN, (sx0 - .05, -2.2, 3.0), (sx1 + .3, -2.2, 3.0 - (sx1 + .35 - sx0) * .16), (sx1 + .3, 4.35, 3.0 - (sx1 + .35 - sx0) * .16), (sx0 - .05, 4.35, 3.0), 2, 4)
+    b.box(BRICKR, -5.6, -2.6, -4.2, -3.6, 0, .6, .01); b.box("water_dark", -5.45, -2.75, -4.05, -3.75, .56, .57, 0); b.coll(-5.6, -2.6, -4.2, -3.6, .65)
+    b.coll(x0, x1, y0, y1, zt + .7); b.coll(x0 - .1, x1 + .1, yd - .1, y0, P); return b
+
+
 ALL = dict(wall_seg_broken=wall_broken, wall_seg_plaster_broken=lambda: wall_broken(True), wall_seg_worn=wall_worn, house_a=house_a, house_b=house_b, house_c=house_c, player_haveli=player_haveli, wall_seg=wall_seg, wall_seg_plaster=lambda: wall_seg(True), motor_kotha=motor_kotha, tubewell=tubewell,
-           gurdwara=gurdwara, langar=langar, nishan_sahib=nishan_sahib, sath_platform=sath_platform, shop=shop, water_tower=water_tower, mandi_shed=mandi_shed, haveli_up1=haveli_up1, haveli_up2=haveli_up2, haveli_up3=haveli_up3)
-WOB = dict(wall_seg_broken=0, wall_seg_plaster_broken=0, wall_seg_worn=0, house_a=.018, house_c=.05, player_haveli=.016, haveli_up1=.016, haveli_up2=.016, haveli_up3=.016, motor_kotha=.02, wall_seg=0, wall_seg_plaster=0, house_b=.006, gurdwara=.004, langar=.004, nishan_sahib=0, water_tower=.006, mandi_shed=.012)
+           gurdwara=gurdwara, langar=langar, nishan_sahib=nishan_sahib, sath_platform=sath_platform, shop=shop, water_tower=water_tower, mandi_shed=mandi_shed, haveli_up1=haveli_up1, haveli_up2=haveli_up2, haveli_up3=haveli_up3,
+           house_d=house_d, house_e=house_e, house_f=house_f, house_g=house_g, house_h=house_h)
+WOB = dict(wall_seg_broken=0, wall_seg_plaster_broken=0, wall_seg_worn=0, house_a=.018, house_c=.05, player_haveli=.016, haveli_up1=.016, haveli_up2=.016, haveli_up3=.016, motor_kotha=.02, wall_seg=0, wall_seg_plaster=0, house_b=.006, gurdwara=.004, langar=.004, nishan_sahib=0, water_tower=.006, mandi_shed=.012, house_d=.045, house_e=.008, house_f=.004, house_g=.008, house_h=.012)
 
 
 # ---------- export e anteprime ----------
@@ -1475,7 +1720,7 @@ def export(objs, path):
         for q in [o, *o.children]: q.select_set(True)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True, export_yup=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False,
                               export_animations=False, export_image_format="AUTO", export_jpeg_quality=85)
-    mb = os.path.getsize(path) / 1e6; print(f"@ {path} {mb:.2f} MB"); assert mb < 10
+    print(f"@ {path} {os.path.getsize(path) / 1e6:.2f} MB")
 
 def preview_mats():
     for m in bpy.data.materials:
@@ -1528,6 +1773,7 @@ def main(ALL, WOB, glb, limit, colliders=None):
     if len(a) < 2:
         out = os.path.join(MODELS, glb); tmp = out[:-4] + ".tmp.glb"; export(objs, tmp); os.replace(tmp, out)   # il gioco puo' leggere mentre esporto
         subprocess.run(['node', os.path.join(ROOT, 'tools/models.mjs'), out])   # meshopt + WebP, see tools/models.mjs
+        assert os.path.getsize(out) / 1e6 < 10   # what the game downloads, after packing
         if colliders:   # condiviso tra i due script: ognuno aggiorna le proprie voci
             cp = os.path.join(MODELS, colliders); old = json.load(open(cp)) if os.path.exists(cp) else {}; new = json.dumps({k: v for k, v in (old | cols).items() if v}, indent=1)
             with open(cp + ".tmp", "w") as fh: fh.write(new)

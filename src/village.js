@@ -6,14 +6,17 @@ import { makeMotor } from './motor.js';
 import { heightAt } from './ground.js';
 import { addBox, addCircle, floorAt as floor } from './physics.js';
 import { model, spawn, photoMaterial } from './assets.js';
+import { materialColor, positionWorld, vec2, vec3, vec4 } from 'three/tsl';
+import { vnoise } from './tsl.js';
 import { toWorld, PLACES, POND, KHAAL, CANAL, WORLD, houses, trees, props, parked, poleLines } from './layout.js';
 
 /** Pavimento: terreno più tutto ciò su cui si può salire. */
 export const floorAt = (x, z, y = 0) => floor(x, z, y, heightAt(x, z));
 
+// Intonaci nella tinta della casa; le texture che assets.js non conosce (case d..h) diventano foto anche loro, ripetute ogni 2 m.
 const tinted = (root, tint) => root.traverse(o => {
   if (!o.isMesh) return;
-  const f = m => /tex_(painted_plaster|plastered_wall)/.test(m.name) ? photoMaterial(m.name.slice(4), new THREE.Color(tint), m) : m;
+  const f = m => { const id = /^tex_(.+?)(?:__.*)?(?:\.\d+)?$/.exec(m.name)?.[1]; return tint && /^(painted_plaster|plastered_wall)/.test(id) ? photoMaterial(id, new THREE.Color(tint), m) : id && !m.map ? photoMaterial(id, m.color, m) : m; };
   o.material = Array.isArray(o.material) ? o.material.map(f) : f(o.material);
 });
 
@@ -28,6 +31,15 @@ function waterNormals() {
 }
 
 /** Fonde gli oggetti fermi in poche mesh per materiale e per zona di 96 m: molte meno chiamate di disegno (sono loro a costare CPU con WebGPU), il culling resta. */
+/** Variazione di tinta a bassa frequenza nello spazio del mondo: rompe la ripetizione delle foto sui muri lunghi. */
+const varied = new WeakSet();
+function vary(m) {
+  if (varied.has(m) || !m.isNodeMaterial || !/^tex_/.test(m.name) || /cotton/.test(m.name)) return;
+  varied.add(m);
+  const p = positionWorld, n = vnoise(vec2(p.x.add(p.z), p.y.mul(0.7)).mul(0.13)).mul(0.65).add(vnoise(vec2(p.x.sub(p.z), p.y).mul(0.45)).mul(0.35));
+  m.colorNode = (m.colorNode ?? materialColor).mul(vec4(vec3(n.mul(0.26).add(0.87)), 1)); m.needsUpdate = true;
+}
+
 function bake(scene, roots) {
   const cells = new Map();
   for (const root of roots) {
@@ -41,14 +53,14 @@ function bake(scene, roots) {
     });
     scene.remove(root);
   }
-  for (const { material, list } of cells.values()) { const m = new THREE.Mesh(mergeGeometries(list), material); m.receiveShadow = true; m.castShadow = !/^(grime|crack)/.test(material.name); m.matrixAutoUpdate = false; scene.add(m); }
+  for (const { material, list } of cells.values()) { vary(material); const m = new THREE.Mesh(mergeGeometries(list), material); m.receiveShadow = true; m.castShadow = !/^(grime|crack)/.test(material.name); m.matrixAutoUpdate = false; scene.add(m); }
 }
 
 export function createVillage(scene, colliders, camera) {
   const animated = [], still = [];
   const put = (name, place, tint) => {
     const o = spawn(name); o.position.set(place.x, 0, place.z); o.rotation.y = (place.rot ?? 0) * Math.PI / 2;
-    if (tint) tinted(o, tint);
+    tinted(o, tint);
     scene.add(o); if (name !== 'nishan_sahib') still.push(o);
     for (const c of colliders[name] ?? []) {
       const p = toWorld(place, c.x, c.z), odd = (place.rot ?? 0) & 1;
