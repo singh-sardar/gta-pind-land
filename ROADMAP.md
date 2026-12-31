@@ -10,6 +10,17 @@ Updated with every push. `main` only holds playable versions.
 
 ## To do
 
+### Next: graphics and realism (with a game dev expert agent)
+- [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
+- [ ] Bodies have weight and volume, not a skeleton under empty skin
+- [ ] Realistic clothes and cloth everywhere in the game
+- [ ] Weather: more realistic
+- [ ] The sun moves and the light changes through the day
+- [ ] Lightning
+- [ ] More textures and more types of houses
+- [ ] Dust, work and mud in the field look more realistic
+- [ ] When you tie a dastar, parna and the like, the cloth is in your hands during the movements
+
 ### Priority
 
 ### Main story: become the sarpanch
@@ -55,7 +66,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Other new vehicles
 
 ### World
-- [ ] More textures and more types of houses
 - [ ] Better watering movement, pedals that turn on the cycle
 - [ ] Manja in the house, courtyards and at the motor: sit and sleep
 - [ ] Repair damaged walls and vehicles
@@ -66,7 +76,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] More of Punjab to explore beyond the nehr
 
 ### Fixes from playing
-- [ ] When you tie a dastar, parna and the like, the cloth is in your hands during the movements
 - [ ] Trees and plants load only when you are already near: load them earlier
 - [ ] On the bullet the rider looks like he is flying in turns: better riding feel and lean
 - [ ] Got stuck between vehicles, walls and people: push people aside gently; they step away and complain
@@ -94,7 +103,6 @@ Updated with every push. `main` only holds playable versions.
 ### Kheti and the khet
 - [ ] Different kinds of kheti and different mandis depending on the season
 - [ ] At least 10 crops to grow, each with its own way of farming
-- [ ] Dust, work and mud in the field look more realistic
 - [ ] When the khet is sown, birds like gulls come to eat the worms
 
 ### Physics and collisions
@@ -105,12 +113,6 @@ Updated with every push. `main` only holds playable versions.
 
 ### Realism, with a game dev expert agent
 Each item: ask a game dev expert agent which techniques and tools to use (Blender included), in technical terms, then follow its advice.
-- [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
-- [ ] Bodies have weight and volume, not a skeleton under empty skin
-- [ ] Realistic clothes and cloth everywhere in the game
-- [ ] Weather: more realistic
-- [ ] The sun moves and the light changes through the day
-- [ ] Lightning
 - [ ] Free memory from what the game no longer needs, so it stays smooth
 
 ### Sound
