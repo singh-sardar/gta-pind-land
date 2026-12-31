@@ -4,6 +4,7 @@ import { WORLD, POND, KHAAL, CANAL, spots, roads, fields, PLACES, houses, CROPS 
 import { FIELD } from './farm.js';
 import { sky } from './weather.js';
 import { splitGrid } from './meshlets.js';
+import { SETTLE, soilStamps, stampTill } from './soil.js';
 
 const LAYERS = [['sparse_grass', 2], ['brown_mud_dry', 2.2], ['worn_brick_floor', 2], ['farm_soil', 2.4], ['road_damaged_clean', 4], ['raked_dirt', 2.4], ['grass_path_2', 2]];
 const RES = 2048, PX = RES / WORLD;
@@ -70,8 +71,10 @@ export async function createGround(farm) {
   const canvasTex = g => { const t = new THREE.CanvasTexture(g.canvas); t.flipY = false; t.anisotropy = 4; return t; };
   const fieldTex = new THREE.DataTexture(farm.cells, FIELD.w, FIELD.h, THREE.RGBAFormat);
   fieldTex.magFilter = fieldTex.minFilter = THREE.LinearFilter; fieldTex.needsUpdate = true;
+  const stamps = soilStamps(farm.cells), ageTex = new THREE.DataTexture(stamps.times, FIELD.w, FIELD.h, THREE.RedFormat, THREE.FloatType);   // R32F: ora dell'aratura per cella
+  ageTex.needsUpdate = true;
   const uniforms = {
-    tDiff: { value: diff }, tNor: { value: nor }, mA: { value: canvasTex(a) }, mB: { value: canvasTex(b) }, mF: { value: fieldTex },
+    tDiff: { value: diff }, tNor: { value: nor }, mA: { value: canvasTex(a) }, mB: { value: canvasTex(b) }, mF: { value: fieldTex }, mT: { value: ageTex },
     uField: { value: new THREE.Vector4(FIELD.x, FIELD.z, FIELD.w, FIELD.h) },
     uGreen: { value: 0 }, uDry: { value: 0 }, uWet: sky.uWet, uTime: sky.uTime,
   };
@@ -82,8 +85,9 @@ export async function createGround(farm) {
       .replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       precision highp sampler2DArray;
-      varying vec3 vW; uniform sampler2DArray tDiff,tNor; uniform sampler2D mA,mB,mF; uniform vec4 uField; uniform float uGreen,uDry,uWet,uTime;
+      varying vec3 vW; uniform sampler2DArray tDiff,tNor; uniform sampler2D mA,mB,mF,mT; uniform vec4 uField; uniform float uGreen,uDry,uWet,uTime;
       ${NOISE}
+      float clodH(vec2 p){ return vnoise(p*6.3)*.65 + vnoise(p*15.7+3.1)*.35; }
       const float SC[7] = float[7](${LAYERS.map(l => (1 / l[1]).toFixed(4)).join(',')});`)
       .replace('#include <map_fragment>', /* glsl */`
       vec2 P = vW.xz; vec2 dx = dFdx(P), dy = dFdy(P);
@@ -98,11 +102,12 @@ export async function createGround(farm) {
       float rest = 1.;
       w[4]=asp; rest-=asp; w[2]=brk*rest; rest-=w[2]; w[1]=dirt*rest; rest-=w[1]; w[3]=soil*rest; rest-=w[3];
       w[6]=rest*smoothstep(.45,.7,n2*.6+n1*.4+uDry*.12); w[0]=rest-w[6];
-      vec2 fu = (P-uField.xy)/uField.zw; float wet = B.g*.8, furrow = 0., till=0., sown=0.;
+      vec2 fu = (P-uField.xy)/uField.zw; float wet = B.g*.8, till=0., sown=0., fresh=0., cut=0., inF=0.;
       if(all(greaterThan(fu,vec2(0.))) && all(lessThan(fu,vec2(1.)))) {
-        vec4 F = texture(mF,(fu*uField.zw + (vec2(n1,n3)-.5)*.8)/uField.zw);
-        till = smoothstep(.35,.65,F.r); sown = smoothstep(.35,.65,F.b); wet = smoothstep(.3,.7,F.g);
-        for(int i=0;i<7;i++) w[i]=0.; w[5]=1.-till; w[3]=till; furrow = till*(1.-wet*.6);
+        vec2 fj = (fu*uField.zw + (vec2(n1,n3)-.5)*.8)/uField.zw; vec4 F = texture(mF,fj);
+        till = smoothstep(.35,.65,F.r); sown = smoothstep(.35,.65,F.b); wet = smoothstep(.3,.7,F.g); cut = smoothstep(.35,.65,F.a); inF = 1.;
+        fresh = till*(1.-sown)*(1.-smoothstep(0.,${SETTLE}.,uTime - texture(mT,fj).r));   // zolle appena girate -> terra fine
+        for(int i=0;i<7;i++) w[i]=0.; w[5]=1.-till; w[3]=till;
       }
       vec3 alb = vec3(0.), nm = vec3(0.);
       for(int i=0;i<7;i++) if(w[i]>.01){ float s=SC[i];
@@ -115,14 +120,25 @@ export async function createGround(farm) {
         alb += c*w[i];
         nm += (textureGrad(tNor,vec3(P*s,float(i)),dx*s,dy*s).xyz*2.-1.)*w[i]; }
       alb = mix(alb, alb*vec3(.55,.95,.35)*1.25, w[3]*uGreen*(1.-till));
+      // Stati della terra: dura/stoppie -> arata a zolle -> assestata e livellata (sohaga) -> file della seminatrice; bagnata = fango.
       float fp = P.y*(sown>.5 ? 31.4 : 17.95); fp += (n1-.5)*1.6;            // solchi lungo x
-      float fade = 1.-smoothstep(12.,45.,length(vViewPosition));
-      nm.y += cos(fp)*furrow*.75*fade; alb *= 1. - furrow*.3*(sin(fp)*.5+.5)*(.4+.6*fade);
+      float fade = 1.-smoothstep(12.,45.,length(vViewPosition)), rid = sin(fp)*.5+.5;   // rid: 1 cresta, 0 fondo del solco
+      float ra = till*(1.-sown*.6)*mix(.5,1.,fresh)*(1.-wet*.45);              // altezza dei solchi: si spianano assestandosi, seminando, bagnandosi
+      float ca = (fresh*1.1 + till*(1.-sown)*.3 + sown*.1)*fade, c0 = .5;      // zolle
+      if(ca>.01){ c0 = clodH(P); float e=.04; nm.x -= (clodH(P+vec2(e,0.))-c0)/e*ca*.05; nm.y += (clodH(P+vec2(0.,e))-c0)/e*ca*.05; }   // bump da gradiente del rumore
+      nm.y += cos(fp)*ra*.75*fade;
+      alb *= 1. - ra*.3*(1.-rid)*(.4+.6*fade) - ca*.3*(1.-c0);                // ombra nei solchi e tra le zolle
+      alb *= mix(1., .7, fresh*(1.-wet));                                      // terra appena girata: scura e umida, schiarisce asciugando
+      alb = mix(alb, alb*1.2+.02, till*(1.-fresh)*(1.-wet)*rid*.35);            // polvere sulle creste della terra lavorata
+      float hard = inF*(1.-till), ck = smoothstep(.05,0.,abs(vnoise(P*1.7)-.5)) + .6*smoothstep(.04,0.,abs(vnoise(P*4.3+9.)-.5));
+      alb *= (1.+hard*.08) * (1. - hard*(1.-wet*.7)*ck*.35*fade);              // crosta crepata della terra non lavorata
+      float stalk = smoothstep(.72,.95,sin(P.y*31.4+n1)*.5+.5)*smoothstep(.35,.6,vnoise(P*vec2(3.,9.)));
+      alb = mix(alb, vec3(.55,.46,.28)*(.75+.5*n3), cut*(.25+.45*stalk*fade));   // stoppie dopo la mietitura
       alb *= .82 + .3*n2 + .14*(n4-.5);
       wet = max(wet, uWet*(.55+.45*(w[1]+w[2]+w[3]+w[4]+w[5])));
       alb = mix(alb, alb*vec3(.62,1.22,.5), (w[0]+w[6])*(1.-uDry)*.62*(.5+.5*n2));                    // prato vivo
       alb *= 1. - .5*wet;
-      float puddle = wet*smoothstep(.42,.62,n1*.45+n2*.55+wet*.13);
+      float puddle = wet*smoothstep(.42,.62,mix(n1*.45+n2*.55+wet*.13, n2*.6+(1.-rid)*ra*.7-.05, inF));   // nel khet: fango, l'acqua resta solo nei solchi (la lama d'acqua vera è la khala)
       nm = mix(nm, vec3(0.,0.,1.), puddle*.94);
       diffuseColor.rgb = alb; float shine = max(puddle, wet*w[4]*.55);`)
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = 1.-.9*shine;')
@@ -159,7 +175,7 @@ export async function createGround(farm) {
     if (sky.uWet.value > 0.5) return 'wet';
     return da[k + 1] > 90 || db[k] > 90 ? 'hard' : da[k] > 90 || da[k + 2] > 90 ? 'soil' : 'grass';
   }
-  return { group, uniforms, grassAt, surfaceAt, updateField: () => { fieldTex.needsUpdate = true; } };
+  return { group, uniforms, grassAt, surfaceAt, updateField: () => { fieldTex.needsUpdate = true; if (stampTill(farm.cells, stamps, sky.uTime.value)) ageTex.needsUpdate = true; } };
 }
 
 /* Chioma dei campi lontani: una lastra all'altezza delle spighe che appare dove finiscono le piante vere. */
