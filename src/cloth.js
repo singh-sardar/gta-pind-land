@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Fn, If, clamp, dot, length, materialColor, materialRoughness, max, min, mix, normalize, positionGeometry, positionLocal, select, sin, smoothstep, uniform, uniformArray, varying, vec3, vec4 } from 'three/tsl';
 import { sky } from './weather.js';
 import { toNode } from './tsl.js';
+import { MeshPhysicalNodeMaterial } from 'three/webgpu';
 
 /*  Vestiti liberi: moto secondario sulla GPU. Ogni personaggio vicino ha un orlo-pendolo (molla-smorzatore sulla CPU)
     spinto dall'inerzia del corpo e dalla resistenza dell'aria (vento meno velocità); il vertex shader sposta i vertici
@@ -14,13 +15,20 @@ export const K = 22, C = 3.2, ACC = 0.35, DRAG = 0.09, MAX = 0.2, WIND = 5;   //
 export function looseness(y, top, drop) { const t = Math.min(1, Math.max(0, (top - y) / drop)); return t * t; }
 
 /** Un passo del pendolo nello spazio del personaggio: s = {x, z, vx, vz}; a = accelerazione del corpo, u = aria relativa (m/s). */
-export function sway(s, ax, az, ux, uz, dt) {
+export function sway(s, ax, az, ux, uz, dt, k = K) {
   const q = DRAG * Math.min(Math.hypot(ux, uz), 12);   // resistenza ∝ u², satura oltre 12 m/s
   for (let n = Math.ceil(Math.min(dt, 0.1) / 0.017), h = Math.min(dt, 0.1) / n; n-- > 0;) {
-    s.vx += (-K * s.x - C * s.vx - ACC * ax + q * ux) * h; s.vz += (-K * s.z - C * s.vz - ACC * az + q * uz) * h;
+    s.vx += (-k * s.x - C * s.vx - ACC * ax + q * ux) * h; s.vz += (-k * s.z - C * s.vz - ACC * az + q * uz) * h;
     s.x += s.vx * h; s.z += s.vz * h;
     const l = Math.hypot(s.x, s.z); if (l > MAX) { s.x *= MAX / l; s.z *= MAX / l; s.vx *= 0.5; s.vz *= 0.5; }
   }
+  return s;
+}
+
+/** Rimbalzo verticale dell'orlo: molla sul sobbalzo del bacino a ogni passo (ay = accelerazione verticale, m/s²). s = {y, vy}. */
+export const BOUNCE = 0.03;
+export function bounce(s, ay, dt) {
+  for (let n = Math.ceil(Math.min(dt, 0.1) / 0.017), h = Math.min(dt, 0.1) / n; n-- > 0;) { s.vy += (-60 * s.y - 5 * s.vy - 0.04 * Math.max(-30, Math.min(30, ay))) * h; s.y = Math.max(-BOUNCE, Math.min(BOUNCE, s.y + s.vy * h)); }
   return s;
 }
 
@@ -35,8 +43,9 @@ function clothNode(U, loose) {
     const p = positionLocal, rest = positionGeometry, T = sky.uTime, out = vec3(p).toVar(), t = clamp(loose.x.sub(rest.y).div(loose.y), 0, 1);
     If(t.greaterThan(0), () => {
       const w = t.mul(t).mul(loose.z), f = sin(T.mul(7.3).add(rest.y.mul(21)).add(rest.x.mul(13))).mul(0.6).add(sin(T.mul(12.1).add(rest.x.mul(29)).sub(rest.z.mul(17)).add(rest.y.mul(9))).mul(0.4));
-      const dx = U.uSway.x.add(U.uFlut.x.mul(f)).mul(w), dz = U.uSway.z.add(U.uFlut.z.mul(f)).mul(w);
-      const moved = p.add(vec3(dx, dx.mul(dx).add(dz.mul(dz)).mul(1.5), dz)).toVar(), q = vec3(moved).toVar();   // l'orlo che oscilla si alza: lunghezza costante
+      const sw = mix(U.uBack, U.uSway, smoothstep(loose.w.sub(0.04), loose.w.add(0.04), rest.z));   // davanti e dietro oscillano ognuno per conto suo (spacchi della kurta)
+      const dx = sw.x.add(U.uFlut.x.mul(f)).mul(w), dz = sw.z.add(U.uFlut.z.mul(f)).mul(w);
+      const moved = p.add(vec3(dx, dx.mul(dx).add(dz.mul(dz)).mul(1.5).add(sw.y.mul(w)), dz)).toVar(), q = vec3(moved).toVar();   // l'orlo che oscilla si alza: lunghezza costante
       SEGS.forEach(([, , r], i) => {
         const a = U.uCap.element(i * 2), ab = U.uCap.element(i * 2 + 1).sub(a).toVar(), l2 = max(dot(ab, ab), 1e-6), c = a.add(ab.mul(clamp(dot(q.sub(a), ab).div(l2), 0, 1))).toVar();
         If(length(q.sub(c)).lessThan(r), () => { const o = p.sub(c).toVar(); o.subAssign(ab.mul(dot(o, ab).div(l2))); q.assign(c.add(select(length(o).greaterThan(1e-4), normalize(o), vec3(0, 0, 1)).mul(r))); });
@@ -58,18 +67,18 @@ function loosen(actor) {
   actor.root.traverse(o => { if (o.isSkinnedMesh && !actor.lo.includes(o)) { skel ??= o.skeleton; meshes.push(o); if (/^kadhai_/.test(o.material.name)) hasKadhai.push(o); } });
   if (!skel) return false;
   const bindY = n => { const i = skel.bones.findIndex(b => b.name === n); return i < 0 ? null : M.copy(skel.boneInverses[i]).invert().elements[13]; };
-  const hip = bindY('pelvis'), neck = bindY('neck_01'), bones = SEGS.flatMap(s => s.slice(0, 2)).map(n => skel.bones.find(b => b.name === n));
+  const hip = bindY('pelvis'), neck = bindY('neck_01'), hipZ = (i => i < 0 ? 0 : M.copy(skel.boneInverses[i]).invert().elements[14])(skel.bones.findIndex(b => b.name === 'pelvis')), pelvis = skel.bones.find(b => b.name === 'pelvis'), bones = SEGS.flatMap(s => s.slice(0, 2)).map(n => skel.bones.find(b => b.name === n));
   if (hip == null || neck == null || bones.some(b => !b)) return false;
-  const caps = bones.map(() => new THREE.Vector3()), U = { uSway: uniform(new THREE.Vector3()), uFlut: uniform(new THREE.Vector3()), uCap: uniformArray(caps) };
+  const caps = bones.map(() => new THREE.Vector3()), U = { uSway: uniform(new THREE.Vector3()), uBack: uniform(new THREE.Vector3()), uFlut: uniform(new THREE.Vector3()), uCap: uniformArray(caps) };
   const capsules = mesh => { M.copy(mesh.matrixWorld).invert(); bones.forEach((b, i) => caps[i].setFromMatrixPosition(b.matrixWorld).applyMatrix4(M)); };
   let n = 0;
   for (const o of meshes) {
     const k = !(hasKadhai.length && /^zari/.test(o.material.name)) && (KINDS.find(([re]) => re.test(o.material.name)) ?? (o.material.name === 'tex_cotton_jersey' && cottonY(o.geometry, hip, neck))); if (!k) continue;
-    const top = k[1] === 'shawl' ? neck - 0.12 : hip + 0.02, loose = uniform(new THREE.Vector3(top, k[1] === 'shawl' ? top - hip : hip * 0.5, k[2]));
+    const top = k[1] === 'shawl' ? neck - 0.12 : hip + 0.02, loose = uniform(new THREE.Vector4(top, k[1] === 'shawl' ? top - hip : hip * 0.5, k[2], k[1] === 'shawl' ? -9 : hipZ));   // w: davanti/dietro (la chunni è un pezzo solo)
     const m = toNode(o.material).clone(); m.positionNode = clothNode(U, loose);   // clone(): i nodi di colore/bagnato restano, la posizione è di questo personaggio
     o.material = m; o.onBeforeRender = () => capsules(o); n++;
   }
-  return n > 0 && { U, s: { x: 0, z: 0, vx: 0, vz: 0 }, last: actor.root.position.clone(), vel: new THREE.Vector3() };
+  return n > 0 && { U, pelvis, s: { x: 0, z: 0, vx: 0, vz: 0 }, b: { x: 0, z: 0, vx: 0, vz: 0 }, v: { y: 0, vy: 0, py: null, vel: 0 }, last: actor.root.position.clone(), vel: new THREE.Vector3() };
 }
 
 /** Crea subito i materiali dei vestiti (di solito nascono a 13 m e fanno scattare la compilazione). */
@@ -84,9 +93,10 @@ export function stepCloth(actor, dt) {
   A.subVectors(V, c.vel).divideScalar(dt).clampLength(0, 25); c.vel.copy(V);
   Q.copy(actor.root.quaternion).invert(); A.y = 0; A.applyQuaternion(Q);
   V.set(sky.uWind.value * WIND - c.vel.x, 0, -c.vel.z).applyQuaternion(Q);   // il vento spinge verso +x, come l'erba
-  sway(c.s, A.x, A.z, V.x, V.z, dt);
+  sway(c.s, A.x, A.z, V.x, V.z, dt); sway(c.b, A.x, A.z, V.x, V.z, dt, K * 1.6);   // il lembo dietro è più corto e torna prima
+  const py = c.pelvis.matrixWorld.elements[13], v = c.v; if (v.py !== null) { const vel = (py - v.py) / dt; bounce(v, Math.abs(vel - v.vel) < 30 * dt ? (vel - v.vel) / dt : 0, dt); v.vel = vel; } v.py = py;
   const u = Math.hypot(V.x, V.z), f = Math.min(0.035, 0.004 * u) / Math.max(u, 1e-3);
-  c.U.uSway.value.set(c.s.x, 0, c.s.z); c.U.uFlut.value.set(V.x * f, 0, V.z * f);
+  c.U.uSway.value.set(c.s.x, c.v.y, c.s.z); c.U.uBack.value.set(c.b.x, c.v.y, c.b.z); c.U.uFlut.value.set(V.x * f, 0, V.z * f);
 }
 
 /*  Stoffa bagnata: più scura e più lucida (meno ruvida) in base a uWet = (sotto, sopra, linea dell'acqua nello spazio
@@ -114,4 +124,17 @@ export function wetCloth(actor, lo, hi, line = 0.64) {
     m.roughnessNode = mix(rough, min(rough, 0.3), wetK);
     m.userData.wet = true; m.needsUpdate = true;
   });
+}
+
+/*  Lucentezza della stoffa (sheen): cotone, lana e dastar riflettono di radente, come il tessuto vero. Solo sui modelli
+    vicini (non _lod1); un materiale fisico per ogni materiale sorgente, condiviso da chi lo usa. zari resta metallo. */
+const SHEEN = /^(cloth_|tex_cotton|kadhai_|dastar_)/, sheened = new WeakMap();
+export function sheen(m) {
+  if (!SHEEN.test(m.name ?? '') || m.isMeshPhysicalMaterial || m.isNodeMaterial || !m.isMeshStandardMaterial) return m;
+  if (!sheened.has(m)) {
+    const n = new MeshPhysicalNodeMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(n, m); n.name = m.name;
+    const silk = /festive|phulkari|kadhai/.test(m.name); n.sheen = silk ? 0.8 : 0.45; n.sheenRoughness = silk ? 0.45 : 0.75; n.sheenColor.setScalar(silk ? 0.9 : 0.6);
+    sheened.set(m, n);
+  }
+  return sheened.get(m);
 }

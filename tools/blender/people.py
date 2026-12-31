@@ -38,7 +38,7 @@ PB = (.12, .80, .08)
 SK = '%s/%s_lightskinned_%s_diffuse.png'
 YAAR = dict(sex=1, age=.5, muscle=.5, weight=.40, seed=3, race=(.25, .70, .05), skin='young_caucasian_male2/young_lightskinned_male_diffuse2.png', tone=(198, 146, 108), targets={'nose/nose-hump-incr': .15, 'head/head-oval': .5, 'nose/nose-scale-horiz-decr': .2})
 P = {
- 'player': dict(sex=1, age=.5, muscle=.62, weight=.44, h=1.80, seed=1, race=(.12, .80, .08), skin='young_caucasian_male/young_lightskinned_male_diffuse.png',
+ 'player': dict(bare=True, sex=1, age=.5, muscle=.62, weight=.44, h=1.80, seed=1, race=(.12, .80, .08), skin='young_caucasian_male/young_lightskinned_male_diffuse.png',
     tone=(202, 150, 112), brow='eyebrow010', beard=dict(color=(23, 18, 16), n=900, chin=.038, jaw=.022, cheek=.014),
     kurta=(232, 220, 192), pajama=(238, 232, 215), hem=.52, sleeve=.30, skin_tris=11600, atlas=2048,
     targets={'nose/nose-hump-incr': .35, 'nose/nose-scale-vert-incr': .25, 'eyebrows/eyebrows-trans-down': .2, 'chin/chin-width-incr': .2}),
@@ -752,6 +752,25 @@ def islands(me):
         for k in ks[1:]: par[f(k)] = f(ks[0])
     ids = {}; return np.array([ids.setdefault(f(k), len(ids)) for k in keys])
 
+def bare_copy(o, reg, uv, name):
+    """corpo intero nudo per il bagno: le facce che make_skin butta (reg < 0), con le UV originali di MPFB"""
+    q = o.copy(); q.data = o.data.copy(); q.name = name+'_bare'; bpy.context.scene.collection.objects.link(q); q.data.uv_layers[0].data.foreach_set('uv', uv.ravel())
+    bm = bmesh.new(); bm.from_mesh(q.data); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[f for f in bm.faces if reg[f.index] >= 0 and reg[f.index] != 4], context='FACES'); bm.to_mesh(q.data); bm.free(); return q   # 4 = avambracci: sotto le maniche lunghe non c'e' altra pelle
+def bare_finish(q, img, m, tone, name, J, c):
+    """pelle intera con lo stesso tono del viso, ~7k tri, e il kachhera bianco: una fascia della pelle spinta fuori di 7 mm"""
+    k = max(1, img.shape[0]//1024); im = img[::k, ::k]; lum = im.mean(2, keepdims=True)/m.mean(); out = np.clip(tone*(im/m)**1.12*np.clip(lum, .3, 1.2)**.15*.97, 0, 1)
+    out = np.where(out <= .0031308, out*12.92, 1.055*out**(1/2.4)-.055); me = q.data
+    n = sum(len(p.vertices)-2 for p in me.polygons); d = q.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, 6200/n); apply_mods(q); me = q.data
+    me.materials.clear(); me.materials.append(mat('skin_bare_'+name, (1, 1, 1), .58, img=image(name+'_bare', out))); shade(q); set_vcol(q, (1, 1, 1))
+    zlo = J['thigh_l'].z-.42*(J['thigh_l'].z-J['calf_l'].z); zhi = J['pelvis'].z+.09
+    kc = q.copy(); kc.data = me.copy(); kc.name = 'kach'; bpy.context.scene.collection.objects.link(kc); bm = bmesh.new(); bm.from_mesh(kc.data)
+    hx = abs(J['thigh_l'].x)+.12; bmesh.ops.delete(bm, geom=[f for f in bm.faces if abs(f.calc_center_median().x) > hx], context='FACES')   # in A-pose i polsi pendono all'altezza del bacino: fuori
+    for z, keep_up in ((zhi, False), (zlo, True)):      # taglio netto all'elastico e a meta' coscia, non a dentelli di triangoli
+        g = bm.verts[:]+bm.edges[:]+bm.faces[:]; bmesh.ops.bisect_plane(bm, geom=g, plane_co=(0, 0, z), plane_no=(0, 0, 1), clear_outer=not keep_up, clear_inner=keep_up)
+    bm.normal_update()
+    for v in bm.verts: v.co += v.normal*.007
+    bm.to_mesh(kc.data); bm.free(); kc.data.materials.clear(); kc.data.materials.append(mat('cloth_kachhera', srgb(243, 240, 232), .9)); set_vcol(kc, (1, 1, 1)); shade(kc)
+    o = join([q, kc], name+'_bare'); limit_weights(o); c['bare_obj'] = o
 def make_skin(b, bo, name, c, J, bmask, zcol, f, face):
     """testa+collo, mani, collo del piede con atlante dedicato; il corpo nascosto viene eliminato"""
     o = bo.copy(); o.data = bo.data.copy(); o.name = name+'_skin'; bpy.context.scene.collection.objects.link(o); me = o.data
@@ -770,6 +789,7 @@ def make_skin(b, bo, name, c, J, bmask, zcol, f, face):
         reg[np.array([abs(q[0]) > .24 and (Vector(q)-E['l' if q[0] > 0 else 'r'][0]).dot(E['l' if q[0] > 0 else 'r'][1].normalized()) > -.05 for q in fc])] = 4
     reg[(wl < .055) & ((slv == 1) | (ic[:, 1] < .2)) & (np.abs(fc[:, 0]) > .3)] = 1
     ft = X[X[:, 2] < .1]; fu = (ft[:, 1].max()-fc[:, 1])/np.ptp(ft[:, 1]); reg[(fc[:, 2] < .13) & (fc[:, 2] > .018) & (fu < .66)] = 2
+    if c.get('bare'): c['bare_obj'] = bare_copy(o, reg, uv, name)
     S = c['atlas']; k = S/2048; img = load_px(os.path.join(SYS, 'skins', c['skin'])); n = img.shape[0]
     img = np.where(img[..., :3] <= .04045, img[..., :3]/12.92, ((img[..., :3]+.055)/1.055)**2.4)
     slot = {0: (4, 4, 1010, 1850), 1: (1028, 4, 1010, 430), 2: (1028, 450, 700, 340), 3: (1028, 810, 1010, 560), 4: (1028, 1390, 1010, 640)}; out = np.zeros((S, S, 3)); nuv = uv.copy()
@@ -786,6 +806,7 @@ def make_skin(b, bo, name, c, J, bmask, zcol, f, face):
     nz = X[bo['nose']]; chk = (np.abs(np.abs(fc[:, 0])-.035) < .015) & (np.abs(fc[:, 2]-nz[2]-.012) < .02) & (fc[:, 1] < nz[1]+.06)
     fr = (reg == 0) & (np.abs(fc[:, 0]) < .055) & (fc[:, 2] > f['chin'][2]) & (fc[:, 2] < f['nz'][2]+.09) & (fc[:, 1] < f['ear_y']-.01); ar = np.array([p.area for p in me.polygons])*fr; pick = np.random.default_rng(1).choice(len(ar), 4000, p=ar/ar.sum()); m = np.median([img[int(q[1]*n), int(q[0]*n)] for q in cen[pick]], 0); print('## pelle', name, chk.sum(), fr.sum(), np.round(m, 3)); tone = np.array(srgb(*c['tone']))
     lum = out.mean(2, keepdims=True)/m.mean(); out = tone*(out/m)**1.12*np.clip(lum, .3, 1.2)**.15
+    if c.get('bare'): bare_finish(c['bare_obj'], img, m, tone, name, J, c)
     for r, (x, y, w, h) in slot.items():        # mani, piedi, collo e braccia: stesso tono del viso
         if r and (reg == r).any():
             z = (slice(int(y*k), int(y*k)+int(h*k)), slice(int(x*k), int(x*k)+int(w*k))); av = np.where(reg == r, [q.area for q in me.polygons], 0); pk = np.random.default_rng(2).choice(len(av), 1500, p=av/av.sum()); cu = np.array([nuv[list(me.polygons[int(i)].loop_indices)].mean(0) for i in pk]); mm = np.median([out[int(q[1]*S), int(q[0]*S)] for q in cu], 0); out[z] = out[z]*(tone*(.93 if r in (1, 2) else 1)/mm)
@@ -1384,7 +1405,9 @@ def build_hero(name, c, rig, J, bo, ti, f, sk, objs):
     c['lip'] = tuple(f['corner'])[:1]+(f['lipy'], f['corner'][2]); body = join(objs, name+'_mesh')
     for o in [body, *tur, *outs]:
         o.parent = None; o.modifiers.clear(); o.parent = rig; o.modifiers.new('Armature', 'ARMATURE').object = rig
-    lod = make_lod(name, rig, body, tur[0] if tur else None, shell, outs[0]); keep = {body, lod, rig, *tur, *outs}
+    bare = [c['bare_obj']] if c.get('bare_obj') else []
+    for o in bare: o.parent = None; o.modifiers.clear(); o.parent = rig; o.modifiers.new('Armature', 'ARMATURE').object = rig
+    lod = make_lod(name, rig, body, tur[0] if tur else None, shell, outs[0]); keep = {body, lod, rig, *tur, *outs, *bare}
     for o in [o for o in bpy.data.objects if o not in keep and o.name not in DONE]: bpy.data.objects.remove(o)
     rig.scale = (c['scale'],)*3; rig.name = rig.data.name = name; DONE.update(o.name for o in keep); print(f'## {name}:', {o.name: sum(len(p.vertices)-2 for p in o.data.polygons) for o in keep if o.type == 'MESH'}); return rig
 def export():

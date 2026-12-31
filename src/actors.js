@@ -1,9 +1,8 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { model, has } from './assets.js';
-import { stepCloth } from './cloth.js';
-import { Fn, cameraProjectionMatrix, positionView, vec4 } from 'three/tsl';
+import { stepCloth, bounce, sheen } from './cloth.js';
+import { Fn, abs, cameraProjectionMatrix, clamp, float, positionGeometry, positionLocal, positionView, smoothstep, uniform, varying, vec3, vec4 } from 'three/tsl';
 import { toNode } from './tsl.js';
 import { garment } from './shop.js';
 
@@ -31,7 +30,7 @@ export class Actor {
     this.body = cloneSkinned(model(name)); this.body.position.set(0, 0, 0);
     // Le tracce puntano ai nomi unici del primo scheletro: costruisci la mappa osso → nome pulito.
     let skeleton = null; this.hi = []; this.lo = [];
-    this.body.traverse(o => { cleanName(o); if (o.isSkinnedMesh) { o.boundingSphere = BOUND; o.castShadow = true; skeleton ??= o.skeleton; } if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map(behind) : behind(o.material); const low = /_lod1/.test(o.name) || /_lod1/.test(o.parent?.name ?? ''); (low ? this.lo : this.hi).push(o); if (low) o.visible = false; } });
+    this.body.traverse(o => { cleanName(o); if (o.isSkinnedMesh) { o.boundingSphere = BOUND; o.castShadow = true; skeleton ??= o.skeleton; } if (o.isMesh) { const low = /_lod1/.test(o.name) || /_lod1/.test(o.parent?.name ?? ''), mat = m => behind(low ? m : sheen(m)); o.material = Array.isArray(o.material) ? o.material.map(mat) : mat(o.material); (low ? this.lo : this.hi).push(o); if (low) o.visible = false; if (/_bare/.test(o.name) || /_bare/.test(o.parent?.name ?? '')) { o.visible = false; o.userData.off = true; } } });
     // Versione leggera per la distanza, legata allo stesso scheletro: si anima una volta sola.
     if (skeleton && !this.lo.length && has(`${name}_lod1`)) cloneSkinned(model(`${name}_lod1`)).traverse(o => {
       if (!o.isSkinnedMesh || o.skeleton.bones.length !== skeleton.bones.length) return;
@@ -79,8 +78,8 @@ export class Player extends Actor {
     const own = new Map(), mine = m => own.get(m) ?? own.set(m, behind(m.clone())).get(m); this.body.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(mine) : mine(o.material); });
     this.baseY = this.body.position.y;
     this.gaits = GAITS.map(([k, v]) => name === 'player_f' && clips?.[k + '_f'] ? [k + '_f', k === 'walk' ? 1.305 : v] : [k, v]).filter(([k]) => clips?.[k]).map(([k, v]) => { v *= this.scale; const a = this.actions[k] ??= this.mixer.clipAction(clips[k]); a.reset().play(); a.setEffectiveWeight(k === 'idle' ? 1 : 0); return { k, v, a, w: k === 'idle' ? 1 : 0, len: a.getClip().duration }; });
-    this.current = null; this.blend = 1; this.phase = 0; this.lean = 0; this.pitchLean = 0; this.lookYaw = 0; this.lookPitch = 0; this.land = 0; this.v = 0; this.bored = 9;
-    this.b = { pelvis: this.bone(/^pelvis$/), s1: this.bone(/^spine_01$/), s3: this.bone(/^spine_03$/), neck: this.bone(/^neck_01$/), head: this.bone(/^head$/) };
+    this.current = null; this.load = 0; this.shift = 0; this.belly = { y: 0, vy: 0, py: null, vel: 0 }; this.blend = 1; this.phase = 0; this.lean = 0; this.pitchLean = 0; this.lookYaw = 0; this.lookPitch = 0; this.land = 0; this.v = 0; this.bored = 9;
+    this.b = { footL: this.bone(/^foot_l$/), footR: this.bone(/^foot_r$/), pelvis: this.bone(/^pelvis$/), s1: this.bone(/^spine_01$/), s3: this.bone(/^spine_03$/), neck: this.bone(/^neck_01$/), head: this.bone(/^head$/) };
   }
   /** Azione intera del corpo (guida, siede, miete). null = torna a camminare. */
   play(name, fade = 0.22) {
@@ -117,12 +116,22 @@ export class Player extends Actor {
     for (const x of g) { x.a.setEffectiveWeight(x.w * this.blend); if (x.k !== 'idle') { x.a.timeScale = 0; x.a.time = this.phase * x.len; } }
     this.mixer.update(dt); stepCloth(this, dt); this.arm = Math.max(0, Math.min(1, (this.arm ?? 0) + (this.holding ? dt : -dt) * 4));
     if (this.arm > 0) for (const [b, q] of this.armPose) b.quaternion.slerp(q, this.arm);
+    this.weight(dt);
     if (this.current && !/^(phone|walk_st|turn_)/.test(this.current)) return;
     this.land = Math.max(0, this.land - dt * 3.4); const dip = Math.sin(this.land * Math.PI) * 0.09;
-    if (this.b.pelvis) { this.body.position.y = this.baseY - dip * 0.4; }
-    this.body.rotation.set(this.pitchLean * 0.6, 0, this.lean);
+    if (this.b.pelvis) { this.body.position.y = this.baseY - dip * 0.4 - 0.025 * this.load; }   // load (0..1): sotto un peso si piegano un po' le ginocchia
+    this.body.rotation.set(this.pitchLean * 0.6 - 0.05 * this.load, 0, this.lean);
     // Colonna e testa: rotazioni nel mondo del personaggio, sommate alla posa.
     this.twist(this.b.s1, this.pitchLean * 0.5 + dip, this.lookYaw * 0.12); this.twist(this.b.s3, dip, this.lookYaw * 0.18); this.twist(this.b.neck, this.lookPitch * 0.35 - this.pitchLean * 0.5, this.lookYaw * 0.3); this.twist(this.b.head, this.lookPitch * 0.5 - dip, this.lookYaw * 0.4 - 0);
+  }
+  /** Peso del corpo: il bacino va sopra il piede d'appoggio (il più basso) camminando; la pancia nuda sobbalza a ogni passo. */
+  weight(dt) {
+    const { footL: l, footR: r, pelvis } = this.b; if (!l || !r || !pelvis) return;
+    const walking = !this.current && this.v > 0.2, side = walking ? THREE.MathUtils.clamp((r.matrixWorld.elements[13] - l.matrixWorld.elements[13]) / 0.06, -1, 1) * Math.min(1, 1.4 / Math.max(this.v, 0.5)) : 0;
+    this.shift += (side * 0.022 - this.shift) * Math.min(1, dt * 8); this.body.position.x = this.shift;   // +x = sinistra del personaggio
+    if (!this.uBelly || this.bare?.[0]?.userData.off !== false || !(dt > 0)) return;
+    const b = this.belly, py = pelvis.matrixWorld.elements[13]; if (b.py !== null) { const vel = (py - b.py) / dt; bounce(b, Math.abs(vel - b.vel) < 30 * dt ? (vel - b.vel) / dt : 0, dt); b.vel = vel; } b.py = py;
+    this.uBelly.value = b.y * 0.5;
   }
   twist(bone, x, y) {
     if (!bone || Math.abs(x) + Math.abs(y) < 1e-3) return;
@@ -164,60 +173,29 @@ function wrap(actor, kind) {
   m.castShadow = true; actor.root.add(m); chest.attach(m); return m;
 }
 
-/*  Bagno alla motor: il modello ha solo testa, mani e piedi sotto i vestiti. Qui un corpo a tubi ellittici legato allo
-    stesso scheletro (spazio di bind = spazio delle ossa, bindMatrix identità) e il kachhera bianco sopra. */
-const SKIN_BARE = 0xc08e6c, M4 = new THREE.Matrix4(), ZF = new THREE.Vector3(0, 0, 1);   // media della pelle delle mani (texture × colori ai vertici)
-/** rings: { c, x, z (assi dell'anello), rx, rz, j: [osso a, osso b], w (peso di a) } → geometria skinnata, normali dell'ellisse. */
-function tube(rings, seg = 16) {
-  const pos = [], nor = [], si = [], sw = [], idx = [], P = new THREE.Vector3(), N = new THREE.Vector3();
-  rings.forEach((r, k) => { for (let i = 0; i <= seg; i++) {
-    const a = i / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
-    P.copy(r.c).addScaledVector(r.x, c * r.rx).addScaledVector(r.z, s * r.rz); N.copy(r.x).multiplyScalar(c / r.rx).addScaledVector(r.z, s / r.rz).normalize();
-    pos.push(P.x, P.y, P.z); nor.push(N.x, N.y, N.z); si.push(r.j[0], r.j[1], 0, 0); sw.push(r.w, 1 - r.w, 0, 0);
-    if (k && i < seg) { const A = (k - 1) * (seg + 1) + i, B = A + seg + 1; idx.push(A, B, A + 1, B, B + 1, A + 1); }
-  } });
-  return new THREE.BufferGeometry().setIndex(idx).setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
-    .setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)).setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
-}
-/** Arto: punti P, raggi R, un osso per tratto; ai giunti metà e metà, così gomiti e ginocchia piegano morbidi. upTo taglia il primo tratto (kachhera). */
-function limb(P, R, B, upTo = 1) {
-  const rings = [], n = 8;
-  for (let k = 0; k < P.length - 1; k++) for (let i = k ? 1 : 0; i <= n; i++) {
-    const t = i / n; if (k === 0 && t > upTo + 1e-6) break; if (k && upTo < 1) break;
-    const d = P[k + 1].clone().sub(P[k]).normalize(), x = d.clone().cross(ZF).normalize(), z = x.clone().cross(d);
-    const into = k < P.length - 2 && t > 0.75 ? (t - 0.75) * 2 : 0, from = k && t < 0.25 ? (0.25 - t) * 2 : 0;   // 0..0.5 verso l'osso vicino
-    const r = R[k] + (R[k + 1] - R[k]) * t;
-    rings.push({ c: P[k].clone().lerp(P[k + 1], t), x, z, rx: r, rz: r, j: [B[k], into ? B[k + 1] : from ? B[k - 1] : B[k]], w: 1 - into - from });
-  }
-  return tube(rings);
-}
-/** Busto: anelli a quota f (0 = bacino, 1 = collo), larghezza in mezze spalle; pesi interpolati lungo la colonna. */
-const TORSO = [[-0.17, 0.85, 0.55], [0.04, 0.8, 0.53], [0.22, 0.73, 0.5], [0.48, 0.8, 0.57], [0.71, 0.88, 0.58], [0.83, 0.84, 0.5], [0.91, 0.55, 0.36], [1.02, 0.29, 0.28], [1.14, 0.25, 0.25]];
-const KACHH = [[0.15, 0.78, 0.55], [0.04, 0.84, 0.57], [-0.1, 0.9, 0.6], [-0.17, 0.62, 0.42], [-0.21, 0.15, 0.12]];
-function bareBody(actor) {
-  let src = null; actor.body.traverse(o => { if (!src && o.isSkinnedMesh && /^skin_/.test(o.material.name) && !actor.lo.includes(o)) src = o; });
-  const sk = src?.skeleton, bi = n => sk.bones.findIndex(b => b.name === n), at = n => new THREE.Vector3().setFromMatrixPosition(M4.copy(sk.boneInverses[bi(n)]).invert());
-  if (!sk || ['pelvis', 'spine_03', 'neck_01', 'upperarm_l', 'thigh_r', 'calf_r'].some(n => bi(n) < 0)) return null;
-  const hip = at('pelvis'), neck = at('neck_01'), S = at('upperarm_l').x, span = neck.y - hip.y;
-  const SPINE = [['pelvis', 0.97], ['spine_01', 1.06], ['spine_02', 1.13], ['spine_03', 1.22], ['spine_03', 1.47], ['neck_01', 1.56], ['head', 1.66]].map(([n, y]) => [bi(n), hip.y + (y - 0.976) / 0.574 * span]);
-  const ring = ([f, rx, rz], g = 1) => { const y = hip.y + f * span; let k = 0; while (k < SPINE.length - 2 && y > SPINE[k + 1][1]) k++; const [a, ya] = SPINE[k], [b, yb] = SPINE[k + 1], w = THREE.MathUtils.clamp((yb - y) / (yb - ya), 0, 1);
-    return { c: new THREE.Vector3(0, y, THREE.MathUtils.lerp(hip.z, neck.z, f) + 0.01), x: new THREE.Vector3(1, 0, 0), z: ZF, rx: rx * S * g, rz: rz * S * g, j: [a, b], w }; };
-  const parts = { skin: [tube(TORSO.map(r => ring(r)))], kachh: [tube(KACHH.map(r => ring(r, 1.04)))] };
-  for (const s of ['l', 'r']) {
-    const u = at(`upperarm_${s}`), e = at(`lowerarm_${s}`), h = at(`hand_${s}`), th = at(`thigh_${s}`), kn = at(`calf_${s}`), ft = at(`foot_${s}`);
-    parts.skin.push(limb([new THREE.Vector3(u.x * 0.45, u.y, u.z), u, e, h.clone().lerp(e, -0.05)], [0.055, 0.052, 0.04, 0.032], [bi(`clavicle_${s}`), bi(`upperarm_${s}`), bi(`lowerarm_${s}`)]));
-    const leg = [th.clone().setY(th.y + 0.03), kn, ft.clone().setY(ft.y + 0.02)], B = [bi(`thigh_${s}`), bi(`calf_${s}`)];
-    parts.skin.push(limb(leg, [0.08, 0.052, 0.04], B)); parts.kachh.push(limb(leg, [0.094, 0.07, 0], B, 0.5));
-  }
-  const mesh = (list, mat) => { const m = new THREE.SkinnedMesh(mergeGeometries(list), mat); m.bind(sk, src.bindMatrix); m.boundingSphere = BOUND; m.castShadow = true; m.visible = false; actor.body.add(m); return m; };
-  return [mesh(parts.skin, new THREE.MeshStandardMaterial({ name: 'skin_bare', color: SKIN_BARE, roughness: 0.6 })), mesh(parts.kachh, new THREE.MeshStandardMaterial({ name: 'cloth_kachhera', color: 0xf3f0e8, roughness: 0.9 }))];
-}
-/** Corpo nudo col kachhera (on) o di nuovo nascosto; le jutti si tolgono con i vestiti. */
+/*  Bagno alla motor: sotto i vestiti il modello ha solo testa, mani e piedi; per il bagno people.py esporta il corpo
+    intero MPFB (<nome>_bare: pelle con lo stesso tono del viso e il kachhera bianco), spento finché non serve.
+    La pancia ha una molla: sobbalza un poco a ogni passo e quando ci si ferma. */
 export function bare(actor, on) {
-  const b = actor.bare ??= bareBody(actor); if (b) for (const m of b) m.visible = on;
+  const b = actor.bare ??= bareBody(actor); if (!b.length) return false;
+  for (const m of b) { m.visible = on && !actor.far; m.userData.off = !on; }
   actor.body.traverse(o => { if (o.isMesh && o.material.name === 'jutti_leather' && !actor.lo.includes(o)) o.visible = !on; });
-  return !!b;
+  return true;
 }
+function bareBody(actor) {
+  const list = []; actor.body.traverse(o => { if (o.isSkinnedMesh && (/_bare/.test(o.name) || /_bare/.test(o.parent?.name ?? ''))) list.push(o); });
+  for (const o of list) if (/^skin_bare/.test(o.material.name)) belly(actor, o);
+  return list;
+}
+/** Pancia e petto: spostamento dopo lo skinning, pesato da una maschera davanti al busto, guidato da actor.uBelly. */
+function belly(actor, o) {
+  const sk = o.skeleton, at = n => { const i = sk.bones.findIndex(b => b.name === n); return i < 0 ? null : new THREE.Vector3().setFromMatrixPosition(M4.copy(sk.boneInverses[i]).invert()); };
+  const hip = at('pelvis'), chest = at('spine_03'); if (!hip || !chest) return;
+  const U = actor.uBelly = uniform(0), r = positionGeometry, mid = (hip.y + chest.y) / 2, half = (chest.y - hip.y) / 2 + 0.04;
+  const mask = smoothstep(hip.z + 0.02, hip.z + 0.1, r.z).mul(clamp(float(1).sub(abs(r.y.sub(mid)).div(half)), 0, 1)).mul(clamp(float(1).sub(abs(r.x).div(0.16)), 0, 1));
+  const n = o.material = toNode(o.material); n.positionNode = positionLocal.add(vec3(0, U.mul(mask), U.mul(mask).mul(-0.4)));
+}
+const M4 = new THREE.Matrix4();
 const TOP = /^(cloth_(kurta|shirt|waistcoat|wool)|zari)/;
 /** Toglie la parte di sopra (kurta, camicia, jacket, lana) o tutto il vestito; dress() lo rimette. Restituisce il colore del capo tolto. */
 export function strip(actor, all) {
@@ -228,14 +206,28 @@ export function strip(actor, all) {
   return color;
 }
 
-/** Dastar del giocatore: stoffa modellata nello spazio dell'osso della testa, tinta con il colore scelto. */
-export function setDastar(actor, style, color) {
+/** Dastar del giocatore: stoffa modellata nello spazio dell'osso della testa, tinta con il colore scelto. under = un'altra (la patka) sotto, mentre si lega. */
+export function setDastar(actor, style, color, under = null) {
   const head = actor.bone(/^head$/); if (!head || !has(style)) return;
   actor.body.traverse(o => { if (o.isMesh && !o.userData.worn && (/^dastar_/.test(o.name) || /^dastar_/.test(o.parent?.name ?? ''))) { o.visible = false; o.userData.off = true; } });
   const c = new THREE.Color(color), light = c.r * 0.3 + c.g * 0.6 + c.b * 0.1 > 0.22, worn = actor.worn ??= {};
   for (const k in worn) worn[k].visible = false;
-  for (const k of /^dastar_(?!dumalla)/.test(style) ? [style, 'fifty'] : [style]) {
-    const d = worn[k] ??= (o => { o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.userData.worn = true; m.castShadow = true; } }); head.add(o); return o; })(model(k).clone());
+  for (const k of [...(/^dastar_(?!dumalla)/.test(style) ? [style, 'fifty'] : [style]), ...(under && under !== style && has(under) ? [under] : [])]) {
+    const d = worn[k] ??= (o => { head.add(o); o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.userData.worn = true; m.castShadow = true; if (k !== 'fifty') reveal(actor, head, m); } }); return o; })(model(k).clone());
     d.visible = true; d.traverse(m => { if (m.isMesh && /^dastar_/.test(m.material.name)) m.material.color.set(k !== 'fifty' ? color : light ? '#7a1022' : '#f2b705'); });   // fifty a contrasto
   }
+  for (const k in worn) revealDastar(actor, k, 2);   // tutte intere; tying() fa crescere quella nuova giro per giro
+}
+/** Quanta dastar si vede (0..1) mentre si lega: un giro alla volta. */
+export function revealDastar(actor, style, x) { actor.worn?.[style]?.traverse(m => { if (m.userData.reveal) m.userData.reveal.value = x; }); }
+/*  Giro per giro: la dastar si scopre dal basso verso l'alto fino a reveal (0 = niente, 1 = tutta), misurata in
+    verticale nello spazio della testa. Il nodo resta sempre nel materiale (a 2 non taglia niente): nessuna nuova compilazione. */
+const UPV = new THREE.Vector3(0, 1, 0), QH = new THREE.Quaternion();
+function reveal(actor, head, m) {
+  actor.root.updateMatrixWorld(true); head.getWorldQuaternion(QH);
+  const toUp = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(UPV.clone().applyQuaternion(QH.invert()), UPV));
+  const rel = toUp.multiply(new THREE.Matrix4().copy(head.matrixWorld).invert().multiply(m.matrixWorld)), box = new THREE.Box3();
+  m.geometry.boundingBox ?? m.geometry.computeBoundingBox(); box.copy(m.geometry.boundingBox).applyMatrix4(rel);
+  const own = m.userData.reveal = uniform(2), y = uniform(rel).mul(vec4(positionGeometry, 1)).y.sub(box.min.y).div(Math.max(box.max.y - box.min.y, 1e-3));
+  const n = toNode(m.material); n.maskNode = varying(y).lessThan(own); m.material = n;
 }
