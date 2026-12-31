@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { clamp, materialColor, materialRoughness, mix, normalWorldGeometry, output, vec3, vec4 } from 'three/tsl';
 import { sky } from './weather.js';
+import { toNode } from './tsl.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
 // Metri coperti da una ripetizione di ciascuna texture (dati Poly Haven).
@@ -34,15 +36,11 @@ function sharedTexture(id, kind) {
 }
 
 /** La pioggia scurisce e lucida le superfici, di più quelle rivolte in alto. L'alpha dice alla post-produzione quanto riflettono. */
-function wetten(m) {
-  m.onBeforeCompile = s => {
-    s.uniforms.uWet = sky.uWet;
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWet;')
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        float up = clamp(inverseTransformDirection(normalize(vNormal), viewMatrix).y, 0., 1.), soak = uWet*(.45+.55*up);
-        diffuseColor.rgb *= 1.-.38*soak; roughnessFactor = mix(roughnessFactor, .22+.3*roughnessFactor, soak);`)
-      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = 1.-.35*uWet*up*up;');
-  };
+function wetten(src) {
+  const m = toNode(src), up = clamp(normalWorldGeometry.y, 0, 1), soak = sky.uWet.mul(up.mul(0.55).add(0.45));
+  m.colorNode = materialColor.mul(vec4(vec3(soak.mul(-0.38).add(1)), 1));
+  m.roughnessNode = mix(materialRoughness, materialRoughness.mul(0.3).add(0.22), soak);
+  m.outputNode = vec4(output.rgb, sky.uWet.mul(up).mul(up).mul(-0.35).add(1));
   return m;
 }
 const matCache = new Map();
@@ -107,7 +105,7 @@ export function meshesOf(name) {
 }
 
 /** Cielo HDR + direzione del sole ricavata dal pixel più luminoso, così luce e cielo coincidono. */
-export async function loadSky(name, renderer) {
+export async function loadSky(name) {
   const tex = await new HDRLoader(manager).setDataType(THREE.FloatType).loadAsync(`hdri/${name}.hdr`);
   const { data, width, height } = tex.image;
   let best = -1, bi = 0;
@@ -129,8 +127,5 @@ export async function loadSky(name, renderer) {
   for (let x = 0; x < width; x++) { const i = (row * width + x) * 4; fog.r += Math.min(1, data[i]) / width; fog.g += Math.min(1, data[i + 1]) / width; fog.b += Math.min(1, data[i + 2]) / width; }
   tex.mapping = THREE.EquirectangularReflectionMapping;
   tex.needsUpdate = true;
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const env = pmrem.fromEquirectangular(tex).texture;
-  pmrem.dispose();
-  return { background: tex, env, sun, fog };
+  return { background: tex, env: tex, sun, fog };   // WebGPURenderer prefiltra da solo (PMREM) la mappa d'ambiente
 }

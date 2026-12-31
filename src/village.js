@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Reflector } from 'three/addons/objects/Reflector.js';
+import { WaterMesh } from 'three/addons/objects/WaterMesh.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sky } from './weather.js';
 import { makeMotor } from './motor.js';
@@ -108,17 +108,8 @@ export function createVillage(scene, colliders, camera) {
   /* Acqua: stagno, vasca, canaletta, getto */
   const nm = waterNormals();
   const water = (color, rep) => { const t = nm.clone(); t.repeat.set(...rep); animated.push(t); return new THREE.MeshStandardMaterial({ color, roughness: 0.06, metalness: 0, normalMap: t, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.3 }); };
-  // Stagno: riflesso planare vero (la scena ridisegnata allo specchio), increspato dal vento e dalla pioggia.
-  const pond = new Reflector(new THREE.CircleGeometry(1, 64), { textureWidth: 1024, textureHeight: 768, multisample: 2, clipBias: 0.002, shader: {
-    name: 'pond', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
-    vertexShader: 'uniform mat4 textureMatrix; varying vec4 vR; varying vec3 vW; void main(){ vR=textureMatrix*vec4(position,1.); vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }',
-    fragmentShader: /* glsl */`uniform sampler2D tDiffuse,tN; uniform vec3 color,uFogC; uniform float uTime,uWind,uRain,uFogD,uLight; varying vec4 vR; varying vec3 vW;
-      vec2 ring(vec2 p){ vec2 c=floor(p), f=fract(p)-.5; float h=fract(sin(dot(c,vec2(12.98,78.2)))*43758.5), t=fract(uTime*1.3+h); float d=length(f); return d<1e-3?vec2(0.):f/d*sin(28.*(d-t*.5))*smoothstep(.1,0.,abs(d-t*.5))*(1.-t); }
-      void main(){ vec2 p=vW.xz; float t=uTime*(.03+.05*uWind); vec2 n=(texture2D(tN,p*.11+vec2(t,t*.6)).xy+texture2D(tN,p*.27-vec2(t*.8,t)).xy-1.)*(.35+.7*uWind); n+=(ring(p*1.6)+ring(p*2.3+4.))*uRain*1.2;
-        vec3 v=cameraPosition-vW; float d=length(v); v/=d; float f=.04+.96*pow(1.-clamp(dot(v,normalize(vec3(n.x*.12,1.,n.y*.12))),0.,1.),4.);
-        vec3 r=texture2D(tDiffuse,vR.xy/vR.w+n*.028).rgb; vec3 c=mix(color*uLight*(.8+.4*texture2D(tN,p*.03).x),r,clamp(f*1.15+.08,0.,.94));
-        gl_FragColor=vec4(mix(uFogC,c,exp(-d*d*uFogD*uFogD)),1.); }` } });
-  const pu = pond.material.uniforms; Object.assign(pu, { tN: { value: nm }, uTime: sky.uTime, uWind: sky.uWind, uRain: { value: 0 }, uFogC: { value: scene.fog.color }, uFogD: { value: 0 }, uLight: { value: 1 } }); pu.color.value.set(0x2c3a18);
+  // Stagno: WaterMesh di three (riflesso planare vero, increspature dalla normal map, Fresnel e riflesso del sole).
+  const pond = new WaterMesh(new THREE.CircleGeometry(1, 64), { waterNormals: nm, size: 8, waterColor: 0x2c3a18, distortionScale: 2.2, sunColor: 0xffffff, resolutionScale: 0.5, fog: true });
   pond.rotation.x = -Math.PI / 2; pond.scale.set(POND.rx * 1.08, POND.rz * 1.08, 1); pond.position.set(POND.x, -0.32, POND.z); scene.add(pond);
 
   // Nehr: acqua che scorre verso sud.
@@ -134,10 +125,8 @@ export function createVillage(scene, colliders, camera) {
   const drop = Math.max(0.15, mouth.y - level.y), pts = [];
   for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(mouth.clone().addScaledVector(dir, t * 0.62).add(new THREE.Vector3(0, -drop * t * t, 0))); }
   const jet = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.075, 10), Object.assign(water(0xdfeaea, [6, 1]), { transparent: true, opacity: 0.82, roughness: 0.18, emissive: new THREE.Color(0x3a4444) }));
-  const foam = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(140 * 3), 3)), new THREE.PointsMaterial({ color: 0xffffff, size: 0.045, transparent: true, opacity: 0.75 }));
-  foam.frustumCulled = false;
-  jet.visible = foam.visible = false; scene.add(jet, foam);
-  const motor = makeMotor({ scene, camera, tank, jet, foam, pts });
+  jet.visible = false; scene.add(jet);
+  const motor = makeMotor({ scene, camera, tank, jet, pts });
 
   // Tutte le lampadine (lamp_glow) si accendono con il buio.
   const lamps = new Set();
@@ -151,7 +140,7 @@ export function createVillage(scene, colliders, camera) {
     setPump(v) { on = v; },
     setKhaal(v) { khaal.visible = v; },
     update(dt, t, rain, light) {
-      pond.visible = Math.hypot(camera.position.x - POND.x, camera.position.z - POND.z) < 125; pu.uRain.value = rain; pu.uFogD.value = scene.fog.density; pu.uLight.value = light;
+      pond.visible = Math.hypot(camera.position.x - POND.x, camera.position.z - POND.z) < 125; pond.sunColor.value.setScalar(light); pond.distortionScale.value = 1.6 + 2.5 * sky.uWind.value + 3 * rain;
       animated.forEach((x, i) => { x.offset.x += dt * (i === 2 ? 1.6 : i === 1 ? (on ? 0.35 : 0.02) : on ? 0.25 : 0.012); x.offset.y += dt * 0.015; });
       nehrMap.offset.y += dt * 0.35;
       amp += ((on ? 1 : 0) - amp) * Math.min(1, dt * 2);

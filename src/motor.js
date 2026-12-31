@@ -1,5 +1,8 @@
 import * as THREE from 'three';
+import { PointsNodeMaterial } from 'three/webgpu';
+import { Discard, Fn, If, abs, cameraPosition, clamp, cos, dot as dot3, exp, instancedBufferAttribute, length, materialColor, materialRoughness, max, min, mix, modelWorldMatrix, normalGeometry, normalize, positionGeometry, positionView, positionWorld, pow, sin, smoothstep, step, texture, transformNormalToView, uniform, uniformArray, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { sky } from './weather.js';
+import { toNode } from './tsl.js';
 
 /*  Acqua della motor: la vasca (chubacha) e il getto che ci cade dentro.
     - Superficie: onde di Gerstner sommate (3 direzioni) + onde radiali dove cade il getto + anelli di increspatura
@@ -21,71 +24,57 @@ export function dot() {
   return dotTex = new THREE.CanvasTexture(c);
 }
 
-const TANK_V = /* glsl */`uniform float uT, uJet, uWind; uniform vec2 uImp, uHalf; uniform vec4 uRip[4]; varying vec3 vWp;
-vec3 gerst(vec2 p, vec2 d, float A, float L, float Q) { float k = 6.2832/L, f = k*dot(d, p) - sqrt(9.81*k)*uT; return vec3(d.x*Q*A*cos(f), A*sin(f), d.y*Q*A*cos(f)); }
-vec3 waves(vec2 p) { float a = .0022 + .004*uWind + .003*uJet;
-  vec3 o = gerst(p, vec2(.8, .6), a, .9, .6) + gerst(p, vec2(-.4, .92), a*.7, .55, .5) + gerst(p, vec2(.97, -.24), a*.5, .33, .4);
-  float r = length(p - uImp); o.y += uJet*.016*sin(r*26. - uT*14.)*exp(-r*2.4);
-  for (int i = 0; i < 4; i++) { float age = uT - uRip[i].z, d = length(p - uRip[i].xy) - age*.85; o.y += step(0., age)*uRip[i].w*.018*sin(d*32.)*exp(-abs(d)*10. - age*1.3); }
-  return o; }
-float edge(vec2 q) { vec2 e = uHalf - abs(q); return smoothstep(0., .1, min(e.x, e.y)); }`;
+/** Punti morbidi e rotondi: sprite istanziati (in WebGPU i Points sono di un pixel); pos si aggiorna dalla CPU. */
+export function dots(n, opts) {
+  const pos = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(-1e3), 3); pos.setUsage(THREE.DynamicDrawUsage);
+  const m = new PointsNodeMaterial({ map: dot(), transparent: true, depthWrite: false, sizeAttenuation: true, ...opts }); m.positionNode = instancedBufferAttribute(pos);
+  const sp = new THREE.Sprite(m); sp.count = n; sp.frustumCulled = false; sp.raycast = () => {}; sp.pos = pos; return sp;
+}
 
-const TANK_F = /* glsl */`uniform float uT, uJet, uDepth; uniform vec2 uImp; uniform vec3 uBody; varying vec3 vWp; float wFoam;`;
-
-/** Materiale della vasca: il MeshStandardMaterial di village.js con onde, assorbimento, schiuma e Fresnel. */
-function tankMaterial(m, U) {
-  m.transparent = true;
-  m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${TANK_V}`)
-      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-        vec2 wp0 = (modelMatrix*vec4(position, 1.)).xz; float m0 = edge(position.xz), e = .03;
-        objectNormal = normalize(vec3(-(waves(wp0 + vec2(e, 0.)).y - waves(wp0 - vec2(e, 0.)).y)*m0, 2.*e, -(waves(wp0 + vec2(0., e)).y - waves(wp0 - vec2(0., e)).y)*m0));`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\ntransformed += waves(wp0)*m0; vWp = (modelMatrix*vec4(transformed, 1.)).xyz;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${TANK_F}`)
-      .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;',   // due normal map che scorrono incrociate
-        'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz + texture2D( normalMap, vNormalMapUv*vec2(-1.37, 1.21) + uT*vec2(.021, -.034) ).xyz - 1.0;')
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        vec3 Vw = normalize(cameraPosition - vWp); float absb = 1. - exp(-uDepth/max(abs(Vw.y), .12)*2.4);   // Beer-Lambert
-        diffuseColor.rgb = mix(vec3(.36, .52, .45), diffuseColor.rgb*.8, absb); diffuseColor.a = mix(.42, .93, absb);
-        float fn = texture2D(normalMap, vWp.xz*.8 + vec2(uT*.13, -uT*.07)).r, r = length(vWp.xz - uImp);
-        wFoam = uJet*smoothstep(.55, .04, r)*smoothstep(.62, .4, fn - .45*smoothstep(.3, 0., r)) + uBody.z*smoothstep(.34, .2, length(vWp.xz - uBody.xy))*step(.56, fn);
-        wFoam = clamp(wFoam, 0., 1.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93), wFoam); diffuseColor.a = max(diffuseColor.a, wFoam);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .75, wFoam);')
-      .replace('#include <opaque_fragment>', 'diffuseColor.a = max(diffuseColor.a, .02 + .98*pow(1. - saturate(dot(normal, normalize(-vViewPosition))), 5.));\n#include <opaque_fragment>');
-  };
-  m.customProgramCacheKey = () => 'motor-tank';
-  m.needsUpdate = true;
+/** Materiale della vasca: il MeshStandardMaterial di village.js con onde, assorbimento, schiuma e Fresnel, in TSL. */
+function tankMaterial(src, U) {
+  const m = toNode(src), T = U.uT, nm = src.normalMap; m.transparent = true;
+  const gerst = (p, d, A, L, Q) => { const k = 6.2832 / L, f = dot3(vec2(...d), p).mul(k).sub(T.mul(Math.sqrt(9.81 * k))); return vec3(cos(f).mul(A).mul(d[0] * Q), sin(f).mul(A), cos(f).mul(A).mul(d[1] * Q)); };
+  const waves = Fn(([p]) => {
+    const a = U.uWind.mul(0.004).add(U.uJet.mul(0.003)).add(0.0022), o = gerst(p, [0.8, 0.6], a, 0.9, 0.6).add(gerst(p, [-0.4, 0.92], a.mul(0.7), 0.55, 0.5)).add(gerst(p, [0.97, -0.24], a.mul(0.5), 0.33, 0.4)).toVar();
+    const r = length(p.sub(U.uImp)), y = U.uJet.mul(0.016).mul(sin(r.mul(26).sub(T.mul(14)))).mul(exp(r.mul(-2.4))).toVar();
+    for (let i = 0; i < 4; i++) { const q = U.uRip.element(i), age = T.sub(q.z), d = length(p.sub(q.xy)).sub(age.mul(0.85)); y.addAssign(step(0, age).mul(q.w).mul(0.018).mul(sin(d.mul(32))).mul(exp(abs(d).mul(-10).sub(age.mul(1.3))))); }
+    return vec3(o.x, o.y.add(y), o.z);
+  }, { p: 'vec2', return: 'vec3' });
+  const wp0 = modelWorldMatrix.mul(vec4(positionGeometry, 1)).xz, e = U.uHalf.sub(abs(positionGeometry.xz)), m0 = smoothstep(0, 0.1, min(e.x, e.y)), h = 0.03;
+  m.positionNode = positionGeometry.add(waves(wp0).mul(m0));
+  const wn = varying(normalize(vec3(waves(wp0.add(vec2(h, 0))).y.sub(waves(wp0.sub(vec2(h, 0))).y).mul(m0).negate(), 2 * h, waves(wp0.add(vec2(0, h))).y.sub(waves(wp0.sub(vec2(0, h))).y).mul(m0).negate())));
+  // due normal map che scorrono incrociate, sopra la normale delle onde
+  const mapN = texture(nm).xyz.add(texture(nm, uv().mul(vec2(-1.37 * 1.2, 1.21 * 2)).add(T.mul(vec2(0.021, -0.034)))).xyz).sub(1).mul(0.35);
+  const n = transformNormalToView(normalize(wn.add(vec3(mapN.x, 0, mapN.y.negate())))).toVar('tankN');
+  m.normalNode = n;
+  const wp = positionWorld, Vw = normalize(cameraPosition.sub(wp)), absb = exp(U.uDepth.div(max(abs(Vw.y), 0.12)).mul(-2.4)).oneMinus();   // Beer-Lambert
+  const fn = texture(nm, wp.xz.mul(0.8).add(vec2(T.mul(0.13), T.mul(-0.07)))).r, r = length(wp.xz.sub(U.uImp));
+  const foam = clamp(U.uJet.mul(smoothstep(0.55, 0.04, r)).mul(smoothstep(0.62, 0.4, fn.sub(smoothstep(0.3, 0, r).mul(0.45)))).add(U.uBody.z.mul(smoothstep(0.34, 0.2, length(wp.xz.sub(U.uBody.xy)))).mul(step(0.56, fn))), 0, 1).toVar('tankFoam');
+  const fres = pow(clamp(dot3(n, normalize(positionView.negate())), 0, 1).oneMinus(), 5).mul(0.98).add(0.02);
+  m.colorNode = vec4(mix(mix(vec3(0.36, 0.52, 0.45), materialColor.rgb.mul(0.8), absb), vec3(0.93), foam), max(max(mix(0.42, 0.93, absb), foam), fres));
+  m.roughnessNode = mix(materialRoughness, 0.75, foam);
+  return m;
 }
 
 /** Materiale del getto: si allarga e trema cadendo, striature che scorrono; sotto uCut non c'è (lo ferma la testa). */
-function jetMaterial(m, U) {
-  m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT, uTop, uDrop; varying float vJy;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        float fall = clamp((uTop - position.y)/uDrop, 0., 1.); vJy = position.y;
-        transformed += normal*(.03*fall*fall + (.006 + .012*fall)*(sin(position.y*61. + uT*43.) + .7*sin(position.x*93. + position.z*71. - uT*57.)));`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uCut; varying float vJy;')
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        if (vJy < uCut) discard;
-        float st = texture2D(normalMap, vNormalMapUv*vec2(1., 3.)).r; diffuseColor.a *= .5 + .65*st; diffuseColor.rgb += .18*smoothstep(.6, .9, st);`);
-  };
-  m.customProgramCacheKey = () => 'motor-jet';
-  m.needsUpdate = true;
+function jetMaterial(src, J) {
+  const m = toNode(src), T = J.uT, y = positionGeometry.y, fall = clamp(J.uTop.sub(y).div(J.uDrop), 0, 1);
+  m.positionNode = positionGeometry.add(normalGeometry.mul(fall.mul(fall).mul(0.03).add(fall.mul(0.012).add(0.006).mul(sin(y.mul(61).add(T.mul(43))).add(sin(positionGeometry.x.mul(93).add(positionGeometry.z.mul(71)).sub(T.mul(57))).mul(0.7))))));
+  const vy = varying(y), st = texture(src.normalMap, uv().mul(src.normalMap.repeat).add(uniform(src.normalMap.offset)).mul(vec2(1, 3))).r;
+  m.colorNode = Fn(() => { If(vy.lessThan(J.uCut), () => { Discard(); }); return vec4(materialColor.rgb.add(smoothstep(0.6, 0.9, st).mul(0.18)), st.mul(0.65).add(0.5)); })();
+  return m;
 }
 
 /** Collega le onde, il getto e gli spruzzi agli oggetti creati da village.js. */
-export function makeMotor({ scene, camera, tank, jet, foam, pts }) {
+export function makeMotor({ scene, camera, tank, jet, pts }) {
   const imp = pts.at(-1), top = pts[0].y, ripples = Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -99, 0));
   tank.geometry.dispose(); tank.geometry = new THREE.PlaneGeometry(HALF.x * 2, HALF.y * 2, 64, 40).rotateX(-Math.PI / 2);
-  const U = { uT: sky.uTime, uWind: sky.uWind, uJet: { value: 0 }, uImp: { value: new THREE.Vector2(imp.x, imp.z) }, uHalf: { value: HALF }, uRip: { value: ripples }, uDepth: { value: 0.8 }, uBody: { value: new THREE.Vector3() } };
-  const J = { uT: sky.uTime, uTop: { value: top }, uDrop: { value: Math.max(0.15, top - imp.y) }, uCut: { value: -1e3 } };
-  tankMaterial(tank.material, U); jetMaterial(jet.material, J);
+  const U = { uT: sky.uTime, uWind: sky.uWind, uJet: uniform(0), uImp: uniform(new THREE.Vector2(imp.x, imp.z)), uHalf: uniform(HALF), uRip: uniformArray(ripples), uDepth: uniform(0.8), uBody: uniform(new THREE.Vector3()) };
+  const J = { uT: sky.uTime, uTop: uniform(top), uDrop: uniform(Math.max(0.15, top - imp.y)), uCut: uniform(-1e3) };
+  tank.material = tankMaterial(tank.material, U); jet.material = jetMaterial(jet.material, J);
   // Spruzzi: [0, JET) cadono dal getto, [JET, JET+BURST) sono gli schizzi delle mani.
-  const n = JET + BURST, pos = new Float32Array(n * 3).fill(-1e3);
-  Object.assign(foam.material, { map: dot(), size: 0.04, depthWrite: false, opacity: 0.85 });
-  foam.geometry.dispose(); foam.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const n = JET + BURST, foam = dots(n, { size: 0.04, opacity: 0.85, color: 0xffffff }); foam.visible = false; scene.add(foam);
   const drops = Array.from({ length: n }, (_, i) => ({ t: i < JET ? Math.random() : 1, p: new THREE.Vector3(), v: new THREE.Vector3() }));
   let burst = JET, ri = 0;
   const motor = {
@@ -102,7 +91,7 @@ export function makeMotor({ scene, camera, tank, jet, foam, pts }) {
       J.uCut.value = motor.cut?.y ?? -1e3;
       const near = camera.position.distanceTo(imp) < NEAR; foam.visible = near && (amp > 0.05 || drops.some((d, i) => i >= JET && d.t < 1));
       if (!foam.visible) return;
-      const P = foam.geometry.attributes.position, from = motor.cut ?? imp;
+      const P = foam.pos, from = motor.cut ?? imp;
       drops.forEach((d, i) => {
         if (i < JET) {
           d.t += dt * 2.2;
@@ -149,16 +138,15 @@ export function reach(upper, lower, hand, target, pole, w = 1) {
 /** Schiuma di sapone: bolle ancorate a braccia, collo e petto; quante dipende da `soap[k]` (0..1). */
 export const SPOTS = [['lowerarm_l', 'hand_l'], ['lowerarm_r', 'hand_r'], ['upperarm_l', 'lowerarm_l'], ['upperarm_r', 'lowerarm_r'], ['neck_01', 'head'], ['spine_03', 'neck_01']];
 export function makeLather(scene) {
-  const per = 26, n = SPOTS.length * per, pos = new Float32Array(n * 3), seed = Array.from({ length: n }, () => [Math.random(), new THREE.Vector3().randomDirection().multiplyScalar(0.045 + Math.random() * 0.03)]);
-  const pts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ color: 0xfbfbf7, size: 0.04, map: dot(), transparent: true, opacity: 0.95, depthWrite: false }));
-  pts.frustumCulled = false; pts.visible = false; scene.add(pts);
+  const per = 26, n = SPOTS.length * per, seed = Array.from({ length: n }, () => [Math.random(), new THREE.Vector3().randomDirection().multiplyScalar(0.045 + Math.random() * 0.03)]);
+  const pts = dots(n, { color: 0xfbfbf7, size: 0.04, opacity: 0.95 }); pts.visible = false; scene.add(pts);
   let bones = null;
   return {
     /** shortcut: gli scarti delle bolle sono nel mondo, non ruotano col braccio; bastano finché sono raggi di pochi cm. */
     update(player, soap) {
       pts.visible = soap.some(x => x > 0.01); if (!pts.visible) return;
       bones ??= SPOTS.map(([a, b]) => [player.bone(new RegExp(`^${a}$`)), player.bone(new RegExp(`^${b}$`))]);
-      const P = pts.geometry.attributes.position;
+      const P = pts.pos;
       for (let i = 0; i < n; i++) {
         const k = i / per | 0, [u, off] = seed[i], [a, b] = bones[k];
         if (!a || !b || (i % per) / per >= soap[k]) { P.setXYZ(i, 0, -1e3, 0); continue; }

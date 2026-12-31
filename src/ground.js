@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import { loadBitmap } from './assets.js';
 import { WORLD, POND, KHAAL, CANAL, spots, roads, fields, PLACES, houses, CROPS } from './layout.js';
 import { FIELD } from './farm.js';
+import { MeshStandardNodeMaterial } from 'three/webgpu';
+import { Discard, Fn, If, abs, attribute, int, screenCoordinate, uniformArray, varying, positionGeometry, cameraViewMatrix, clamp, cos, dFdx, dFdy, dot, float, length, max, mix, normalWorldGeometry, normalize, output, positionView, positionWorld, select, sin, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { sky } from './weather.js';
+import { h21, vnoise } from './tsl.js';
 import { splitGrid } from './meshlets.js';
 import { SETTLE, soilStamps, stampTill } from './soil.js';
 
@@ -61,11 +64,6 @@ async function textureArray(kind, srgb, size = 1024) {
   return t;
 }
 
-const NOISE = /* glsl */`
-float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
-float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
-  return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }`;
-
 export async function createGround(farm) {
   const [[a, b], diff, nor] = await Promise.all([paintMasks(), textureArray('diff', true), textureArray('nor', false)]);
   const canvasTex = g => { const t = new THREE.CanvasTexture(g.canvas); t.flipY = false; t.anisotropy = 4; return t; };
@@ -73,81 +71,69 @@ export async function createGround(farm) {
   fieldTex.magFilter = fieldTex.minFilter = THREE.LinearFilter; fieldTex.needsUpdate = true;
   const stamps = soilStamps(farm.cells), ageTex = new THREE.DataTexture(stamps.times, FIELD.w, FIELD.h, THREE.RedFormat, THREE.FloatType);   // R32F: ora dell'aratura per cella
   ageTex.needsUpdate = true;
-  const uniforms = {
-    tDiff: { value: diff }, tNor: { value: nor }, mA: { value: canvasTex(a) }, mB: { value: canvasTex(b) }, mF: { value: fieldTex }, mT: { value: ageTex },
-    uField: { value: new THREE.Vector4(FIELD.x, FIELD.z, FIELD.w, FIELD.h) },
-    uGreen: { value: 0 }, uDry: { value: 0 }, uWet: sky.uWet, uTime: sky.uTime,
-  };
-  const mat = new THREE.MeshStandardMaterial({ roughness: 1 });
-  mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, uniforms);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvW = (modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      precision highp sampler2DArray;
-      varying vec3 vW; uniform sampler2DArray tDiff,tNor; uniform sampler2D mA,mB,mF,mT; uniform vec4 uField; uniform float uGreen,uDry,uWet,uTime;
-      ${NOISE}
-      float clodH(vec2 p){ return vnoise(p*6.3)*.65 + vnoise(p*15.7+3.1)*.35; }
-      const float SC[7] = float[7](${LAYERS.map(l => (1 / l[1]).toFixed(4)).join(',')});`)
-      .replace('#include <map_fragment>', /* glsl */`
-      vec2 P = vW.xz; vec2 dx = dFdx(P), dy = dFdy(P);
-      float n1 = vnoise(P*.9), n2 = vnoise(P*.13), n3 = vnoise(P*3.7), n4 = vnoise(P*.021+7.);
-      vec2 mu = (P + (vec2(n1,n3)-.5)*.9)/${WORLD}. + .5;
-      bool inside = all(greaterThan(mu,vec2(0.))) && all(lessThan(mu,vec2(1.)));
-      vec3 A = inside ? texture(mA,mu).rgb : vec3(0.,0.,1.); vec3 B = inside ? texture(mB,mu).rgb : vec3(0.);
-      float w[7]; for(int i=0;i<7;i++) w[i]=0.;
-      float brk = smoothstep(.35,.6,A.g + (n3-.5)*.25), asp = smoothstep(.35,.6,B.r + (n3-.5)*.3);
-      float dirt = smoothstep(.2,.62,A.r + (n1-.5)*.35 + (n2-.5)*.2);
-      float soil = smoothstep(.4,.6,A.b);
-      float rest = 1.;
-      w[4]=asp; rest-=asp; w[2]=brk*rest; rest-=w[2]; w[1]=dirt*rest; rest-=w[1]; w[3]=soil*rest; rest-=w[3];
-      w[6]=rest*smoothstep(.45,.7,n2*.6+n1*.4+uDry*.12); w[0]=rest-w[6];
-      vec2 fu = (P-uField.xy)/uField.zw; float wet = B.g*.8, till=0., sown=0., fresh=0., cut=0., inF=0.;
-      if(all(greaterThan(fu,vec2(0.))) && all(lessThan(fu,vec2(1.)))) {
-        vec2 fj = (fu*uField.zw + (vec2(n1,n3)-.5)*.8)/uField.zw; vec4 F = texture(mF,fj);
-        till = smoothstep(.35,.65,F.r); sown = smoothstep(.35,.65,F.b); wet = smoothstep(.3,.7,F.g); cut = smoothstep(.35,.65,F.a); inF = 1.;
-        fresh = till*(1.-sown)*(1.-smoothstep(0.,${SETTLE}.,uTime - texture(mT,fj).r));   // zolle appena girate -> terra fine
-        for(int i=0;i<7;i++) w[i]=0.; w[5]=1.-till; w[3]=till;
-      }
-      vec3 alb = vec3(0.), nm = vec3(0.);
-      for(int i=0;i<7;i++) if(w[i]>.01){ float s=SC[i];
-        vec3 c = textureGrad(tDiff,vec3(P*s,float(i)),dx*s,dy*s).rgb;
-        float s2 = s*.27; vec3 c2 = textureGrad(tDiff,vec3(P.yx*s2+.37,float(i)),dx.yx*s2,dy.yx*s2).rgb;   // seconda scala: nasconde la ripetizione
-        c = mix(c,c2,i==2||i==4 ? .18 : .42);
-        if(i==4) c = vec3(dot(c,vec3(.33)))*vec3(1.35,1.3,1.22)*1.5;
-        if(i==0) c = mix(c*vec3(1.5,1.45,1.3), c*vec3(1.9,1.5,.95), clamp(uDry*.6+(n2-.5)*.6,0.,1.));
-        if(i==1) c *= .92; if(i==5) c *= vec3(1.45,1.22,.86); if(i==6) c *= vec3(.62,.56,.42);
-        alb += c*w[i];
-        nm += (textureGrad(tNor,vec3(P*s,float(i)),dx*s,dy*s).xyz*2.-1.)*w[i]; }
-      alb = mix(alb, alb*vec3(.55,.95,.35)*1.25, w[3]*uGreen*(1.-till));
-      // Stati della terra: dura/stoppie -> arata a zolle -> assestata e livellata (sohaga) -> file della seminatrice; bagnata = fango.
-      float fp = P.y*(sown>.5 ? 31.4 : 17.95); fp += (n1-.5)*1.6;            // solchi lungo x
-      float fade = 1.-smoothstep(12.,45.,length(vViewPosition)), rid = sin(fp)*.5+.5;   // rid: 1 cresta, 0 fondo del solco
-      float ra = till*(1.-sown*.6)*mix(.5,1.,fresh)*(1.-wet*.45);              // altezza dei solchi: si spianano assestandosi, seminando, bagnandosi
-      float ca = (fresh*1.1 + till*(1.-sown)*.3 + sown*.1)*fade, c0 = .5;      // zolle
-      if(ca>.01){ c0 = clodH(P); float e=.04; nm.x -= (clodH(P+vec2(e,0.))-c0)/e*ca*.05; nm.y += (clodH(P+vec2(0.,e))-c0)/e*ca*.05; }   // bump da gradiente del rumore
-      nm.y += cos(fp)*ra*.75*fade;
-      alb *= 1. - ra*.3*(1.-rid)*(.4+.6*fade) - ca*.3*(1.-c0);                // ombra nei solchi e tra le zolle
-      alb *= mix(1., .7, fresh*(1.-wet));                                      // terra appena girata: scura e umida, schiarisce asciugando
-      alb = mix(alb, alb*1.2+.02, till*(1.-fresh)*(1.-wet)*rid*.35);            // polvere sulle creste della terra lavorata
-      float hard = inF*(1.-till), ck = smoothstep(.05,0.,abs(vnoise(P*1.7)-.5)) + .6*smoothstep(.04,0.,abs(vnoise(P*4.3+9.)-.5));
-      alb *= (1.+hard*.08) * (1. - hard*(1.-wet*.7)*ck*.35*fade);              // crosta crepata della terra non lavorata
-      float stalk = smoothstep(.72,.95,sin(P.y*31.4+n1)*.5+.5)*smoothstep(.35,.6,vnoise(P*vec2(3.,9.)));
-      alb = mix(alb, vec3(.55,.46,.28)*(.75+.5*n3), cut*(.25+.45*stalk*fade));   // stoppie dopo la mietitura
-      alb *= .82 + .3*n2 + .14*(n4-.5);
-      wet = max(wet, uWet*(.55+.45*(w[1]+w[2]+w[3]+w[4]+w[5])));
-      alb = mix(alb, alb*vec3(.62,1.22,.5), (w[0]+w[6])*(1.-uDry)*.62*(.5+.5*n2));                    // prato vivo
-      alb *= 1. - .5*wet;
-      float puddle = wet*smoothstep(.42,.62,mix(n1*.45+n2*.55+wet*.13, n2*.6+(1.-rid)*ra*.7-.05, inF));   // nel khet: fango, l'acqua resta solo nei solchi (la lama d'acqua vera è la khala)
-      nm = mix(nm, vec3(0.,0.,1.), puddle*.94);
-      diffuseColor.rgb = alb; float shine = max(puddle, wet*w[4]*.55);`)
-      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = 1.-.9*shine;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.96,.55,wet), .07, puddle);')
-      .replace('#include <normal_fragment_maps>', `
-      nm = normalize(nm + vec3(0.,0.,1e-3)); vec3 wn = normalize(vec3(nm.x, nm.z*1.15, -nm.y));
-      vec3 gN = inverseTransformDirection(normal, viewMatrix);
-      normal = normalize((viewMatrix*vec4(normalize(wn + vec3(gN.x,0.,gN.z)*1.5),0.)).xyz);`);
-  };
+  const uniforms = { uGreen: uniform(0), uDry: uniform(0) }, { uGreen, uDry } = uniforms, uWet = sky.uWet, uTime = sky.uTime;
+  const uField = uniform(new THREE.Vector4(FIELD.x, FIELD.z, FIELD.w, FIELD.h)), clodH = p => vnoise(p.mul(6.3)).mul(0.65).add(vnoise(p.mul(15.7).add(3.1)).mul(0.35));
+  const mat = new MeshStandardNodeMaterial({ roughness: 1 });
+  // Tutto il suolo in un'unica funzione TSL: i risultati (albedo, normale, ruvidità, lucido) restano in variabili condivise.
+  const out = {};
+  const ground = Fn(() => {
+    const P = positionWorld.xz.toVar(), dx = dFdx(P).toVar(), dy = dFdy(P).toVar();
+    const n1 = vnoise(P.mul(0.9)).toVar(), n2 = vnoise(P.mul(0.13)).toVar(), n3 = vnoise(P.mul(3.7)).toVar(), n4 = vnoise(P.mul(0.021).add(7)).toVar();
+    const mu = P.add(vec2(n1, n3).sub(0.5).mul(0.9)).div(WORLD).add(0.5).toVar();
+    const inside = mu.x.greaterThan(0).and(mu.y.greaterThan(0)).and(mu.x.lessThan(1)).and(mu.y.lessThan(1));
+    const A = select(inside, texture(canvasTex(a), mu).rgb, vec3(0, 0, 1)).toVar(), B = select(inside, texture(canvasTex(b), mu).rgb, vec3(0)).toVar();
+    const brk = smoothstep(0.35, 0.6, A.g.add(n3.sub(0.5).mul(0.25))), asp = smoothstep(0.35, 0.6, B.r.add(n3.sub(0.5).mul(0.3)));
+    const dirt = smoothstep(0.2, 0.62, A.r.add(n1.sub(0.5).mul(0.35)).add(n2.sub(0.5).mul(0.2))), soilW = smoothstep(0.4, 0.6, A.b);
+    const w = Array.from({ length: 7 }, () => float(0).toVar()), rest = float(1).toVar();
+    w[4].assign(asp); rest.subAssign(asp); w[2].assign(brk.mul(rest)); rest.subAssign(w[2]); w[1].assign(dirt.mul(rest)); rest.subAssign(w[1]); w[3].assign(soilW.mul(rest)); rest.subAssign(w[3]);
+    w[6].assign(rest.mul(smoothstep(0.45, 0.7, n2.mul(0.6).add(n1.mul(0.4)).add(uDry.mul(0.12))))); w[0].assign(rest.sub(w[6]));
+    const fu = P.sub(uField.xy).div(uField.zw), wet = B.g.mul(0.8).toVar(), till = float(0).toVar(), sown = float(0).toVar(), fresh = float(0).toVar(), cut = float(0).toVar(), inF = float(0).toVar();
+    If(fu.x.greaterThan(0).and(fu.y.greaterThan(0)).and(fu.x.lessThan(1)).and(fu.y.lessThan(1)), () => {
+      const fj = fu.mul(uField.zw).add(vec2(n1, n3).sub(0.5).mul(0.8)).div(uField.zw).toVar(), F = texture(fieldTex, fj).toVar();
+      till.assign(smoothstep(0.35, 0.65, F.r)); sown.assign(smoothstep(0.35, 0.65, F.b)); wet.assign(smoothstep(0.3, 0.7, F.g)); cut.assign(smoothstep(0.35, 0.65, F.a)); inF.assign(1);
+      fresh.assign(till.mul(sown.oneMinus()).mul(smoothstep(0, SETTLE, uTime.sub(texture(ageTex, fj).r)).oneMinus()));   // zolle appena girate -> terra fine
+      for (let i = 0; i < 7; i++) w[i].assign(0); w[5].assign(till.oneMinus()); w[3].assign(till);
+    });
+    const alb = vec3(0).toVar(), nm = vec3(0).toVar();
+    LAYERS.forEach(([, size], i) => If(w[i].greaterThan(0.01), () => {
+      const sc = 1 / size, s2 = sc * 0.27;
+      let c = texture(diff, P.mul(sc)).depth(i).grad(dx.mul(sc), dy.mul(sc)).rgb;
+      const c2 = texture(diff, P.yx.mul(s2).add(0.37)).depth(i).grad(dx.yx.mul(s2), dy.yx.mul(s2)).rgb;   // seconda scala: nasconde la ripetizione
+      c = mix(c, c2, i === 2 || i === 4 ? 0.18 : 0.42);
+      if (i === 4) c = vec3(dot(c, vec3(0.33))).mul(vec3(1.35, 1.3, 1.22)).mul(1.5);
+      if (i === 0) c = mix(c.mul(vec3(1.5, 1.45, 1.3)), c.mul(vec3(1.9, 1.5, 0.95)), clamp(uDry.mul(0.6).add(n2.sub(0.5).mul(0.6)), 0, 1));
+      if (i === 1) c = c.mul(0.92); if (i === 5) c = c.mul(vec3(1.45, 1.22, 0.86)); if (i === 6) c = c.mul(vec3(0.62, 0.56, 0.42));
+      alb.addAssign(c.mul(w[i]));
+      nm.addAssign(texture(nor, P.mul(sc)).depth(i).grad(dx.mul(sc), dy.mul(sc)).xyz.mul(2).sub(1).mul(w[i]));
+    }));
+    alb.assign(mix(alb, alb.mul(vec3(0.55, 0.95, 0.35)).mul(1.25), w[3].mul(uGreen).mul(till.oneMinus())));
+    // Stati della terra: dura/stoppie -> arata a zolle -> assestata e livellata (sohaga) -> file della seminatrice; bagnata = fango.
+    const fp = P.y.mul(select(sown.greaterThan(0.5), 31.4, 17.95)).add(n1.sub(0.5).mul(1.6)).toVar();            // solchi lungo x
+    const fade = smoothstep(12, 45, length(positionView)).oneMinus().toVar(), rid = sin(fp).mul(0.5).add(0.5).toVar();   // rid: 1 cresta, 0 fondo del solco
+    const ra = till.mul(sown.mul(-0.6).add(1)).mul(mix(0.5, 1, fresh)).mul(wet.mul(-0.45).add(1)).toVar();   // altezza dei solchi
+    const ca = fresh.mul(1.1).add(till.mul(sown.oneMinus()).mul(0.3)).add(sown.mul(0.1)).mul(fade).toVar(), c0 = float(0.5).toVar();   // zolle
+    If(ca.greaterThan(0.01), () => { c0.assign(clodH(P)); const e = 0.04; nm.x.subAssign(clodH(P.add(vec2(e, 0))).sub(c0).div(e).mul(ca).mul(0.05)); nm.y.addAssign(clodH(P.add(vec2(0, e))).sub(c0).div(e).mul(ca).mul(0.05)); });
+    nm.y.addAssign(cos(fp).mul(ra).mul(0.75).mul(fade));
+    alb.mulAssign(float(1).sub(ra.mul(0.3).mul(rid.oneMinus()).mul(fade.mul(0.6).add(0.4))).sub(ca.mul(0.3).mul(c0.oneMinus())));   // ombra nei solchi e tra le zolle
+    alb.mulAssign(mix(1, 0.7, fresh.mul(wet.oneMinus())));                                       // terra appena girata: scura e umida
+    alb.assign(mix(alb, alb.mul(1.2).add(0.02), till.mul(fresh.oneMinus()).mul(wet.oneMinus()).mul(rid).mul(0.35)));   // polvere sulle creste
+    const hard = inF.mul(till.oneMinus()), ck = smoothstep(0.05, 0, abs(vnoise(P.mul(1.7)).sub(0.5))).add(smoothstep(0.04, 0, abs(vnoise(P.mul(4.3).add(9)).sub(0.5))).mul(0.6));
+    alb.mulAssign(hard.mul(0.08).add(1).mul(float(1).sub(hard.mul(wet.mul(-0.7).add(1)).mul(ck).mul(0.35).mul(fade))));   // crosta crepata della terra non lavorata
+    const stalk = smoothstep(0.72, 0.95, sin(P.y.mul(31.4).add(n1)).mul(0.5).add(0.5)).mul(smoothstep(0.35, 0.6, vnoise(P.mul(vec2(3, 9)))));
+    alb.assign(mix(alb, vec3(0.55, 0.46, 0.28).mul(n3.mul(0.5).add(0.75)), cut.mul(stalk.mul(0.45).mul(fade).add(0.25))));   // stoppie dopo la mietitura
+    alb.mulAssign(n2.mul(0.3).add(0.82).add(n4.sub(0.5).mul(0.14)));
+    wet.assign(max(wet, uWet.mul(w[1].add(w[2]).add(w[3]).add(w[4]).add(w[5]).mul(0.45).add(0.55))));
+    alb.assign(mix(alb, alb.mul(vec3(0.62, 1.22, 0.5)), w[0].add(w[6]).mul(uDry.oneMinus()).mul(0.62).mul(n2.mul(0.5).add(0.5))));   // prato vivo
+    alb.mulAssign(wet.mul(-0.5).add(1));
+    const puddle = wet.mul(smoothstep(0.42, 0.62, mix(n1.mul(0.45).add(n2.mul(0.55)).add(wet.mul(0.13)), n2.mul(0.6).add(rid.oneMinus().mul(ra).mul(0.7)).sub(0.05), inF))).toVar();   // nel khet l'acqua resta nei solchi
+    nm.assign(mix(nm, vec3(0, 0, 1), puddle.mul(0.94)));
+    nm.assign(normalize(nm.add(vec3(0, 0, 1e-3)))); const wn = normalize(vec3(nm.x, nm.z.mul(1.15), nm.y.negate())), gN = normalWorldGeometry;
+    out.normal.assign(cameraViewMatrix.mul(vec4(normalize(wn.add(vec3(gN.x, 0, gN.z).mul(1.5))), 0)).xyz.normalize());
+    out.rough.assign(mix(mix(0.96, 0.55, wet), 0.07, puddle)); out.shine.assign(max(puddle, wet.mul(w[4]).mul(0.55)));
+    return vec4(alb, 1);
+  });
+  out.normal = vec3(0, 0, 1).toVar('gNormal'); out.rough = float(1).toVar('gRough'); out.shine = float(0).toVar('gShine');
+  mat.colorNode = ground(); mat.normalNode = out.normal; mat.roughnessNode = out.rough; mat.outputNode = vec4(output.rgb, out.shine.mul(-0.9).add(1));
   // Zona vicina con vertici fitti (stagno, canaletta), più una cornice piatta fino all'orizzonte.
   const geo = new THREE.PlaneGeometry(WORLD, WORLD, 400, 400).rotateX(-Math.PI / 2);
   const p = geo.attributes.position;
@@ -180,21 +166,18 @@ export async function createGround(farm) {
 
 /* Chioma dei campi lontani: una lastra all'altezza delle spighe che appare dove finiscono le piante vere. */
 export function createCanopy() {
-  const u = { uCol: { value: Array.from({ length: 8 }, () => new THREE.Color()) }, uH: { value: new Float32Array(8) } };
-  const mat = new THREE.MeshStandardMaterial({ roughness: 1 });
-  mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float crop; uniform float uH[8]; varying float vC; varying vec3 vW; varying float vT;')
-      .replace('#include <begin_vertex>', 'vC=crop; vT=position.y; vec3 transformed=vec3(position.x, position.y*uH[int(crop+.5)], position.z); vW=transformed;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vC; varying vec3 vW; varying float vT; uniform vec3 uCol[8]; uniform float uH[8]; ${NOISE}`)
-      .replace('#include <map_fragment>', /* glsl */`
-      int ci=int(vC+.5); if(uH[ci]<.12) discard;
-      float d=length(vViewPosition); if(d < 24. + 34.*h21(gl_FragCoord.xy*.37)) discard;
-      vec2 q=vW.xz; float nn=vnoise(q*vec2(1.1,5.))*.5+vnoise(q*vec2(6.,9.))*.3+vnoise(q*.09)*.45;
-      if(vT<.999){ float e=(q.x+q.y); float st=vnoise(vec2(e*13.,vT*3.)); nn=st*.7+vnoise(vec2(e*31.,vT*7.))*.5; if(vT>.72+.4*vnoise(vec2(e*17.,3.))) discard; }
-      diffuseColor.rgb=uCol[ci]*(.55+.72*nn)*mix(.4,1.,vT);`)
-      .replace('#include <normal_fragment_maps>', `float nd=vnoise(q*7.)-.5, ne=vnoise(q*7.+31.)-.5; normal=normalize((viewMatrix*vec4(normalize(vec3(nd*1.3,1.,ne*1.3)),0.)).xyz);`);
-  };
+  const cols = Array.from({ length: 8 }, () => new THREE.Color()), hs = new Array(8).fill(0), uCol = uniformArray(cols, 'color'), uH = uniformArray(hs, 'float');
+  const mat = new MeshStandardNodeMaterial({ roughness: 1 }), cropA = attribute('crop', 'float');
+  mat.positionNode = vec3(positionGeometry.x, positionGeometry.y.mul(uH.element(int(cropA.add(0.5)))), positionGeometry.z);
+  const vC = varying(cropA), vT = varying(positionGeometry.y), q = positionWorld.xz;
+  mat.colorNode = Fn(() => {
+    const ci = int(vC.add(0.5)); If(uH.element(ci).lessThan(0.12), () => { Discard(); });
+    If(length(positionView).lessThan(h21(screenCoordinate.xy.mul(0.37)).mul(34).add(24)), () => { Discard(); });
+    const nn = vnoise(q.mul(vec2(1.1, 5))).mul(0.5).add(vnoise(q.mul(vec2(6, 9))).mul(0.3)).add(vnoise(q.mul(0.09)).mul(0.45)).toVar();
+    If(vT.lessThan(0.999), () => { const e = q.x.add(q.y); nn.assign(vnoise(vec2(e.mul(13), vT.mul(3))).mul(0.7).add(vnoise(vec2(e.mul(31), vT.mul(7))).mul(0.5))); If(vT.greaterThan(vnoise(vec2(e.mul(17), 3)).mul(0.4).add(0.72)), () => { Discard(); }); });
+    return uCol.element(ci).mul(nn.mul(0.72).add(0.55)).mul(mix(0.4, 1, vT));
+  })();
+  mat.normalNode = cameraViewMatrix.mul(vec4(normalize(vec3(vnoise(q.mul(7)).sub(0.5).mul(1.3), 1, vnoise(q.mul(7).add(31)).sub(0.5).mul(1.3))), 0)).xyz;
   const pos = [], nor = [], crop = [], idx = [];
   const all = [...fields];
   // Campi oltre il mondo esplorabile, fino alla foschia.
@@ -213,5 +196,5 @@ export function createCanopy() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('crop', new THREE.Float32BufferAttribute(crop, 1)); g.setIndex(idx);
   mat.side = THREE.DoubleSide;
   const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.frustumCulled = false;
-  return { mesh, set(cols, heights) { cols.forEach((c, i) => u.uCol.value[i].set(c)); u.uH.value.set(heights); }, recrop(f) { const i = fields.indexOf(f) * 8; for (let k = 0; k < 8; k++) g.attributes.crop.setX(i + k, f.crop); g.attributes.crop.needsUpdate = true; } };
+  return { mesh, set(c, heights) { c.forEach((x, i) => cols[i].set(x)); heights.forEach((h, i) => { hs[i] = h; }); }, recrop(f) { const i = fields.indexOf(f) * 8; for (let k = 0; k < 8; k++) g.attributes.crop.setX(i + k, f.crop); g.attributes.crop.needsUpdate = true; } };
 }

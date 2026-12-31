@@ -1,39 +1,30 @@
 import * as THREE from 'three';
 import { meshesOf, has } from './assets.js';
+import { attribute, cameraViewMatrix, cos, dFdx, dFdy, dot, log2, materialColor, materialOpacity, materialRoughness, max, mix, normalViewGeometry, normalize, positionGeometry, positionLocal, select, sin, texture, textureSize, uv, vec3, vec4 } from 'three/tsl';
 import { sky } from './weather.js';
+import { toNode } from './tsl.js';
 import { fieldAt, trees, farTrees, CROPS } from './layout.js';
 import { FIELD } from './farm.js';
 import { cluster, pickLod, frustumOf, inView, thinCards } from './meshlets.js';
 
-/** Aggiunge il vento: il peso sta in uv1.x (0 = fermo, 1 = punta). */
+/** Aggiunge il vento: il peso sta in uv1.x (0 = fermo, 1 = punta). Nodi TSL sul materiale della pianta.
+    shortcut: la fase del vento usa la posizione del vertice nel mondo (dopo l'istanza) invece dell'origine dell'istanza;
+    sulla chioma dà un'oscillazione appena meno rigida, va bene finché le piante sono di pochi metri. */
 export function windy(material, amount, flat = false) {
-  const m = material.clone();
-  m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uTime: sky.uTime, uWind: sky.uWind, uLodge: sky.uLodge, uWet: sky.uWet });
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime,uWind,uLodge;\n#ifndef USE_UV1\nattribute vec2 uv1;\n#endif`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-      #ifdef USE_INSTANCING
-        vec3 ip = instanceMatrix[3].xyz;
-      #else
-        vec3 ip = modelMatrix[3].xyz;
-      #endif
-      float g = sin(uTime*1.1 + ip.x*.13 + ip.z*.09)*.6 + sin(uTime*2.7 + ip.x*.7 + ip.z*.5 + position.y)*.4;
-      float gust = .25 + uWind*(.75 + .55*sin(uTime*.6 - ip.x*.05 - ip.z*.03));          // raffiche che attraversano i campi
-      ${flat ? 'float bend = uLodge*uv1.x*(.5+.5*sin(ip.x*.31+ip.z*.17)); transformed.x += bend*.55; transformed.y *= 1.-bend*.55;' : ''}
-      g = (g + .35*uWind)*gust; transformed.x += g*uv1.x*${amount.toFixed(3)}; transformed.z += cos(uTime*1.9 + ip.z*.3 + position.x)*gust*uv1.x*${(amount * 0.5).toFixed(3)};`);
-    // uv1.y = occlusione cotta nella chioma; l'alpha si rinforza con la distanza, altrimenti le foglie sottili spariscono.
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vOcc;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOcc = uv1.y > .01 ? uv1.y : 1.;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOcc;')
-      .replace('#include <alphatest_fragment>', '{vec2 t=vMapUv*vec2(textureSize(map,0)),a=dFdx(t),b=dFdy(t);diffuseColor.a*=1.+.6*max(0.,.5*log2(max(dot(a,a),dot(b,b))));}\n#include <alphatest_fragment>')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90=mix(.1,.6,uWet); material.specularColor*=.4;')
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=vOcc; reflectedLight.directDiffuse*=mix(1.,vOcc,.5);');
-    if (flat) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(mix(objectNormal, vec3(0.,1.,0.), .8));');
-    // Bagnato: più scuro e lucido.
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWet;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\ndiffuseColor.rgb *= 1.-.22*uWet; roughnessFactor = mix(roughnessFactor, .38, uWet*.8);');
-    // Foglie a due facce: niente inversione della normale sul retro, altrimenti metà pianta diventa nera.
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
-  };
-  m.customProgramCacheKey = () => 'wind' + amount + flat;
+  const m = material.isNodeMaterial ? material.clone() : toNode(material), T = sky.uTime, W = sky.uWind, w1 = attribute('uv1', 'vec2'), p = positionLocal, rest = positionGeometry;
+  const gust = W.mul(sin(T.mul(0.6).sub(p.x.mul(0.05)).sub(p.z.mul(0.03))).mul(0.55).add(0.75)).add(0.25);   // raffiche che attraversano i campi
+  const g = sin(T.mul(1.1).add(p.x.mul(0.13)).add(p.z.mul(0.09))).mul(0.6).add(sin(T.mul(2.7).add(p.x.mul(0.7)).add(p.z.mul(0.5)).add(rest.y)).mul(0.4)).add(W.mul(0.35)).mul(gust);
+  let x = p.x.add(g.mul(w1.x).mul(amount)), y = p.y;
+  if (flat) { const bend = sky.uLodge.mul(w1.x).mul(sin(p.x.mul(0.31).add(p.z.mul(0.17))).mul(0.5).add(0.5)); x = x.add(bend.mul(0.55)); y = y.mul(bend.mul(-0.55).add(1)); }
+  m.positionNode = vec3(x, y, p.z.add(cos(T.mul(1.9).add(p.z.mul(0.3)).add(rest.x)).mul(gust).mul(w1.x).mul(amount * 0.5)));
+  // uv1.y = occlusione cotta nella chioma: piena sulla luce indiretta, metà su quella diretta. Bagnato: più scuro e lucido.
+  const occ = select(w1.y.greaterThan(0.01), w1.y, 1), half = mix(1, occ, 0.5);
+  m.colorNode = materialColor.mul(vec4(vec3(half.mul(sky.uWet.mul(-0.22).add(1))), 1)); m.aoNode = occ.div(half);
+  m.roughnessNode = mix(materialRoughness, 0.38, sky.uWet.mul(0.8));
+  // L'alpha si rinforza con la distanza, altrimenti le foglie sottili spariscono.
+  if (m.map) { const t = uv().mul(textureSize(texture(m.map), 0)), a = dFdx(t), b = dFdy(t); m.opacityNode = materialOpacity.mul(max(0, log2(max(dot(a, a), dot(b, b))).mul(0.5)).mul(0.6).add(1)); }
+  // Foglie a due facce: niente inversione della normale sul retro, altrimenti metà pianta diventa nera.
+  m.normalNode = flat ? normalize(mix(normalViewGeometry, cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz, 0.8)) : normalViewGeometry;
   return m;
 }
 

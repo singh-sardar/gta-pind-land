@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { Fn, If, clamp, dot, length, materialColor, materialRoughness, max, min, mix, normalize, positionGeometry, positionLocal, select, sin, smoothstep, uniform, uniformArray, varying, vec3, vec4 } from 'three/tsl';
 import { sky } from './weather.js';
+import { toNode } from './tsl.js';
 
 /*  Vestiti liberi: moto secondario sulla GPU. Ogni personaggio vicino ha un orlo-pendolo (molla-smorzatore sulla CPU)
     spinto dall'inerzia del corpo e dalla resistenza dell'aria (vento meno velocità); il vertex shader sposta i vertici
@@ -27,14 +29,23 @@ const KINDS = [[/^(cloth_chunni|cloth_phulkari)/, 'shawl', 1.4], [/^cloth_chadra
 /** Cotone degli abitanti: il materiale foto perde il nome del capo, lo riconosciamo dalla forma a riposo. */
 export function cottonKind(minY, maxY, hip, neck) { return maxY < hip + 0.1 || minY > hip - 0.05 ? null : maxY > neck + 0.05 ? ['', 'shawl', 1.4] : ['', 'hem', 1]; }
 const SEGS = [['thigh_l', 'calf_l', 0.085], ['calf_l', 'foot_l', 0.05], ['thigh_r', 'calf_r', 0.085], ['calf_r', 'foot_r', 0.05], ['pelvis', 'spine_03', 0.11]];
-const GLSL_HEAD = `uniform vec3 uSway, uFlut, uLoose, uCap[10]; uniform float uClT;
-const float CR[5] = float[5](${SEGS.map(s => s[2].toFixed(3)).join(',')});
-vec3 clothPush(vec3 p, vec3 rest) { for (int i = 0; i < 5; i++) { vec3 a = uCap[i*2], ab = uCap[i*2+1] - a; vec3 c = a + ab*clamp(dot(p - a, ab)/max(dot(ab, ab), 1e-6), 0., 1.);
-  if (length(p - c) < CR[i]) { vec3 o = rest - c; o -= ab*dot(o, ab)/max(dot(ab, ab), 1e-6); p = c + (length(o) > 1e-4 ? normalize(o) : vec3(0., 0., 1.))*CR[i]; } } return p; }`;
-const GLSL_BODY = `{ float t = clamp((uLoose.x - position.y)/uLoose.y, 0., 1.); if (t > 0.) {
-  float w = t*t*uLoose.z, f = sin(uClT*7.3 + position.y*21. + position.x*13.)*.6 + sin(uClT*12.1 + position.x*29. - position.z*17. + position.y*9.)*.4;
-  vec3 d = vec3(uSway.x + uFlut.x*f, 0., uSway.z + uFlut.z*f)*w; d.y = dot(d.xz, d.xz)*1.5;   // l'orlo che oscilla si alza: lunghezza costante
-  transformed = mix(transformed + d, clothPush(transformed + d, transformed), smoothstep(0., .2, t)); } }`;
+/** Spostamento dopo lo skinning (positionNode): sway + sventolio sotto `top`, poi fuori dalle capsule delle gambe e del busto. */
+function clothNode(U, loose) {
+  return Fn(() => {
+    const p = positionLocal, rest = positionGeometry, T = sky.uTime, out = vec3(p).toVar(), t = clamp(loose.x.sub(rest.y).div(loose.y), 0, 1);
+    If(t.greaterThan(0), () => {
+      const w = t.mul(t).mul(loose.z), f = sin(T.mul(7.3).add(rest.y.mul(21)).add(rest.x.mul(13))).mul(0.6).add(sin(T.mul(12.1).add(rest.x.mul(29)).sub(rest.z.mul(17)).add(rest.y.mul(9))).mul(0.4));
+      const dx = U.uSway.x.add(U.uFlut.x.mul(f)).mul(w), dz = U.uSway.z.add(U.uFlut.z.mul(f)).mul(w);
+      const moved = p.add(vec3(dx, dx.mul(dx).add(dz.mul(dz)).mul(1.5), dz)).toVar(), q = vec3(moved).toVar();   // l'orlo che oscilla si alza: lunghezza costante
+      SEGS.forEach(([, , r], i) => {
+        const a = U.uCap.element(i * 2), ab = U.uCap.element(i * 2 + 1).sub(a).toVar(), l2 = max(dot(ab, ab), 1e-6), c = a.add(ab.mul(clamp(dot(q.sub(a), ab).div(l2), 0, 1))).toVar();
+        If(length(q.sub(c)).lessThan(r), () => { const o = p.sub(c).toVar(); o.subAssign(ab.mul(dot(o, ab).div(l2))); q.assign(c.add(select(length(o).greaterThan(1e-4), normalize(o), vec3(0, 0, 1)).mul(r))); });
+      });
+      out.assign(mix(moved, q, smoothstep(0, 0.2, t)));
+    });
+    return out;
+  })();
+}
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), A = new THREE.Vector3();
 
@@ -49,15 +60,13 @@ function loosen(actor) {
   const bindY = n => { const i = skel.bones.findIndex(b => b.name === n); return i < 0 ? null : M.copy(skel.boneInverses[i]).invert().elements[13]; };
   const hip = bindY('pelvis'), neck = bindY('neck_01'), bones = SEGS.flatMap(s => s.slice(0, 2)).map(n => skel.bones.find(b => b.name === n));
   if (hip == null || neck == null || bones.some(b => !b)) return false;
-  const U = { uSway: { value: new THREE.Vector3() }, uFlut: { value: new THREE.Vector3() }, uCap: { value: bones.map(() => new THREE.Vector3()) }, uClT: sky.uTime };
-  const capsules = mesh => { M.copy(mesh.matrixWorld).invert(); bones.forEach((b, i) => U.uCap.value[i].setFromMatrixPosition(b.matrixWorld).applyMatrix4(M)); };
+  const caps = bones.map(() => new THREE.Vector3()), U = { uSway: uniform(new THREE.Vector3()), uFlut: uniform(new THREE.Vector3()), uCap: uniformArray(caps) };
+  const capsules = mesh => { M.copy(mesh.matrixWorld).invert(); bones.forEach((b, i) => caps[i].setFromMatrixPosition(b.matrixWorld).applyMatrix4(M)); };
   let n = 0;
   for (const o of meshes) {
     const k = !(hasKadhai.length && /^zari/.test(o.material.name)) && (KINDS.find(([re]) => re.test(o.material.name)) ?? (o.material.name === 'tex_cotton_jersey' && cottonY(o.geometry, hip, neck))); if (!k) continue;
-    const top = k[1] === 'shawl' ? neck - 0.12 : hip + 0.02, loose = { value: new THREE.Vector3(top, k[1] === 'shawl' ? top - hip : hip * 0.5, k[2]) };
-    const m = o.material.clone(), prev = o.material.onBeforeCompile, key = o.material.customProgramCacheKey();   // clone() non copia l'hook: lo ricomponiamo
-    m.onBeforeCompile = (s, r) => { prev.call(m, s, r); Object.assign(s.uniforms, U, { uLoose: loose }); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${GLSL_HEAD}`).replace('#include <skinning_vertex>', `#include <skinning_vertex>\n${GLSL_BODY}`); };
-    m.customProgramCacheKey = () => key + '|cloth';
+    const top = k[1] === 'shawl' ? neck - 0.12 : hip + 0.02, loose = uniform(new THREE.Vector3(top, k[1] === 'shawl' ? top - hip : hip * 0.5, k[2]));
+    const m = toNode(o.material).clone(); m.positionNode = clothNode(U, loose);   // clone(): i nodi di colore/bagnato restano, la posizione è di questo personaggio
     o.material = m; o.onBeforeRender = () => capsules(o); n++;
   }
   return n > 0 && { U, s: { x: 0, z: 0, vx: 0, vz: 0 }, last: actor.root.position.clone(), vel: new THREE.Vector3() };
@@ -90,21 +99,16 @@ export function dry(w, dt, sun = 1, wind = 0.3, rain = 0) {
 /** Applica la bagnatura ai materiali propri del personaggio: lo = sotto la linea dell'acqua, hi = sopra, line = altezza
     dell'acqua rispetto al bacino (1 = al bacino). Gli hook si montano una volta per materiale, poi basta il uniform. */
 export function wetCloth(actor, lo, hi, line = 0.64) {
-  const W = actor.wetU ??= { value: new THREE.Vector2() }; W.value.set(lo, hi);
+  const W = actor.wetU ??= uniform(new THREE.Vector2()); W.value.set(lo, hi);
   if (lo + hi <= 0) return;   // la visita costa poco (decine di nodi) e prende anche i vestiti appena cambiati
   actor.root.traverse(o => {
-    if (!o.isMesh || o.material?.userData?.wet || !o.material?.isMeshStandardMaterial) return;
+    if (!o.isMesh || o.material?.userData?.wet || !(o.material?.isMeshStandardMaterial || o.material?.isMeshStandardNodeMaterial)) return;
     const k = WET_DARK.find(([re]) => re.test(o.material.name)); if (!k) return;
     let split = -1e3; const sk = o.skeleton, i = sk?.bones.findIndex(b => b.name === 'pelvis') ?? -1;
     if (i >= 0) split = M.copy(sk.boneInverses[i]).invert().elements[13] * line;   // fuori dallo scheletro (dastar): sempre "sopra"
-    const m = o.material, prev = m.onBeforeCompile, key = m.customProgramCacheKey(), sp = { value: split };
-    m.onBeforeCompile = (s, r) => {
-      prev.call(m, s, r); Object.assign(s.uniforms, { uWet: W, uWetSplit: sp });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWetY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWetY = position.y;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uWet; uniform float uWetSplit; varying float vWetY; float wetK;')
-        .replace('#include <color_fragment>', `#include <color_fragment>\nwetK = mix(uWet.x, uWet.y, smoothstep(uWetSplit - .03, uWetSplit + .03, vWetY)); diffuseColor.rgb *= 1. - ${k[1].toFixed(2)}*wetK;`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, min(roughnessFactor, .3), wetK);');
-    };
-    m.customProgramCacheKey = () => key + '|wet'; m.userData.wet = true; m.needsUpdate = true;
+    const m = o.material = toNode(o.material), wetK = mix(W.x, W.y, smoothstep(split - 0.03, split + 0.03, varying(positionGeometry.y))), rough = m.roughnessNode ?? materialRoughness;
+    m.colorNode = (m.colorNode ?? materialColor).mul(vec4(vec3(wetK.mul(-k[1]).add(1)), 1));
+    m.roughnessNode = mix(rough, min(rough, 0.3), wetK);
+    m.userData.wet = true; m.needsUpdate = true;
   });
 }

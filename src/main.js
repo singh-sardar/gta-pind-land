@@ -3,6 +3,10 @@ import * as THREE from 'three';
 import { manager, loadModels, loadSky, spawn, has } from './assets.js';
 import { createGround, createCanopy } from './ground.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
+import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
+import { MeshBasicNodeMaterial, WebGPURenderer } from 'three/webgpu';
+import { Fn, If, clamp, float, floor, max, min, mix, normalize, positionLocal, pow, smoothstep, step, uniform, vec3, vec4 } from 'three/tsl';
+import { h21, vnoise } from './tsl.js';
 import { CropScatter, Forest } from './vegetation.js';
 import { Post } from './post.js';
 import { Weather, KINDS, sky } from './weather.js';
@@ -63,35 +67,42 @@ const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch
 const saved = load();
 const save = { step: 0, season: 0, money: 12500, style: 'parna', color: '#c8431b', clean: 0, outfit: null, cloth: null, cells: null, front: 0, health: 1, house: 0, land: {}, trust: 0, clock: 6.6, day: 1, ...saved };
 
-const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' });
+const renderer = new WebGPURenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance', forceWebGL: location.search.includes('webgl') });   // WebGPU, o WebGL 2 dove manca (?webgl per provarlo)
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = true;   // il tono lo decide la post-produzione
+renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = true;   // tono e gamma li decide la post-produzione
+await renderer.init();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, 0.12, 2400);
 scene.fog = new THREE.FogExp2(0xffffff, 0.003);
 camera.layers.enable(1);
+SunLight.registerNode(SunLightNode);
 const sun = new SunLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.06; sun.shadow.radius = 1.6; sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 135; scene.add(sun);   // ombre a cascata
 const post = new Post(renderer, scene, camera, sun);
 
 // Cupola: foschia all'orizzonte e nuvole procedurali che coprono il cielo quando il tempo cambia.
-const haze = new THREE.Mesh(new THREE.SphereGeometry(1900, 48, 24), new THREE.ShaderMaterial({
-  side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, uniforms: { c: { value: scene.fog.color }, top: { value: 0.16 }, cloud: { value: 0 }, dark: { value: 1 }, flash: { value: 0 }, dusk: { value: 0 }, uTime: sky.uTime },
-  vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader: /* glsl */`uniform vec3 c; uniform float top,cloud,dark,flash,dusk,uTime; varying vec3 d;
-    float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); } float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
-    float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*vn(p); p=p*2.03+17.; a*=.5; } return s; }
-    void main(){ vec3 n=normalize(d); float h=max(n.y,0.); vec3 col=c; float a=.97*pow(1.-clamp(h/top,0.,1.),2.2);
-      vec3 night=mix(vec3(.30,.13,.07),vec3(.012,.02,.055),smoothstep(0.,.45,h)); float star=step(.9985,h2(floor(n.xz/(h+.2)*260.)))*smoothstep(.15,.5,h);
-      float na=dusk*.985; col=mix(col,night+star*.8,na*(1.-a*.4)); a=max(a,na);
-      if(cloud>.02 && h>.0){ vec2 p=n.xz/(h+.14)*1.25+uTime*.006; float f=fbm(p+fbm(p*1.7)*.6), m=smoothstep(.72-cloud*.62,.98-cloud*.5,f); vec3 cc=c*mix(1.12,.55,smoothstep(.35,.85,fbm(p*1.3+3.)))*mix(1.,.62,(1.-dark))*(1.-.93*dusk); cc+=flash*vec3(.9,1.,1.3)*(.4+m); float ca=m*min(1.,cloud*1.6)*smoothstep(0.,.1,h); col=mix(col,cc,ca); a=max(a,ca); }
-      gl_FragColor=vec4(col,a); }`,
-})); haze.frustumCulled = false; haze.renderOrder = -1; scene.add(haze);
+const HZ = { top: uniform(0.16), cloud: uniform(0), dark: uniform(1), flash: uniform(0), dusk: uniform(0) };
+const haze = new THREE.Mesh(new THREE.SphereGeometry(1900, 48, 24), (() => {
+  const m = new MeshBasicNodeMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false });
+  const fbm = Fn(([q]) => { const p = q.toVar(), a = float(0.5).toVar(), s = float(0).toVar(); for (let i = 0; i < 5; i++) { s.addAssign(a.mul(vnoise(p))); p.assign(p.mul(2.03).add(17)); a.mulAssign(0.5); } return s; }, { q: 'vec2', return: 'float' });
+  const out = Fn(() => {
+    const c = uniform(scene.fog.color), n = normalize(positionLocal), h = max(n.y, 0).toVar(), col = vec3(c).toVar(), a = pow(clamp(h.div(HZ.top), 0, 1).oneMinus(), 2.2).mul(0.97).toVar();
+    const night = mix(vec3(0.30, 0.13, 0.07), vec3(0.012, 0.02, 0.055), smoothstep(0, 0.45, h)), star = step(0.9985, h21(floor(n.xz.div(h.add(0.2)).mul(260)))).mul(smoothstep(0.15, 0.5, h));
+    const na = HZ.dusk.mul(0.985); col.assign(mix(col, night.add(star.mul(0.8)), na.mul(a.mul(-0.4).add(1)))); a.assign(max(a, na));
+    If(HZ.cloud.greaterThan(0.02).and(h.greaterThan(0)), () => {
+      const p = n.xz.div(h.add(0.14)).mul(1.25).add(sky.uTime.mul(0.006)).toVar(), f = fbm(p.add(fbm(p.mul(1.7)).mul(0.6))), mk = smoothstep(HZ.cloud.mul(-0.62).add(0.72), HZ.cloud.mul(-0.5).add(0.98), f);
+      const cc = c.mul(mix(1.12, 0.55, smoothstep(0.35, 0.85, fbm(p.mul(1.3).add(3))))).mul(mix(1, 0.62, HZ.dark.oneMinus())).mul(HZ.dusk.mul(-0.93).add(1)).add(HZ.flash.mul(vec3(0.9, 1, 1.3)).mul(mk.add(0.4)));
+      const ca = mk.mul(min(1, HZ.cloud.mul(1.6))).mul(smoothstep(0, 0.1, h)); col.assign(mix(col, cc, ca)); a.assign(max(a, ca));
+    });
+    return vec4(col, a);
+  })();
+  m.colorNode = out; return m;
+})()); haze.frustumCulled = false; haze.renderOrder = -1; scene.add(haze);
 
 const MAXR = { low: 1, medium: 1.25, high: 1.5 }, top = () => Math.min(devicePixelRatio, MAXR[settings.quality]);
 let ratio = top();
 function resize() { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); const v = renderer.getDrawingBufferSize(new THREE.Vector2()); post.resize(v.x, v.y); }
 addEventListener('resize', resize);
 function applySetting(id) {
-  if (!id || id === 'quality') { const n = settings.quality === 'low' ? 1024 : 2048; post.setQuality(settings.quality); if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); sun.shadow.map?.dispose(); sun.shadow.map = null; } ratio = top(); resize(); }
+  if (!id || id === 'quality') { const n = settings.quality === 'low' ? 1024 : 2048; post.setQuality(settings.quality); sun.shadow.mapSize.set(n, n); /* il nodo d'ombra ridimensiona l'atlante da solo */ ratio = top(); resize(); }
   audio.volNature = settings.nature; audio.volMusic = settings.music; audio.volPath = settings.path; audio.volVeh = settings.vehicles; audio.volFx = settings.fx;
 }
 applySetting();
@@ -144,7 +155,7 @@ function atmosphere(w) {
   const day = lerp(1, 0.62, w.cloud) * lerp(1, 0.09, e); scene.environmentIntensity = m.env * day + fl * 0.8; scene.backgroundIntensity = 0.95 * day;
   scene.fog.color.copy(m.haze).multiplyScalar(0.9).lerp(GREY, w.cloud * 0.7).lerp(FOG_W, w.fog * 0.8 * (1 - w.dust)).lerp(DUST, w.dust * 0.85).lerp(NIGHT, e * 0.94);
   scene.fog.density = m.fog + w.fog * w.fog * 0.024 + w.rain * 0.006 + w.dust * 0.012;
-  const u = haze.material.uniforms; u.top.value = 0.1 + scene.fog.density * 32; u.cloud.value = w.cloud; u.dark.value = 1 - w.rain * 0.9; u.flash.value = fl; u.dusk.value = e;
+  HZ.top.value = 0.1 + scene.fog.density * 32; HZ.cloud.value = w.cloud; HZ.dark.value = 1 - w.rain * 0.9; HZ.flash.value = fl; HZ.dusk.value = e;
   sky.uLamp.value = Math.max(sky.uLamp.value, e);
   fx.exposure = m.exp * lerp(1, 1.12, w.cloud) * lerp(1, 1.5, e); fx.sat = m.sat * lerp(1, 0.86, Math.max(w.cloud * 0.6, w.fog)); fx.contrast = m.con; fx.lift.setRGB(...m.lift); fx.gain.setRGB(...m.gain).lerp(tmpC.setRGB(0.96, 0.99, 1.05), w.cloud * 0.6); fx.density = 0.0045 + w.fog * 0.016 + w.dust * 0.01 + m.fog * 0.8;
   fx.sunColor.copy(sun.color).multiplyScalar(sun.intensity * 0.55);
@@ -159,7 +170,7 @@ function passTime(dt) {
   const m = moment(was, save.clock); if (m) ui.toast(t(m), 4500); if (shown !== hhmm(save.clock)) { shown = hhmm(save.clock); g.refreshStats(); }
 }
 async function applyMood(i) {
-  const m = MOODS[i], my = ++moodId, s = skies[m.sky] ??= await loadSky(m.sky, renderer);
+  const m = MOODS[i], my = ++moodId, s = skies[m.sky] ??= await loadSky(m.sky);
   if (my !== moodId) return;
   scene.background = s.background; scene.environment = s.env; mood = { ...m, haze: s.fog, sun3: s.sun.clone() };
   ground.uniforms.uGreen.value = m.green; ground.uniforms.uDry.value = m.dry;
@@ -712,7 +723,7 @@ function frame() {
 function tick(dt) {
   time += dt; g.dt = dt; if (!mood) return; if (playing) passTime(dt);
   if (playing && (regrowT += dt) > 20) { regrowT = 0; g.tracks.regrow(20 / 2160); g.grazed.regrow(20 / 2160); }   // grass and crop grow back in about a game day and a half (24 min each)
-  const w = weather.update(dt, renderer.domElement.height, save.day, save.clock), day = atmosphere(w);
+  const w = weather.update(dt, innerHeight, save.day, save.clock), day = atmosphere(w);
   if (playing) {
     if (pressed.has('KeyT') && !ui.talking) weather.cycle();
     if (pressed.has('KeyM') && !ui.talking && !quests.busy) openMap();
@@ -833,7 +844,8 @@ async function init() {
   ui.drawMap(); await g.setSeason(save.season); quests = new Quests(g, save.step);
   Object.assign(g, { weather, crowd, estate, wedding, post, sky, fx, audio, scene, camera, renderer, player, ui, village, crops, forest, get quests() { return quests; }, get mode() { return mode; }, view(y, p) { yaw = y; pitch = p; snap = true; }, mount, dismount, ride, keys, pressed, tick, things: g.things, clips: known, get held() { return held; } });
   window.game = g;
-  renderer.setRenderTarget(post.main); await renderer.compileAsync(scene, camera); renderer.setRenderTarget(null);
+  for (const o of weather.group.children) o.visible = true;   // pioggia e polvere compilate subito: niente scatto al primo temporale (weather.update le rinasconde)
+  await renderer.compileAsync(scene, camera);
   clearInterval(tips); $('tip').hidden = $('load').hidden = true; const b = $('b-play'); b.disabled = false; playLabel(); b.focus(); $('b-new').hidden = !saved;
   g.titleShot = true; frame();
 }
