@@ -1,6 +1,7 @@
 import { roads, houses, PLACES, POND, WORLD } from './layout.js';
 import { FIELD, Farm } from './farm.js';
 import { LANE, DONE as LANE_DONE } from './fieldmap.js';
+import { HINT_COLOR } from './hints.js';
 import { t as tr, getLang } from './i18n.js';
 
 const $ = id => document.getElementById(id);
@@ -172,6 +173,7 @@ export const ui = {
     g.clearRect(0, 0, c.width, c.height); g.font = '600 15px "Avenir Next","Segoe UI","Gurmukhi MN",sans-serif'; g.fillStyle = '#fbf3e2'; g.textAlign = 'left';
     g.fillText(tr(NAME[s.job]), 8, 18); g.textAlign = 'right'; g.fillStyle = '#f2b705'; g.fillText(`${Math.floor(s.pct * 100)}%`, c.width - 8, 18);
     g.font = '12px "Avenir Next","Segoe UI","Gurmukhi MN",sans-serif'; g.fillStyle = 'rgba(251,243,226,.8)'; g.textAlign = 'left';
+    if (s.hints?.length) { g.fillStyle = HINT_COLOR.dig; g.fillText(tr(['● Dig (E)', '● ਵੱਢੋ (E)']), 8, 33); g.fillStyle = HINT_COLOR.raise; g.fillText(tr(['● Raise (R)', '● ਵੱਟ ਪਾਓ (R)']), 92, 33); } else
     g.fillText(s.next ? `${tr(['Next row', 'ਅਗਲੀ ਕਤਾਰ'])} ${s.next.lane + 1}/${s.lanes.length} ${s.next.east ? '→' : '←'}` : tr(['Field done', 'ਖੇਤ ਪੂਰਾ']), 8, 33);
     for (let j = 0; j < FIELD.h; j++) for (let i = 0; i < FIELD.w; i++) { g.fillStyle = s.cells[(j * FIELD.w + i) * 4 + ci] ? DONE : 'rgba(251,243,226,.13)'; g.fillRect(ox + i * k, oy + j * k, k - 0.6, k - 0.6); }
     s.lanes.forEach((v, l) => {   // checkpoint di ogni riga all'inizio del suo verso: spunta se fatta, oro se è la prossima
@@ -180,9 +182,10 @@ export const ui = {
       g.fillStyle = v >= LANE_DONE ? '#4caf50' : now ? '#f2b705' : 'rgba(24,17,10,.8)'; g.strokeStyle = '#000'; g.beginPath(); g.arc(cx, cy, 4, 0, 7); g.fill(); g.stroke();
       if (v >= LANE_DONE) { g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(cx - 2, cy); g.lineTo(cx - 0.5, cy + 1.6); g.lineTo(cx + 2.2, cy - 1.8); g.stroke(); }
     });
+    for (const h of s.hints ?? []) { g.fillStyle = HINT_COLOR[h.kind]; g.strokeStyle = '#000'; g.lineWidth = 1; g.beginPath(); g.arc(px(h.x), pz(h.z), 4, 0, 7); g.fill(); g.stroke(); }   // punti delle battan: oro scava, azzurro alza
     g.save(); g.beginPath(); g.rect(ox, oy, FIELD.w * k, FIELD.h * k); g.clip();
     if (s.trail.length > 1) { g.strokeStyle = 'rgba(56,182,255,.75)'; g.lineWidth = 1.6; g.lineJoin = 'round'; g.beginPath(); s.trail.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo'](px(a), pz(b))); g.stroke(); }
-    if (s.next) { g.strokeStyle = '#f2b705'; g.setLineDash([2, 3]); g.lineWidth = 1.2; g.beginPath(); g.moveTo(px(x), pz(z)); g.lineTo(px(s.next.x), pz(s.next.z)); g.stroke(); g.setLineDash([]); g.fillStyle = '#f2b705'; g.strokeStyle = '#000'; g.beginPath(); g.arc(px(s.next.x), pz(s.next.z), 4.5, 0, 7); g.fill(); g.stroke(); }
+    if (s.next && !s.hints?.length) { g.strokeStyle = '#f2b705'; g.setLineDash([2, 3]); g.lineWidth = 1.2; g.beginPath(); g.moveTo(px(x), pz(z)); g.lineTo(px(s.next.x), pz(s.next.z)); g.stroke(); g.setLineDash([]); g.fillStyle = '#f2b705'; g.strokeStyle = '#000'; g.beginPath(); g.arc(px(s.next.x), pz(s.next.z), 4.5, 0, 7); g.fill(); g.stroke(); }
     g.translate(px(x), pz(z)); g.scale(0.9, 0.9); this.arrow(g, heading); g.restore();
   },
   map(x, z, heading, target, path) {
