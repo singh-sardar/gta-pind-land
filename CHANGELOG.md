@@ -5,6 +5,7 @@ What changed in each release of Gta Pind Land. Newest first.
 ## Unreleased
 
 ### Better
+- Morni, Patiala Shahi and Vattan wali paggs look like real ones: larr on one side, plain on the other.
 - Riding the bullet feels real: you lean into turns and stay on the seat, hands on the handlebar.
 - Short contact shadows under feet and objects on high quality.
 - Textures use half the graphics memory (KTX2 compression).

@@ -21,7 +21,6 @@ Updated with every push. `main` only holds playable versions.
 ## To do
 
 ### Next, after the release
-- [ ] Morni, Patiala Shahi and Wattan Wali paggs: lines on one side, plain on the other, as real ones usually are; study reference photos and remake the models
 - [ ] Different kinds of kheti and different mandis depending on the season
 - [ ] At least 10 crops to grow, each with its own way of farming
 - [ ] When the khet is sown, birds like gulls come to eat the worms
@@ -135,6 +134,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Morni, Patiala Shahi and Vattan wali paggs remade: larr on one side, plain on the other; Morni taller and more pointed
 - [x] Bullet riding: the rider stays on the seat at any lean, realistic lean and braking pitch, hands on the grips, head kept level
 - [x] Contact shadows under feet, hands and objects on the high quality setting
 - [x] KTX2 textures: texture memory on the GPU halved (1271 to 593 MB); unused HDRI skies removed
