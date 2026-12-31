@@ -2,7 +2,7 @@
 Blender -b --factory-startup -P tools/blender/trees.py [-- specie1,specie2]
 Le funzioni comuni (Buf, ribbon, atlante, export) sono usate anche da crops.py.
 UV2: x = peso del vento (0 tronco, 1 punte), y = occlusione (1 esterno, ~0.35 interno chioma)."""
-import bpy, math, os, struct, sys, tempfile, zlib
+import bpy, math, os, struct, subprocess, sys, tempfile, zlib
 import numpy as np
 from mathutils import Vector
 
@@ -242,6 +242,7 @@ def export(objs, name, test=False):
     bpy.ops.export_scene.gltf(filepath=tmp, export_format="GLB", use_selection=True, export_apply=False,
                               export_animations=False, export_vertex_color="NONE", export_yup=True)
     import shutil; shutil.copy(tmp, out + ".tmp"); os.replace(out + ".tmp", out)
+    subprocess.run(['node', os.path.join(ROOT, 'tools/models.mjs'), out])   # meshopt + WebP, see tools/models.mjs
     for o in objs:
         d = o.dimensions
         print(f"ASSET {o.name:18s} tris {2*len(o.data.polygons):6d}  {d.x:.2f}x{d.y:.2f}x{d.z:.2f} m  {[m.name for m in o.data.materials]}")

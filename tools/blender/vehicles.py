@@ -1125,7 +1125,8 @@ def export(path, roots, **kw):
     select(objs)
     tmp = path[:-4] + '.tmp.glb'         # il gioco non deve mai leggere un file a meta'
     bpy.ops.export_scene.gltf(filepath=tmp, export_format='GLB', use_selection=True, export_apply=True, export_yup=True, export_image_format='JPEG', export_jpeg_quality=82, export_tangents=False, **kw)
-    os.replace(tmp, path); print('EXPORT', path, round(os.path.getsize(path) / 1e6, 2), 'MB')
+    os.replace(tmp, path); subprocess.run(['node', os.path.join(ROOT, 'tools/models.mjs'), path])   # meshopt + WebP, see tools/models.mjs
+    print('EXPORT', path, round(os.path.getsize(path) / 1e6, 2), 'MB')
     for r in roots:
         print('TRIS', r.name, total(r))
         for o in [r, *r.children_recursive]:

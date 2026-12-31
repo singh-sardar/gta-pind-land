@@ -1392,6 +1392,7 @@ def export():
     tmp = OUT[:-4]+'.tmp.glb'; bpy.ops.export_scene.gltf(filepath=tmp, export_format='GLB', export_yup=True, export_apply=False, export_animations=True, export_animation_mode='NLA_TRACKS', export_force_sampling=True, export_optimize_animation_size=True,
         export_skins=True, export_def_bones=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_image_format='AUTO', export_jpeg_quality=88, export_influence_nb=4, export_tangents=False, export_morph=False, export_extras=False)
     fix_glb(tmp); os.replace(tmp, OUT)
+    subprocess.run(['node', os.path.join(ROOT, 'tools/models.mjs'), OUT])   # meshopt + WebP, see tools/models.mjs
 def fix_glb(path):
     """via le tracce di scala/traslazione (tranne il bacino): cosi' le animazioni valgono per ogni personaggio"""
     d = open(path, 'rb').read(); n = struct.unpack('<I', d[12:16])[0]; j = json.loads(d[20:20+n]); rest = d[20+n:]; names = [x.get('name') for x in j['nodes']]; pel = {i for i, x in enumerate(names) if x == 'pelvis'}

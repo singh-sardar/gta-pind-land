@@ -2,7 +2,7 @@
 Blender -b --factory-startup -P tools/blender/dastars.py [-- nome ...]   (senza nomi: tutte, ed esporta il GLB)
 Ogni parte e' una griglia parametrica P(s,t): la versione fitta (con pieghe) si cuoce su quella leggera, che ha le stesse UV.
 """
-import bpy, json, math, os, struct, sys
+import bpy, json, math, os, struct, subprocess, sys
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -238,6 +238,7 @@ def export(objs, M):
     for o in objs: o.data.transform(Matrix(M.tolist())); o.data.update(); o.select_set(True); o.hide_render = False
     c = np.array([o.data.vertices[0].co for o in objs]); assert np.abs(c).max() < .4, 'non e\' nello spazio di head'
     bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_yup=True, export_animations=False, export_skins=False, export_tangents=True, export_image_format='JPEG', export_jpeg_quality=92, export_extras=False)
+    subprocess.run(['node', os.path.join(ROOT, 'tools/models.mjs'), OUT])   # meshopt + WebP, see tools/models.mjs
     print('## glb', round(os.path.getsize(OUT)/1e6, 2), 'MB')
 
 def preview(body, objs, tag, views=(0, 40, 90, 180), tint=(.55, .02, .05)):

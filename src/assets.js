@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { sky } from './weather.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
@@ -12,7 +13,7 @@ const SIZE = {
 };
 
 export const manager = new THREE.LoadingManager();
-const gltf = new GLTFLoader(manager);
+const gltf = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);   // models are packed by tools/models.mjs
 const bitmaps = new THREE.ImageBitmapLoader(manager).setOptions({ imageOrientation: 'none', resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' });
 
 export const loadBitmap = url => bitmaps.loadAsync(url);

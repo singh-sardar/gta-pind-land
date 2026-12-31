@@ -1,7 +1,7 @@
 """Animazioni dei personaggi: retarget di Quaternius UAL 1/2 (CC0) e CMU mocap sullo scheletro di people.glb, piu' quelle costruite a mano.
 Uso: Blender -b --factory-startup --python tools/blender/anims.py -- [clip ...] [--sheet DIR] [--noexport]
 Scrive public/models/anims.glb e anims.json. Tutto in spazio glTF: Y su, Z avanti, +X = sinistra del personaggio; quaternioni xyzw."""
-import json, struct, sys, os, glob
+import json, struct, sys, os, glob, subprocess, tempfile
 import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); SRC = ROOT+'/assets-src/anims/'; FPS = 30
 
@@ -36,7 +36,10 @@ def gauss(a, s, loop):
 
 # ------------------------------------------------------------------ lettura glb / bvh
 def read_glb(p):
-    d = open(p, 'rb').read(); n = struct.unpack('<I', d[12:16])[0]; return json.loads(d[20:20+n]), d[28+n:]
+    d = open(p, 'rb').read(); n = struct.unpack('<I', d[12:16])[0]
+    if b'EXT_meshopt_compression' in d[20:20+n]:   # public/models is packed by tools/models.mjs: read a plain copy
+        t = os.path.join(tempfile.mkdtemp(), 'plain.glb'); subprocess.run(['node', ROOT+'/tools/models.mjs', '--decode', p, t], check=True); return read_glb(t)
+    return json.loads(d[20:20+n]), d[28+n:]
 def acc(j, B, i):
     a = j['accessors'][i]; v = j['bufferViews'][a['bufferView']]; dt = np.dtype({5126: '<f4', 5123: '<u2', 5121: 'u1', 5125: '<u4', 5122: '<i2', 5120: 'i1'}[a['componentType']]); c = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}[a['type']]
     o = v.get('byteOffset', 0)+a.get('byteOffset', 0); s = v.get('byteStride', dt.itemsize*c); r = np.ndarray((a['count'], c), dt, B, o, (s, dt.itemsize)).astype(float)
@@ -364,6 +367,7 @@ def write(clips, path):
     j = {'asset': {'version': '2.0', 'generator': 'anims.py'}, 'scene': 0, 'scenes': [{'nodes': [NB]}], 'nodes': N, 'animations': An, 'accessors': Ac, 'bufferViews': V, 'buffers': [{'byteLength': len(b)}]}
     t = json.dumps(j, separators=(',', ':')).encode(); t += b' '*(-len(t) % 4); tmp = path+'.tmp'; open(tmp, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28+len(t)+len(b))+struct.pack('<II', len(t), 0x4E4F534A)+t+struct.pack('<II', len(b), 0x004E4942)+bytes(b)); os.replace(tmp, path)
     tmp = path[:-4]+'.json.tmp'; open(tmp, 'w').write(json.dumps({n: {'duration': round((c.n-1)/FPS, 4), 'speed': round(c.speed, 3), 'loop': bool(c.loop), **({'marks': {k: round(v/FPS, 3) for k, v in c.mark.items()}} if getattr(c, 'mark', None) else {}), **({'root': [round(float(v), 3) for v in c.root]} if hasattr(c, 'root') else {})} for n, c in clips.items()}, indent=1)); os.replace(tmp, path[:-4]+'.json')
+    subprocess.run(['node', ROOT+'/tools/models.mjs', path])   # meshopt, see tools/models.mjs
 
 # ------------------------------------------------------------------ provini
 SEATS = {'bike': ('motorcycle', 'moto_seat'), 'cycle': ('cycle', 'cycle_seat'), 'tractor': ('tractor', 'seat'), 'drive': ('tractor', 'seat')}

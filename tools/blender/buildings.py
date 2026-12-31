@@ -2,7 +2,7 @@
 Tutto:      Blender -b --factory-startup -P tools/blender/buildings.py
 Anteprima:  ... -P tools/blender/buildings.py -- <cartella png> house_a,shop   (non esporta)
 Coordinate Blender (fronte = -Y). Il costruttore B e' usato anche da props.py."""
-import bpy, bmesh, sys, os, json, math, random
+import bpy, bmesh, sys, os, json, math, random, subprocess
 import numpy as np
 from math import pi, sin, cos, radians
 from contextlib import contextmanager
@@ -1527,6 +1527,7 @@ def main(ALL, WOB, glb, limit, colliders=None):
         b = ALL[n](); o = b.finish(n, WOB.get(n, .01)); objs.append(o); cols[n] = b.cols; tris[n] = o["tris"]; del o["tris"]
     if len(a) < 2:
         out = os.path.join(MODELS, glb); tmp = out[:-4] + ".tmp.glb"; export(objs, tmp); os.replace(tmp, out)   # il gioco puo' leggere mentre esporto
+        subprocess.run(['node', os.path.join(ROOT, 'tools/models.mjs'), out])   # meshopt + WebP, see tools/models.mjs
         if colliders:   # condiviso tra i due script: ognuno aggiorna le proprie voci
             cp = os.path.join(MODELS, colliders); old = json.load(open(cp)) if os.path.exists(cp) else {}; new = json.dumps({k: v for k, v in (old | cols).items() if v}, indent=1)
             with open(cp + ".tmp", "w") as fh: fh.write(new)
