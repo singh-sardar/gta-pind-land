@@ -5,6 +5,8 @@ What changed in each release of Gta Pind Land. Newest first.
 ## Unreleased
 
 ### New
+- A farming year: plough, sow, water at night, spread urea or gobar khad by hand, harvest with the combine and sell at the mandi. It repeats every season.
+- Kaddu time: pick the kaddu for Bebe's sabzi and bring one to Jeeta's house.
 - Battan hints while watering: gold markers show where to dig (E), blue ones where to raise or repair (R), also on the field map.
 - The field map opens by itself during field missions, on foot and on vehicles.
 - Vehicles in the khet leave ruts and flatten the crop, which then gives less grain. Soft and wet soil slows them, the bike skids in mud and the tractor can get stuck: rock it forward and back to get out.

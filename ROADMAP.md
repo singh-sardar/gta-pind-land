@@ -10,8 +10,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] NPCs change clothes when you come close: they should not
 - [ ] The manja in your kothi sticks into the wall, and you sit in the middle of it: sit on its side, like on a real manja
 - [ ] The rope of Rani and the other animals is held in your hand, not tied to your back, and has a set length
-- [ ] Kheti missions: ploughing, sowing, night watering, fertiliser, harvest, mandi
-- [ ] Mission: kaddu time
 
 ## To do
 
@@ -144,6 +142,8 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] A farming year: plough, sow, water at night, spread urea or gobar khad, harvest with the combine, sell at the mandi; repeats every season
+- [x] Kaddu time: pick the kaddu for Bebe and bring one to Jeeta's house
 - [x] The field map opens by itself during field missions, on foot, tractor or bike
 - [x] Battan hints while watering: gold markers where to dig (E), blue where to raise or repair (R), also on the field map
 - [x] Vehicles in a khet leave ruts and flatten the crop (less grain there); soft and wet soil slows them, the bike skids in mud, the tractor can get stuck (fasna) and rock its way out
