@@ -4,6 +4,8 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+## 0.7.0 · 2026-12-31
+
 ### Fixed
 - Dust, smoke and rain no longer show dark circles or squares around them.
 
