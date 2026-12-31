@@ -78,3 +78,12 @@ test('gira attorno a chi resta fermo, senza toccarlo', () => {
 });
 
 test('sparisce solo lontano dagli occhi', () => { const t = new Traffic(); assert.ok(t.hidden(0, HIDE + 1, { x: 0, z: 0, dx: 0, dz: 1 }) && !t.hidden(0, 80, { x: 0, z: 0, dx: 0, dz: 1 }) && t.hidden(0, 80, { x: 0, z: 0, dx: 0, dz: -1 })); });
+
+test('i mezzi del traffico non entrano nei khet', async () => {
+  const { fieldAt } = await import('../src/layout.js'), { FIELD } = await import('../src/farm.js');
+  for (const p of Object.values(PATHS)) for (let i = 0; i < p.n; i++) {
+    const x = p.x[i], z = p.z[i];
+    assert.equal(fieldAt(x, z), null, `${p.id} @ ${x.toFixed(1)},${z.toFixed(1)}`);
+    assert.ok(!(x > FIELD.x && x < FIELD.x + FIELD.w && z > FIELD.z && z < FIELD.z + FIELD.h));
+  }
+});

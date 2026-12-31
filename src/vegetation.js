@@ -94,6 +94,8 @@ export class CropScatter {
   update(camera, focus) {
     const yaw = Math.atan2(...(() => { const d = camera.getWorldDirection(P); return [d.x, d.z]; })());
     const l = this.last, cp = camera.position;
+    const ver = (this.tracks?.version ?? 0) + (this.grazed?.version ?? 0), now = performance.now();
+    if (ver !== this.ver && now - (this.verT ?? 0) > 250) { this.ver = ver; this.verT = now; this.dirty = true; }   // new tracks or bites, at most 4 rebuilds a second
     if (!this.dirty && Math.hypot(l.x - cp.x, l.z - cp.z) < 0.6 && Math.abs(Math.atan2(Math.sin(l.y - yaw), Math.cos(l.y - yaw))) < 0.06) return;
     this.dirty = false; l.set(cp.x, yaw, cp.z, 0);
     const cx = Math.round(cp.x / 2) * 2, cz = Math.round(cp.z / 2) * 2, dx = Math.sin(yaw), dz = Math.cos(yaw);
@@ -115,6 +117,11 @@ export class CropScatter {
           name = h2 < [0.06, 0.03, 0.14][this.season] ? 'grass_dry' : h2 > 0.62 && g > 0.7 ? tall : 'grass_tuft'; a = h2 * 40; sx = Math.min(grow, 1.7) * (0.8 + h2 * 0.5); sy = 0.45 + h2 * 0.75;
           if (cell === 2 && d > 44) continue;
         }
+      }
+      if (name && name !== 'wheat_stubble') {                // wear masks (farm.js Wear): wheels lay the crop down, animals bite it off
+        const t = this.tracks?.at(wx, wz) ?? 0, e = this.grazed?.at(wx, wz) ?? 0;
+        if (e > 0.85) continue;
+        sy *= (1 - 0.75 * t) * (1 - e); sx *= 1 - 0.6 * e;
       }
       if (name === 'sunflower') a = 0;                      // i girasoli guardano tutti dalla stessa parte
       if (name) pools[name].add(wx + (h - 0.5) * 0.05, 0, wz, a, sx, sy);

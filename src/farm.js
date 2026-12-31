@@ -5,10 +5,12 @@ export const MSP = 2610;        // ₹/quintale, grano, raccolto aprile 2027
 
 const N = FIELD.w * FIELD.h;
 export class Farm {
-  constructor(saved) {
+  constructor(saved, flat) {
     // 4 byte per cella: arato, bagnato, seminato, mietuto (0 o 255), pronti per una DataTexture RGBA.
     this.cells = new Uint8Array(N * 4);
     if (saved?.length === N * 4) this.cells.set(saved);
+    this.flat = new Uint8Array(N);                                // trample channel: crop flattened by wheels (see trample below)
+    if (flat?.length === N) this.flat.set(flat);
   }
   static CH = { till: 0, water: 1, sow: 2, cut: 3 };
   index(x, z) {
@@ -35,7 +37,7 @@ export class Farm {
   /** Raccolto in quintali: conta il seminato; senza acqua rende la metà. */
   harvest(health = 1) {
     let q = 0;
-    for (let i = 0; i < N; i++) if (this.cells[i * 4 + 2]) q += this.cells[i * 4 + 1] ? 1 : 0.5;
+    for (let i = 0; i < N; i++) if (this.cells[i * 4 + 2]) q += (this.cells[i * 4 + 1] ? 1 : 0.5) * (1 - TRAMPLE_LOSS * this.flat[i] / 255);
     return Math.round(q / N * YIELD_Q * health * 10) / 10;
   }
 }
@@ -45,6 +47,64 @@ export function cropHealth(h, season, w, dt) {
   if (season === 0) return 1;
   const d = season === 1 ? w.rain * 0.0016 : -(Math.max(0, w.wind - 1) * 0.0022 + Math.max(0, w.rain - 0.3) * 0.0014);
   return Math.min(1.2, Math.max(0.6, h + d * dt));
+}
+
+/* ---- Vehicles in the khet ----
+   Per-cell trample channel (Farm.flat) for the yield, a sparse wear mask for what the eye sees (wheel tracks, grazed patches),
+   terrain friction coefficients and a sink-depth state machine for getting stuck in mud (fasna). No three.js: testable. */
+export const TRAMPLE_LOSS = 0.6;                                 // a flattened cell gives 40% of its grain
+/** Wheels flatten the standing crop within r metres: only sown, uncut cells. Returns the cells that changed. */
+export function trample(farm, x, z, r) {
+  let n = 0;
+  for (let j = Math.floor(z - r); j <= z + r; j++) for (let i = Math.floor(x - r); i <= x + r; i++) {
+    const k = farm.index(i + 0.5, j + 0.5);
+    if (k < 0 || farm.flat[k] || !farm.cells[k * 4 + 2] || farm.cells[k * 4 + 3] || (Math.hypot(i + 0.5 - x, j + 0.5 - z) > r && k !== farm.index(x, z))) continue;
+    farm.flat[k] = 255; n++;
+  }
+  return n;
+}
+/** Sparse 0.5 m mask, 0..1 per cell, that fades back to 0: wheel tracks in a crop, grass and crop bitten by animals. */
+export class Wear {
+  constructor(cell = 0.5) { this.cell = cell; this.m = new Map(); this.version = 0; }
+  key(x, z) { return Math.floor(x / this.cell) * 65536 + Math.floor(z / this.cell); }
+  at(x, z) { return this.m.get(this.key(x, z)) ?? 0; }
+  /** Adds `amount` (capped at 1) to the cells within r, always including the one under the point. */
+  mark(x, z, r, amount) {
+    const c = this.cell, ci = Math.floor(x / c), cj = Math.floor(z / c); let hit = false;
+    for (let j = Math.floor((z - r) / c); j <= Math.floor((z + r) / c); j++) for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++) {
+      if (Math.hypot((i + 0.5) * c - x, (j + 0.5) * c - z) > r && (i !== ci || j !== cj)) continue;
+      const k = i * 65536 + j, v = this.m.get(k) ?? 0; if (v >= 1) continue;
+      this.m.set(k, Math.min(1, v + amount)); hit = true;
+    }
+    if (hit) this.version++;
+    return hit;
+  }
+  /** Regrowth: every cell loses `amount`; empty cells are forgotten. */
+  regrow(amount) { for (const [k, v] of this.m) if (v <= amount) this.m.delete(k); else this.m.set(k, v - amount); if (this.m.size) this.version++; }
+  clear() { this.m.clear(); this.version++; }
+}
+/** Terrain friction model. soft: 0 hard road or grass, ~0.5 standing crop, 1 fresh tilth; wet: 0 dry, 1 soaked or under water.
+    grip = lateral/longitudinal friction coefficient, drag = top speed factor, wander = heading noise (rad/s), mud = how much it sucks a wheel in. */
+export function soil(soft, wet) {
+  const mud = soft * wet;
+  return { grip: (1 - 0.25 * soft) * (1 - wet * (0.3 + 0.4 * soft)), drag: 1 - 0.35 * soft - 0.45 * mud, wander: 0.22 * soft * (1 + wet), mud };
+}
+/** Sink-depth state machine for the tractor in mud (fasna). Spinning the wheels at low speed digs them in; once depth reaches 1
+    it is stuck, and only rocking (reversing the throttle, W/S in turns) climbs out. Dry or fast ground lets the depth fade. */
+export function sink(s, mud, gas, speed, dt) {
+  const dir = Math.sign(gas);
+  if (s.stuck) {
+    if (dir && s.last && dir !== s.last) s.depth -= 0.22;       // a rock: the tyres climb a little of the rut
+    s.depth -= dt * (mud < 0.3 ? 0.5 : 0.02);
+    if (s.depth < 0.35) s.stuck = false;
+  } else {
+    if (mud > 0.45 && dir && Math.abs(speed) < 2.5) s.depth += dt * mud * 0.3 * Math.abs(gas);
+    else s.depth -= dt * (mud > 0.45 ? 0.05 : 0.4) * (1 + Math.abs(speed) * 0.2);
+    if (s.depth >= 1) s.stuck = true;
+  }
+  s.depth = Math.min(1, Math.max(0, s.depth));
+  if (dir) s.last = dir;
+  return s;
 }
 
 /* ---- Khala: l'acqua scorre davvero sul campo ----
