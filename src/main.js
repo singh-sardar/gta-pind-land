@@ -344,7 +344,7 @@ const tie = { k: -1, r: null, mode: '', style: '', reveal: 0, want: 0 }, TIE_N =
 async function tying(on, style, color, k = 0) {
   if (!('tie_dastar' in clipsKnown)) return;
   if (on) {
-    if (k === 0) { setDastar(player, style, color, 'patka'); tie.style = style; tie.reveal = tie.want = 0; revealDastar(player, style, 0); tieCloth.material.color.set(color).multiplyScalar(0.8); /* senza la trama della dastar sembra più chiara */ g.tying = true; player.play('pooni' in clipsKnown ? 'pooni' : 'tie_dastar', 0.3); }
+    if (k === 0) { setDastar(player, style, color, 'patka'); tie.style = style; tie.reveal = tie.want = 0; revealDastar(player, style, 0); tieMat(style); g.tying = true; player.play('pooni' in clipsKnown ? 'pooni' : 'tie_dastar', 0.3); }
     else { if (k === 1) player.play('tie_dastar', 0.3); tie.want = Math.min(1, (k - 1) / 3) * 0.86; }   // la baaj finisce il resto
     tie.k = k; return;
   }
@@ -354,16 +354,25 @@ async function tying(on, style, color, k = 0) {
 const tieCloth = (() => {
   const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(TIE_N * 6), 3)).setAttribute('normal', new THREE.BufferAttribute(new Float32Array(TIE_N * 6), 3)), idx = [];
   for (let i = 0; i < TIE_N - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
-  const m = new THREE.Mesh(geo.setIndex(idx), new THREE.MeshPhysicalMaterial({ name: 'dastar_ribbon', roughness: 0.82, sheen: 0.35, sheenRoughness: 0.75, sheenColor: 0xffffff, side: THREE.DoubleSide }));
+  const uv = new Float32Array(TIE_N * 4); for (let i = 0; i < TIE_N; i++) uv.set([i / 3, 0, i / 3, 1], i * 4);   // circa 3 riquadri di trama per metro
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  const m = new THREE.Mesh(geo.setIndex(idx), new THREE.MeshPhysicalMaterial({ name: 'dastar_ribbon', roughness: 0.82, sheen: 0.35, sheenRoughness: 0.75, side: THREE.DoubleSide, map: new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1) }));   // una map fin dall'inizio: cambiarla dopo non ricompila
   m.frustumCulled = false; m.castShadow = true; m.visible = false; return m;
 })();
+/** Stessa stoffa della dastar che si sta legando: colore e trama copiati dal suo materiale, sheen dello stesso colore (bianco la schiariva in rosa). */
+function tieMat(style) {
+  let src = null; player.worn?.[style]?.traverse(o => { if (o.isMesh && /^dastar_/.test(o.material.name)) src = o.material; });
+  const m = tieCloth.material; if (!src) return;
+  m.color.copy(src.color); m.sheenColor.copy(src.color); m.roughness = src.roughness ?? 0.82;
+  m.userData.white ??= m.map; m.map = src.map ?? m.userData.white;
+}
 function tieFrame(dt) {
   if (tie.k < 0 || mode !== 'mirror') return;
   const pooni = tie.k === 0 && player.current === 'pooni', want = pooni ? 'pooni' : 'wrap', a = inFist(fist('l'), 0).clone(), b = inFist(fist('r'), 0).clone();
   const h = player.b.head, rot = player.root.rotation.y; h.getWorldPosition(hC); hC.y += 0.08 * player.scale; hC.x += Math.sin(rot) * 0.02; hC.z += Math.cos(rot) * 0.02;
   if (tie.mode !== want) { tie.mode = want; tie.r = makeRibbon(TIE_N, pooni ? 0.78 : (style => /parna/.test(style) ? 0.5 : 0.62)(tie.style), a, b); }   // il parna è più corto
   tie.reveal += (tie.want - tie.reveal) * Math.min(1, dt * 2); revealDastar(player, tie.style, tie.reveal);
-  const lay = 1 + tie.reveal * 0.35, head = pooni ? null : { c: hC, ax: [{ x: Math.cos(rot), y: 0, z: -Math.sin(rot) }, { x: 0, y: 1, z: 0 }, { x: Math.sin(rot), y: 0, z: Math.cos(rot) }], r: [0.088 * lay, 0.13, 0.105 * lay].map(x => x * player.scale) };
+  const lay = 1 + tie.reveal * 0.35, head = { brow: 0.35 /* 4,5 cm sopra hC: sotto, davanti, c'è il viso */, c: hC, ax: [{ x: Math.cos(rot), y: 0, z: -Math.sin(rot) }, { x: 0, y: 1, z: 0 }, { x: Math.sin(rot), y: 0, z: Math.cos(rot) }], r: [0.088 * lay, 0.13, 0.105 * lay].map(x => x * player.scale) };
   if (!pooni) tie.r.len = THREE.MathUtils.clamp(a.distanceTo(b) * 1.3 + 0.12, 0.38, /parna/.test(tie.style) ? 0.5 : 0.62);   // tesa attorno alla testa, non pende sul viso
   const floor = Math.max(player.b.neck.getWorldPosition(v3).y - 0.3, pooni ? -9 : hC.y + 0.035 * player.scale);   // mai sotto le spalle (la dastar non tocca terra); sulla testa resta sopra la fronte, non sugli occhi
   for (let n = Math.min(3, Math.ceil(dt * 60)), s = dt / n; n-- > 0;) stepRibbon(tie.r, a, b, head, floor, s);

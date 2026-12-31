@@ -27,3 +27,15 @@ test('ribbon: the strip is as wide as asked', () => {
   const r = makeRibbon(4, 0.3, { x: 0, y: 1, z: 0.2 }, { x: 0.3, y: 1, z: 0.2 }), pos = stripVerts(r, { x: 0.15, y: 1, z: 0 }, 0.1, new Float32Array(24));
   assert.ok(Math.abs(Math.hypot(pos[3] - pos[0], pos[4] - pos[1], pos[5] - pos[2]) - 0.1) < 1e-6);
 });
+
+test('ribbon never crosses the face: below the brow it goes to the side of the head, not in front', () => {
+  const c = { x: 0, y: 1.7, z: 0 }, ax = [{ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }], head = { c, ax, r: [0.09, 0.13, 0.105], brow: 0.35 };
+  // fists high on each side, slightly in front: a slack cloth would sag across the eyes and nose
+  const a = { x: -0.14, y: 1.78, z: 0.06 }, b = { x: 0.14, y: 1.78, z: 0.06 }, r = makeRibbon(24, 0.6, a, b);
+  for (let f = 0; f < 240; f++) stepRibbon(r, a, b, head, 0, 1 / 60);
+  for (let i = 1; i < r.n - 1; i++) {
+    const x = r.p[i * 3], y = r.p[i * 3 + 1], z = r.p[i * 3 + 2];
+    const inFace = z > 0 && y < c.y + 0.35 * 0.13 && Math.abs(x) < 0.09;   // the face: front half, below the brow, between the temples
+    assert.ok(!inFace, `particle ${i} in front of the face at ${x.toFixed(3)}, ${y.toFixed(3)}, ${z.toFixed(3)}`);
+  }
+});
