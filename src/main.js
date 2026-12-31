@@ -835,7 +835,7 @@ function tick(dt) {
     g.leading = g.cow.mode === 'lead'; if (g.leading) leadCow(dt); wedding.update(dt);
     quests.update();
   }
-  player.update(dt); if (onBike() && !boarding) g.bike.pose(player); if (playing) bathFrame(dt, w); tieFrame(dt); cloths?.update(renderer, dt, camera); if (mode !== 'walk') tool(null); gripTool(); khalaView.update(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.face(player.pos.x, player.pos.z, Math.min(1, dt * 3)); } n.root.visible = d < 100; }
+  player.update(dt); if (onBike() && !boarding) g.bike.pose(player); if (playing) bathFrame(dt, w); tieFrame(dt); cloths?.update(renderer, dt, camera); if (mode !== 'walk') tool(null); gripTool(); khalaView.update(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.turnTo(player.pos.x, player.pos.z, dt); } n.root.visible = d < 100; }
   crowd.update(dt, player.pos, camera, w.rain); wedding.animate(dt, camera);
   herd.update(dt, playing ? player.pos : null, camera, w);
   for (const q of TEA) if (q.hand && hand) gripCup(q.cup, THREE.MathUtils.smoothstep(hand.getWorldPosition(v3).y - player.pos.y, 1.05, 1.35));
@@ -930,7 +930,7 @@ async function init() {
   forest = new Forest(scene, renderer); crops = new CropScatter(scene, g.farm, ground.grassAt, renderer); crops.tracks = g.tracks; crops.grazed = g.grazed;
   g.tractor = new Tractor(scene); g.things = new Things(scene); g.bike = new Bike(scene, 69.4, 35.4, 0.3);
   particles = new Particles(scene, settings.quality); g.particles = particles; for (const v of [g.tractor, g.bike]) Object.assign(v, { fx: particles, soft: ground.softAt }); g.explore = new Explore(scene, g, colliders);
-  const known = registerClips([...clips.people, ...clips.anims]); for (const k in anims) if (known[k]) known[k].root = anims[k].root, known[k].marks = anims[k].marks;   // curve di avanzamento e contatti
+  const known = registerClips([...clips.people, ...clips.anims]); for (const k in anims) if (known[k]) known[k].root = anims[k].root, known[k].marks = anims[k].marks, known[k].speed = anims[k].speed;   // curve di avanzamento, contatti, m/s del passo
   const hv = (x, z) => toWorld(PLACES.haveli, x, z);
   g.spots = { bebe: hv(-6, 4.4), mirror: { ...hv(-3.4, -1.75), face: Math.PI / 2 }, almirah: hv(-5, -1.5), bed: hv(2.6, -1.95), shed: hv(6, 2.7), shedAngle: Math.PI, gate: hv(0, 9), starter: toWorld(PLACES.motor, -0.6, 2.1), tank: toWorld(PLACES.tubewell, 0, 0), gurdwara: toWorld(PLACES.gurdwara, 0, -1.6), shop: toWorld(PLACES.shop, 0, 2.6), mistri: hv(3.4, 10.4) };
   player = new Player(who === 'f' && has('player_f') ? 'player_f' : 'player', scene); const st = hv(0, 2); player.pos.set(save.at?.[0] ?? st.x, 0, save.at?.[1] ?? st.z); player.root.rotation.y = Math.PI / 2;

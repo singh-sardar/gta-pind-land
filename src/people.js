@@ -4,6 +4,8 @@ import { t } from './i18n.js';
 import { has } from './assets.js';
 import { floorAt } from './village.js';
 import { collide, movers } from './physics.js';
+import { gaitScale } from './gait.js';
+import * as THREE from 'three';
 
 const SCOLD = [['“Oye! Have you gone mad?”', '“ਓਏ! ਪਾਗਲ ਹੋ ਗਿਆਂ?”'], ['“I’m telling your bebe!”', '“ਤੇਰੀ ਬੇਬੇ ਨੂੰ ਦੱਸੂੰਗਾ!”'], ['“Keep that strength for the akhara, brother.”', '“ਇਹ ਜ਼ੋਰ ਅਖਾੜੇ ਲਈ ਰੱਖ, ਵੀਰੇ।”']];
 
@@ -19,28 +21,38 @@ const FOLK = [
 const BASE = { kisaan: 'yaar', kudi: 'bebe', chachi: 'bebe', sevadar: 'bapu', munda: 'yaar' };
 export const cast = n => [n, BASE[n], 'player'].find(k => k && has(k));
 
+const WOMAN = /kudi|chachi|bebe/, OLD = /sevadar|bapu|bebe/, FR = new THREE.Frustum(), M = new THREE.Matrix4(), S = new THREE.Sphere();
 const FAR = 100;   // oltre, nella foschia, una persona è pochi pixel: costava uno scheletro e 3-4 disegni a testa
 export class Crowd {
   constructor(scene, clips) {
     this.clips = clips; this.list = FOLK.map(([src, x, z, a, anim, path]) => { const n = new Actor(cast(src), scene); n.kind = src; n.pos.set(x, floorAt(x, z), z); n.root.rotation.y = a; n.home = a; n.anim = this.pick(anim); n.path = path; n.v = 0; n.pace = 1.05 + Math.random() * 0.3; n.play(n.anim, 0); n.body = { x, z, r: 0.28, h: 1.7, ref: { person: n } }; movers.add(n.body); return n; });
   }
-  /** Le donne camminano con il loro passo. */
-  step(n, a) { return a === 'walk' && /kudi|chachi|bebe/.test(n.kind) && this.clips.walk_f ? 'walk_f' : a; }
+  /** Il passo vero di chi si muove (clip con avanzamento in anims.json): chi porta usa carry_walk, le donne walk_f, chi ha fretta trotta. */
+  gait(n, v) { const c = this.clips, f = WOMAN.test(n.kind); return v > 1.8 && c.jog ? (f && c.jog_f ? 'jog_f' : 'jog') : n.anim === 'carry' && c.carry_walk ? 'carry_walk' : f && c.walk_f ? 'walk_f' : 'walk'; }
+  /** Da fermo: il suo lavoro (scopa, porta), altrimenti un idle a caso. */
+  rest(n) { return this.clips[n.anim]?.speed ? (Math.random() < 0.4 && this.clips.idle_b ? 'idle_b' : 'idle') : n.anim; }
   pick(a) { if (a === 'hoe' && this.clips.dig) return 'dig'; return a in this.clips ? a : { carry: 'walk', sweep: 'work', hoe: 'dig', phone: 'idle' }[a] ?? 'idle'; }
   update(dt, player, camera, rain) {
+    FR.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
     for (const n of this.list) {
       const d = n.pos.distanceTo(camera.position); n.root.visible = d < FAR; if (d > FAR) continue;
       const near = Math.hypot(player.x - n.pos.x, player.z - n.pos.z);
-      if (n.path) this.walk(n, dt, near, rain); else if (near < 2.6) { n.play(this.pick('namaste')); n.speed(1); n.face(player.x, player.z, Math.min(1, dt * 4)); } else { n.play(n.anim); n.root.rotation.y += Math.atan2(Math.sin(n.home - n.root.rotation.y), Math.cos(n.home - n.root.rotation.y)) * Math.min(1, dt * 2); }
+      if (n.path) this.walk(n, dt, near, rain); else if (near < 2.6) { if (!n.turnTo(player.x, player.z, dt)) { n.play(this.pick('namaste')); n.speed(1); } } else if (!n.turnTo(n.pos.x + Math.sin(n.home), n.pos.z + Math.cos(n.home), dt)) n.play(n.anim);
       n.body.x = n.pos.x; n.body.z = n.pos.z; if (n.scold > 0) { if (!n.told) { n.told = true; ui.toast(t(SCOLD[Math.floor(Math.random() * SCOLD.length)])); } n.scold -= dt; if (n.scold <= 0) n.told = false; n.face(player.x, player.z, Math.min(1, dt * 6)); }
-      n.updateAt(dt, d);
+      n.updateAt(dt, d, n.v > 0.12 && FR.intersectsSphere(S.set(n.pos, 1)));   // chi cammina in vista si anima a ogni frame: a 14 Hz il piede d'appoggio slitta col corpo
     }
   }
   walk(n, dt, near, rain) {
     const t = n.path[n.leg ??= 0], d = Math.hypot(t[0] - n.pos.x, t[1] - n.pos.z), stop = near < 1.9 || n.wait > 0; n.wait = Math.max(0, (n.wait ?? 0) - dt);
-    if (d < 0.7) { n.leg = (n.leg + 1) % n.path.length; n.wait = 1.5 + Math.random() * 4; }
-    n.v += ((stop ? 0 : n.pace * (rain > 0.4 ? 1.6 : 1)) - n.v) * Math.min(1, dt * 4);
-    if (n.v > 0.12) { const r = n.root.rotation; n.face(t[0], t[1], Math.min(1, dt * 3)); n.pos.x += Math.sin(r.y) * n.v * dt; n.pos.z += Math.cos(r.y) * n.v * dt; if (collide(n.pos, 0.28, 0, n.body.ref) && (n.stuck = (n.stuck ?? 0) + dt) > 2.5) { n.stuck = 0; n.leg = (n.leg + 1) % n.path.length; } n.play(this.step(n, n.anim)); n.speed(n.v / ((n.current === 'walk_f' ? 1.305 : 1.386) * n.scale)); }
-    else { n.play(near < 1.9 ? this.pick('namaste') : 'idle'); n.speed(1); }
+    if (d < 0.7) { n.leg = (n.leg + 1) % n.path.length; n.wait = 1.5 + Math.random() * 4; n.idle = this.rest(n); }
+    // Una svolta larga si fa sul posto, a passi (turn_l/turn_r), non scivolando in tondo.
+    if (!stop && n.v < 0.5 && n.turnTo(t[0], t[1], dt)) { n.v = Math.max(0, n.v - dt * 4); return; }
+    const old = OLD.test(n.kind), want = stop ? 0 : n.pace * (old ? 0.72 : 1) * (rain > 0.4 ? (old ? 1.25 : 1.6) : 1);
+    n.v += (want - n.v) * Math.min(1, dt * 4);
+    if (n.v > 0.12) {
+      const r = n.root.rotation, g = this.gait(n, n.v); n.face(t[0], t[1], Math.min(1, dt * 3)); n.pos.x += Math.sin(r.y) * n.v * dt; n.pos.z += Math.cos(r.y) * n.v * dt; n.pos.y = floorAt(n.pos.x, n.pos.z, n.pos.y);
+      if (collide(n.pos, 0.28, 0, n.body.ref) && (n.stuck = (n.stuck ?? 0) + dt) > 2.5) { n.stuck = 0; n.leg = (n.leg + 1) % n.path.length; }
+      n.play(g); n.speed(gaitScale(n.v, this.clips[g].speed ?? 1.386, n.scale));
+    } else { n.play(near < 1.9 ? this.pick('namaste') : n.idle ??= this.rest(n)); n.speed(1); }
   }
 }

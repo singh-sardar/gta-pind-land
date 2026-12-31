@@ -54,12 +54,19 @@ export class Actor {
   }
   speed(v) { if (this.current) this.actions[this.current].timeScale = v; }
   face(x, z, k = 1) { const t = Math.atan2(x - this.pos.x, z - this.pos.z), r = this.root.rotation; r.y += Math.atan2(Math.sin(t - r.y), Math.cos(t - r.y)) * k; }
+  /** Gira sul posto verso (x, z) a passi (turn_l/turn_r ruotano di 90°/s), poi torna alla clip di prima. true finché gira. */
+  turnTo(x, z, dt) {
+    const r = this.root.rotation, t = Math.atan2(x - this.pos.x, z - this.pos.z), off = Math.atan2(Math.sin(t - r.y), Math.cos(t - r.y));
+    if (Math.abs(off) < (this.turning ? 0.1 : 0.6) || !clips?.turn_l) { if (this.turning) { this.turning = false; this.play(this.rest, 0.3); this.speed(1); } r.y += off * Math.min(1, dt * 3); return false; }
+    if (!this.turning) { this.turning = true; this.rest = this.current; }
+    r.y += Math.sign(off) * Math.min(Math.abs(off), Math.PI / 2 * dt); this.play(off > 0 ? 'turn_l' : 'turn_r', 0.25); this.speed(1); return true;
+  }
   update(dt) { this.mixer.update(dt); stepCloth(this, dt); }
-  /** Aggiorna con meno frequenza chi è lontano e passa alla versione leggera. */
-  updateAt(dt, d) {
+  /** Aggiorna con meno frequenza chi è lontano e passa alla versione leggera; chi cammina in vista (moving) mai: i piedi slitterebbero. */
+  updateAt(dt, d, moving = false) {
     if (this.lo.length && (d > LOD_AT) !== this.far) { this.far = d > LOD_AT; for (const m of this.hi) if (!m.userData.off) m.visible = !this.far; for (const m of this.lo) m.visible = this.far; }
     if ((d < SHADOW_AT) !== this.shaded) { this.shaded = d < SHADOW_AT; for (const m of [...this.hi, ...this.lo]) m.castShadow = this.shaded; }
-    this.skip += dt; if (d < 22 || this.skip > (d < 45 ? 0.034 : 0.07)) { this.update(this.skip); this.skip = 0; }
+    this.skip += dt; if (d < 22 || moving || this.skip > (d < 45 ? 0.034 : 0.07)) { this.update(this.skip); this.skip = 0; }
   }
 }
 
