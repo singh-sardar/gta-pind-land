@@ -15,8 +15,6 @@ Updated with every push. `main` only holds playable versions.
 ## To do
 
 ### Next, after the release
-- [ ] Contact shadows (three's sss()) under feet and objects, high quality only
-- [ ] On the bullet the rider looks like he is flying in turns: better riding feel and lean
 - [ ] Morni, Patiala Shahi and Wattan Wali paggs: lines on one side, plain on the other, as real ones usually are; study reference photos and remake the models
 - [ ] Different kinds of kheti and different mandis depending on the season
 - [ ] At least 10 crops to grow, each with its own way of farming
@@ -136,6 +134,8 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Bullet riding: the rider stays on the seat at any lean, realistic lean and braking pitch, hands on the grips, head kept level
+- [x] Contact shadows under feet, hands and objects on the high quality setting
 - [x] KTX2 textures: texture memory on the GPU halved (1271 to 593 MB); unused HDRI skies removed
 - [x] Fixes: motion blur removed completely; no more dark discs and squares around dust, smoke and rain; grass and crops no longer pop in near the camera when running or driving fast
 - [x] The sun follows its real path by hour and season, with a physical sky, clouds that follow the weather, moonlight at night and low fog in dhund and andhi; rain stays out under roofs and trees

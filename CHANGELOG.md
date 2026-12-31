@@ -5,6 +5,8 @@ What changed in each release of Gta Pind Land. Newest first.
 ## Unreleased
 
 ### Better
+- Riding the bullet feels real: you lean into turns and stay on the seat, hands on the handlebar.
+- Short contact shadows under feet and objects on high quality.
 - Textures use half the graphics memory (KTX2 compression).
 
 ## 0.7.0 · 2026-12-31
