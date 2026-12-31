@@ -13,6 +13,7 @@ import { createVillage, floorAt } from './village.js';
 import { addBox, collide, clearDistance, inFront, movers } from './physics.js';
 import { Things, dent, undent } from './things.js';
 import { Actor, HOLD, Player, registerClips, setDastar, dress } from './actors.js';
+import { ROPE, leash, ropePoints } from './rope.js';
 import { CLOTHES, buy, price, stall } from './shop.js';
 import { Tractor } from './tractor.js';
 import { Bike } from './bike.js';
@@ -165,13 +166,20 @@ async function applyMood(i) {
 
 /* ---- Animali ---- */
 function leadCow(dt) {
-  const c = g.cow, p = player.pos, dx = p.x - c.pos.x, dz = p.z - c.pos.z, d = Math.hypot(dx, dz);
+  const c = g.cow, p = player.pos, f = Math.sin(c.obj.rotation.y), k = Math.cos(c.obj.rotation.y), head = { x: c.pos.x + f * 1.25, z: c.pos.z + k * 1.25 }, d = Math.hypot(p.x - head.x, p.z - head.z) || 1e-6, x0 = c.pos.x, z0 = c.pos.z;
+  if (d > ROPE + 3) { const e = Math.hypot(p.x - c.pos.x, p.z - c.pos.z); c.pos.set(p.x - (p.x - c.pos.x) / e * (ROPE + 1), c.pos.y, p.z - (p.z - c.pos.z) / e * (ROPE + 1)); return; }   // loaded far apart: she is already at your side
   let v = 0;
-  if (c.stubborn > 0 && d > 2.6 && d < 14) { v = Math.min(2.6, (d - 2.2) * 1.3); c.stubborn -= v * dt; if (c.stubborn <= 0) { audio.moo(); ui.toast(t(['Rani won’t budge. Go close and coax her (E)', 'ਰਾਣੀ ਅੜ ਗਈ। ਕੋਲ ਜਾ ਕੇ ਮਨਾ (E)'])); } }
-  if (v > 0.05) { c.pos.x += dx / d * v * dt; c.pos.z += dz / d * v * dt; collide(c.pos, 0.6, 0, c.body.ref); c.actor.face(p.x, p.z, Math.min(1, dt * 2.5)); }
+  if (c.stubborn > 0 && d > ROPE * 0.6) { v = Math.min(2.6, (d - ROPE * 0.5) * 1.3); c.pos.x += (p.x - head.x) / d * v * dt; c.pos.z += (p.z - head.z) / d * v * dt; c.actor.face(p.x, p.z, Math.min(1, dt * 2.5)); }
+  if (c.stubborn > 0) { const q = leash(p, { x: c.pos.x + f * 1.25, z: c.pos.z + k * 1.25 }); c.pos.x = q.x - f * 1.25; c.pos.z = q.z - k * 1.25; collide(c.pos, 0.6, 0, c.body.ref); }   // taut rope pulls her along
+  const b = leash({ x: c.pos.x + f * 1.25, z: c.pos.z + k * 1.25 }, p); p.x = b.x; p.z = b.z;   // if she won't or can't follow, the rope holds you back
+  const moved = Math.hypot(c.pos.x - x0, c.pos.z - z0); v = moved / Math.max(dt, 1e-3);
+  if (c.stubborn > 0) { c.stubborn -= moved; if (c.stubborn <= 0) { audio.moo(); ui.toast(t(['Rani won’t budge. Go close and coax her (E)', 'ਰਾਣੀ ਅੜ ਗਈ। ਕੋਲ ਜਾ ਕੇ ਮਨਾ (E)'])); } }
   c.actor.play(v > 0.1 ? 'walk' : 'idle'); if (c.actor.anim.walk) c.actor.anim.walk.timeScale = Math.max(0.6, v / 0.95);
-  const a = player.pos, h = c.pos.clone().add(new THREE.Vector3(Math.sin(c.obj.rotation.y), 0, Math.cos(c.obj.rotation.y)).multiplyScalar(1.25)), arr = rope.geometry.attributes.position;
-  for (let i = 0; i <= 12; i++) { const t = i / 12; arr.setXYZ(i, a.x + (h.x - a.x) * t, 0.95 + 0.15 * t - Math.max(0, 1.4 - d * 0.18) * t * (1 - t) * 2, a.z + (h.z - a.z) * t); } arr.needsUpdate = true;
+}
+/** Rope from the right fist to Rani's halter, drawn after the pose of this frame. */
+function drawRope() {
+  const c = g.cow, a = inFist(fist('r'), 0), h = { x: c.pos.x + Math.sin(c.obj.rotation.y) * 1.25, y: 1.1, z: c.pos.z + Math.cos(c.obj.rotation.y) * 1.25 }, arr = rope.geometry.attributes.position;
+  ropePoints({ x: a.x, y: a.y, z: a.z }, h, ROPE, 12).forEach((q, i) => arr.setXYZ(i, q.x, q.y, q.z)); arr.needsUpdate = true;
 }
 
 /* ---- Interazioni (E) ---- */
@@ -226,7 +234,7 @@ const interactions = [
   { at: () => g.explore.ladder ?? { x: 1e4, z: 0 }, r: 1.4, label: ['Climb up', 'ਉੱਪਰ ਚੜ੍ਹੋ'], when: () => player.pos.y < 1, act() { player.pos.set(g.explore.top.x, 2.62, g.explore.top.z); vel = 0; snap = true; } },
   { at: () => g.gatka.at(), r: 2.4, label: () => t(save.gatka ? ['Gatka display with the ustad', 'ਉਸਤਾਦ ਨਾਲ ਗਤਕਾ ਖੇਡੋ'] : ['Learn gatka', 'ਗਤਕਾ ਸਿੱਖੋ']), when: () => !g.gatka.on && idleHands() && !g.spar.on, act: () => g.gatka.start() },
   { at: () => g.spar.pos, r: 2.2, label: ['Friendly bout with the pehlwan', 'ਪਹਿਲਵਾਨ ਨਾਲ ਦੋਸਤਾਨਾ ਮੁਕਾਬਲਾ'], when: () => !g.spar.on && !g.spar.over && !held && !g.carrying, act: () => g.spar.start() },
-  { at: () => { const m = nearest(manjis, p => ({ x: p[1], z: p[2] })); return { x: m[1], z: m[2], m }; }, r: 1.6, label: ['Sit on the manji', 'ਮੰਜੀ ’ਤੇ ਬੈਠੋ'], when: () => !g.carrying && !g.leading && !held, act() { const [, x, z, a] = this.at().m, p = player.pos, sx = Math.sin(a + Math.PI / 2), sz = Math.cos(a + Math.PI / 2), k = Math.sign((p.x - x) * sx + (p.z - z) * sz) || 1; sitting = { x: p.x, z: p.z }; p.set(x + sx * k * 0.22, 0, z + sz * k * 0.22); player.root.rotation.y = stance = a + Math.PI / 2 * k; vel = 0; player.play(clip('sit_down', 'sit'), 0.15); after(1.65, () => { if (sitting) player.play('sit', 0.25); }); } },
+  { at: () => { const m = nearest(manjis, p => ({ x: p[1], z: p[2] })); return { x: m[1], z: m[2], m }; }, r: 1.6, label: ['Sit on the manji', 'ਮੰਜੀ ’ਤੇ ਬੈਠੋ'], when: () => !g.carrying && !g.leading && !held, act() { const [, x, z, a] = this.at().m, p = player.pos, sx = Math.sin(a), sz = Math.cos(a), k = Math.sign((p.x - x) * sx + (p.z - z) * sz) || 1, l = THREE.MathUtils.clamp((p.x - x) * sz - (p.z - z) * sx, -0.55, 0.55); sitting = { x: p.x, z: p.z }; p.set(x + sx * k * 0.28 + sz * l, 0, z + sz * k * 0.28 - sx * l); player.root.rotation.y = stance = a + (k < 0 ? Math.PI : 0); vel = 0; player.play(clip('sit_down', 'sit'), 0.15); after(1.65, () => { if (sitting) player.play('sit', 0.25); }); } },
   { at: () => nearest(herd.list.filter(a => a !== g.cow && !a.air), a => a.pos).pos, r: 2, label: ['Stroke the animal', 'ਪਲੋਸੋ'], when: () => !held && !g.carrying, act() { const a = nearest(herd.list.filter(a => a !== g.cow), a => a.pos); a.to = null; a.tame = 4; gesture(a.pos.x, a.pos.z, 2.2, a.body.h > 1 ? 'pet' : clip('squat', 'pet')); if (a.body.h > 1) audio.moo(); } },
   { at: () => nearest(folk(), n => n.pos).pos, r: 1.8, label: () => { const n = someone().who.name; return t([`Talk to ${n[0]}`, `${n[1]} ਨਾਲ ਗੱਲ ਕਰੋ`]); }, when: () => !held && !g.carrying && !g.langar.serving && !g.gatka.on, act() { const n = someone(); gesture(n.pos.x, n.pos.z, 1.8, 'namaste'); chatter(n.who); } },
   { at: () => nearest(TEA, q => q.stand).stand, r: 1.1, label: () => { const q = nearest(TEA, q => q.stand); return q.price ? t([`Drink chaa (₹${q.price})`, `ਚਾਹ ਪੀਓ (₹${q.price})`]) : t(['Drink chaa', 'ਚਾਹ ਪੀਓ']); }, when: () => !held && !g.carrying && !g.leading && 'drink' in clipsKnown, act: () => drinkTea(nearest(TEA, q => q.stand)) },
@@ -655,6 +663,7 @@ function tick(dt) {
   herd.update(dt, playing ? player.pos : null, camera, w);
   for (const q of TEA) if (q.hand && hand) gripCup(q.cup, THREE.MathUtils.smoothstep(hand.getWorldPosition(v3).y - player.pos.y, 1.05, 1.35));
   if (g.carrying && hand) gripCup(glass, 0);
+  if (g.leading && hand) drawRope();
   g.gatka.hold(player, playing && mode === 'walk' && !held && !g.carrying && !g.leading && !g.tool && !sitting && !save.job && !g.langar.serving && !g.spar.on && (still <= 0 || /^(gatka|stick)/.test(player.current)));
   if (playing) moveCamera(dt); else titleCamera(dt);
   haze.position.copy(camera.position); village.update(dt, time, w.rain, day); forest.update(camera); crops.update(camera);
@@ -716,7 +725,7 @@ async function init() {
   g.tractor = new Tractor(scene); g.things = new Things(scene); g.bike = new Bike(scene, 69.4, 35.4, 0.3); g.explore = new Explore(scene, g, colliders);
   const known = registerClips([...clips.people, ...clips.anims]); for (const k in anims) if (known[k]) known[k].root = anims[k].root, known[k].marks = anims[k].marks;   // curve di avanzamento e contatti
   const hv = (x, z) => toWorld(PLACES.haveli, x, z);
-  g.spots = { bebe: hv(-6, 4.4), mirror: { ...hv(-3.4, -1.75), face: Math.PI / 2 }, almirah: hv(-5, -1.5), bed: hv(2.6, -1.75), shed: hv(6, 2.7), shedAngle: Math.PI, gate: hv(0, 9), starter: toWorld(PLACES.motor, -0.6, 2.1), tank: toWorld(PLACES.tubewell, 0, 0), gurdwara: toWorld(PLACES.gurdwara, 0, -1.6), shop: toWorld(PLACES.shop, 0, 2.6), mistri: hv(3.4, 10.4) };
+  g.spots = { bebe: hv(-6, 4.4), mirror: { ...hv(-3.4, -1.75), face: Math.PI / 2 }, almirah: hv(-5, -1.5), bed: hv(2.6, -1.95), shed: hv(6, 2.7), shedAngle: Math.PI, gate: hv(0, 9), starter: toWorld(PLACES.motor, -0.6, 2.1), tank: toWorld(PLACES.tubewell, 0, 0), gurdwara: toWorld(PLACES.gurdwara, 0, -1.6), shop: toWorld(PLACES.shop, 0, 2.6), mistri: hv(3.4, 10.4) };
   player = new Player(who === 'f' && has('player_f') ? 'player_f' : 'player', scene); const st = hv(0, 2); player.pos.set(save.at?.[0] ?? st.x, 0, save.at?.[1] ?? st.z); player.root.rotation.y = Math.PI / 2;
   if (who === 'f') drape(save.chunni); else setDastar(player, save.style, save.color); wear(save.outfit, save.cloth); setFirstPerson(firstPerson);
   hand = player.bone(/hand.*r$|r.*hand$/i);
