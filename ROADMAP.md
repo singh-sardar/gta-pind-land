@@ -6,6 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
+- [ ] Release fixes from the critic review: kahi through the dastar, player beard, dark night and sunset, gurdwara fps, borrowing feedback, mirror, weather glitches, first minute
 - [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
 - [ ] Bodies have weight and volume, not a skeleton under empty skin
 - [ ] Realistic clothes and cloth everywhere in the game
