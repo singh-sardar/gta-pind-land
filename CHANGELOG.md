@@ -4,6 +4,9 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+### New
+- The pind is more than three times bigger: a neighbouring village (Nawan Pind) with its own gurdwara, a north basti, the Adda bazaar on the main road, six deras among the fields, two more plots to buy, 4 new places to discover.
+
 ### Better
 - Realistic sound: engines that rev and change gear, a different horn for every vehicle, tyres and brakes, animals calling from where they stand, dawn chorus, wind, rain on tin roofs, water and footsteps by surface. New volumes for everything and for animals.
 - Morni, Patiala Shahi and Vattan wali paggs look like real ones: larr on one side, plain on the other.

@@ -10,7 +10,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Every vehicle can be borrowed with permission or taken without it (the owner complains, reputation drops)
 - [ ] Take a vehicle without permission: the owner complains and your reputation in the pind drops
 - [ ] Press any vehicle into use that you find around the map (with the light consequences already planned)
-- [ ] Bigger pind: at least 3 times larger, with more mohallas, lanes, houses, fields and people, still smooth
 - [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
 - [ ] Bodies have weight and volume, not a skeleton under empty skin
 - [ ] Realistic clothes and cloth everywhere in the game
@@ -132,6 +131,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Bigger pind (3.4x): Nawan Pind, north basti, Adda bazaar, six deras, 133 houses, 269 fields, two new plots, longer roads and canal
 - [x] NPCs walk for real: walk cycles matched to speed (women and carriers too), turns on the spot, ground following, slower elderly; no more sliding
 - [x] Flat colours fix: loading waits for every texture; WebGL format guard; recovery after a GPU reset
 - [x] Realistic sound (synthesized): engines with RPM and gears, a different horn per vehicle, tyres, brakes, doppler; animals where they stand; dawn chorus, wind, rain on tin roofs, water, footsteps by surface
