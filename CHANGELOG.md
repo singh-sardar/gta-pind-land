@@ -15,6 +15,9 @@ What changed in each release of Gta Pind Land. Newest first.
 - The game is about half the size: textures at the 1024 px the game actually uses (202 MB to 26 MB), lighter loudspeaker audio.
 
 ### New
+- The sun moves across the sky by the real hour and season, with clouds, moonlight, ground fog and lightning with thunder.
+- When you tie your dastar or parna the cloth is in your hands and the dastar grows wrap by wrap.
+- Real cloth that moves in the wind: the Nishan Sahib, a pennant on the tractor and a washing line at home.
 - Dust, clods, mud and chaff fly when you work the khet; ruts and footprints stay in the ground, mud sticks to the tractor and the rain washes it off; rings in puddles when it rains.
 - Five new kinds of houses in the pind and out in the fields: kacha mud house, old Nanakshahi brick house, modern kothi, shop-house and dera. Older saves find the village rearranged.
 - A farming year: plough, sow, water at night, spread urea or gobar khad by hand, harvest with the combine and sell at the mandi. It repeats every season.

@@ -11,9 +11,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Bodies have weight and volume, not a skeleton under empty skin
 - [ ] Realistic clothes and cloth everywhere in the game
 - [ ] Weather: more realistic
-- [ ] The sun moves and the light changes through the day
-- [ ] Lightning
-- [ ] When you tie a dastar, parna and the like, the cloth is in your hands during the movements
 
 ## To do
 
@@ -136,6 +133,10 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] The sun follows its real path by hour and season, with a physical sky, clouds that follow the weather, moonlight at night and low fog in dhund and andhi; rain stays out under roofs and trees
+- [x] Lightning: visible bolts with a flash of light from their direction, thunder delayed by distance; never near people or animals
+- [x] Tying the dastar or parna: the cloth is between your hands and the dastar grows wrap by wrap; it never goes below the shoulders
+- [x] Clothes: soft sheen on cotton and wool, kurta flaps swing apart; Nishan Sahib, a tractor pennant and a washing line in real cloth; a real body when bathing
 - [x] Field work looks real: dust plumes, clods, mud and chaff particles, wheel ruts and footprints pressed into the ground, raised furrows near the camera, mud building up on the tractor and bike, rain rings in puddles
 - [x] Five new kinds of houses (kacha mud house with chhappar, old Nanakshahi brick house with jharokha, modern kothi with football water tank, shop-house, dera with dalaan) and seven new textures; 37 houses in the pind
 - [x] WebGPU performance: GPU compute culling for trees and crops, real shader warm-up (no freeze at Play), lighter post and shadows; 60 fps in the start view on Apple Silicon
