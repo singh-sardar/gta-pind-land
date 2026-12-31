@@ -9,13 +9,17 @@ export function makeRibbon(n, len, a = { x: 0, y: 0, z: 0 }, b = { x: len, y: 0,
   return { n, len, p, q: p.slice() };
 }
 
-/** Push point i out of the ellipsoid head = { c, ax: [u, v, w] unit axes, r: [ru, rv, rw] }. */
+/** Push point i out of the ellipsoid head = { c, ax: [u side, v up, w forward] unit axes, r: [ru, rv, rw], brow? } and out of the face. */
 function collide(p, i, h) {
   const dx = p[i] - h.c.x, dy = p[i + 1] - h.c.y, dz = p[i + 2] - h.c.z, [U, V, W] = h.ax;
   const u = (dx * U.x + dy * U.y + dz * U.z) / h.r[0], v = (dx * V.x + dy * V.y + dz * V.z) / h.r[1], w = (dx * W.x + dy * W.y + dz * W.z) / h.r[2], d = Math.hypot(u, v, w);
-  if (d >= 1 || d < 1e-6) return;
-  const k = 1 / d;   // radial projection onto the surface: good enough for a head-shaped ellipsoid
-  const lu = u * k * h.r[0], lv = v * k * h.r[1], lw = w * k * h.r[2];
+  // face: in front of the ear plane (w > 0) and below the brow (h.brow, height in v units) the cloth goes back to the
+  // side of the head above the ears, never across the eyes or nose
+  const face = h.brow !== undefined && w > 0 && v < h.brow && d < 1.6;
+  if (!face && (d >= 1 || d < 1e-6)) return;
+  let lu, lv, lw;
+  if (face) { const s = Math.sign(u) || 1, ru = Math.sqrt(Math.max(0, 1 - h.brow * h.brow)); lu = s * Math.max(Math.abs(u), ru * 1.02) * h.r[0]; lv = h.brow * h.r[1]; lw = -0.05 * h.r[2]; }
+  else { const k = 1 / d; lu = u * k * h.r[0]; lv = v * k * h.r[1]; lw = w * k * h.r[2]; }   // radial projection onto the surface: good enough for a head-shaped ellipsoid
   p[i] = h.c.x + U.x * lu + V.x * lv + W.x * lw; p[i + 1] = h.c.y + U.y * lu + V.y * lv + W.y * lw; p[i + 2] = h.c.z + U.z * lu + V.z * lv + W.z * lw;
 }
 
