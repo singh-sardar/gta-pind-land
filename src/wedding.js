@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { spawn } from './assets.js';
 import { Actor } from './actors.js';
+import { gaitScale } from './gait.js';
 import { cast } from './people.js';
 import { toWorld, PLACES } from './layout.js';
 
@@ -43,7 +44,7 @@ export class Wedding {
     if (!this.jaago[0].root.visible) return;
     const lead = this.along(this.walked), me = this.g.player.pos, near = Math.hypot(me.x - lead.x, me.z - lead.z) < 11; if (near && !lead.end) this.walked += dt * 1.35;
     this.arrived = lead.end;
-    for (const n of this.jaago) { const p = this.along(Math.max(0, this.walked - n.offset)); n.pos.set(p.x, 0, p.z); const r = n.root.rotation; r.y += Math.atan2(Math.sin(p.a - r.y), Math.cos(p.a - r.y)) * Math.min(1, dt * 3); n.play(near && !lead.end ? this.pick('carry') : this.pick('gidha')); n.update(dt); }
+    for (const n of this.jaago) { const p = this.along(Math.max(0, this.walked - n.offset)); n.pos.set(p.x, 0, p.z); const r = n.root.rotation; r.y += Math.atan2(Math.sin(p.a - r.y), Math.cos(p.a - r.y)) * Math.min(1, dt * 3); const go = near && !lead.end && this.walked > n.offset, k = go ? (this.clips.walk_f ? 'walk_f' : 'walk') : this.pick('gidha'); n.play(k); n.speed(go ? gaitScale(1.35, this.clips[k].speed ?? 1.386, n.scale) : 1); n.update(dt); }   // 'carry' è una posa ferma: camminando le donne scivolavano
   }
   get leadPos() { return this.along(this.walked); }
   animate(dt, camera) {

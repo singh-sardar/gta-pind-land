@@ -36,7 +36,7 @@ export class Animal {
       const dx = this.to.x - p.x, dz = this.to.z - p.z, near = Math.hypot(dx, dz) < (this.friend ? 2.2 : 0.4); this.v += ((near ? 0 : this.pace) - this.v) * Math.min(1, dt * 3);
       if (near) { this.to = null; this.wait = 3 + Math.random() * 9; this.pick = null; }
       else { this.actor.face(this.to.x, this.to.z, Math.min(1, dt * 2.6)); const r = this.obj.rotation.y, x = p.x, z = p.z; p.x += Math.sin(r) * this.v * dt; p.z += Math.cos(r) * this.v * dt; if (collide(p, k.r, 0, this.body.ref) && Math.hypot(p.x - x, p.z - z) < this.v * dt * 0.4 && (this.stuck = (this.stuck ?? 0) + dt) > 1) { this.stuck = 0; this.to = null; } p.y = floorAt(p.x, p.z, p.y); }
-      const run = k.run && this.v > 2 ? 'run' : 'walk'; this.actor.play(run, 0.25); if (this.actor.anim[run]) this.actor.anim[run].timeScale = Math.max(0.5, this.v / k[run]);
+      const run = k.run && this.v > 2 ? 'run' : 'walk'; this.actor.play(run, 0.25); if (this.actor.anim[run]) this.actor.anim[run].timeScale = Math.max(0.2, this.v / k[run]);
     } else {
       this.v = 0; this.tame = Math.max(0, (this.tame ?? 0) - dt); this.pick ??= this.name === 'peacock' && wet > 0.05 ? 'dance' : k.rest[Math.floor(Math.random() * k.rest.length)]; this.actor.play(this.tame ? 'idle' : this.friend ? 'sit' : this.pick, 0.5);
       if ((this.wait -= dt) < 0) { this.pick = null; this.wait = 4 + Math.random() * 9; if (!this.tied && k.walk) { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * k.roam; this.go(this.home.x + Math.sin(a) * r, this.home.z + Math.cos(a) * r, k.walk); } }
