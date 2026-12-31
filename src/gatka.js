@@ -61,6 +61,7 @@ export class Gatka {
     n.body.traverse(o => { if (!o.isMesh) return; if (/^dastar_/.test(o.material.name)) { o.visible = false; o.userData.off = true; } else if (/^(tex_cotton|lod_)/.test(o.material.name)) { o.material = own.get(o.material) ?? own.set(o.material, o.material.clone()).get(o.material); o.material.color.set(BANA[bana]); } });
     setDastar(n, 'dastar_dumalla', BANA[dumalla]);
     n.pos.set(X, floorAt(X, Z), Z); n.root.rotation.y = n.home = a; n.anim = anim; n.play(anim === 'pair' ? 'idle' : anim, 0); if (!/^sit/.test(anim)) n.stick = soti(scene);
+    n.root.visible = false; if (n.stick) n.stick.visible = false;   // update() li mostra da vicino (gira solo in partita: sul titolo restavano accesi a 190 m)
     movers.add({ x: X, z: Z, r: 0.3, h: 1.75, ref: { person: n } }); return n;
   }
   at() { return this.ustad.pos; }

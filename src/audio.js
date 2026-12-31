@@ -7,8 +7,10 @@ const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(0.0001, t); g.gain.lin
 function noise(type, freq, q = 1) { const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = ctx.createGain(); g.gain.value = 0; s.connect(f).connect(g).connect(master); s.start(0, Math.random() * 2); return { f, g }; }
 
 export const audio = {
-  start() {
-    if (ctx) return ctx.resume();
+  start() { if (!ctx) this.prepare(); return ctx.resume(); },
+  /** Crea il grafo sospeso durante il caricamento: farlo al clic su Gioca bloccava il primo fotogramma per ~300 ms. */
+  prepare() {
+    if (ctx) return;
     ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = 0.7; const lim = ctx.createDynamicsCompressor(); master.connect(lim).connect(ctx.destination); for (const k of ['fx', 'veh']) { N[k] = ctx.createGain(); N[k].gain.value = 0.7; N[k].connect(lim); }
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     N.wind = noise('lowpass', 320); N.wind.g.gain.value = 0.035;

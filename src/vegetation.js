@@ -6,6 +6,7 @@ import { toNode } from './tsl.js';
 import { fieldAt, trees, farTrees, CROPS } from './layout.js';
 import { FIELD } from './farm.js';
 import { cluster, pickLod, frustumOf, inView, thinCards } from './meshlets.js';
+import { gpuCuller, fromStorage } from './gpucull.js';
 
 /** Aggiunge il vento: il peso sta in uv1.x (0 = fermo, 1 = punta). Nodi TSL sul materiale della pianta.
     shortcut: la fase del vento usa la posizione del vertice nel mondo (dopo l'istanza) invece dell'origine dell'istanza;
@@ -32,12 +33,17 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3
 
 /** Un insieme di InstancedMesh che condividono le stesse posizioni (es. corteccia + foglie). */
 class Pool {
-  constructor(name, capacity, scene, { layer = 0, amount = 0, shadow = false, flat = false, windOn = /leaves|far/i, thin = 0 } = {}) {
-    this.n = 0; this.capacity = capacity;
+  constructor(name, capacity, scene, { layer = 0, amount = 0, shadow = false, flat = false, windOn = /leaves|far/i, thin = 0, gpu = null } = {}) {
+    this.n = 0; this.capacity = capacity; this.gpu = gpu;
     this.parts = meshesOf(name).map(({ geometry, material }) => {
       const leaf = windOn.test(material.name);
       if (thin && /leaves/.test(material.name)) geometry = thinCards(geometry, thin);   // livello di mezzo: metà delle foglie, più grandi
       if (leaf && !geometry.attributes.uv1) geometry.setAttribute('uv1', new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count * 2), 2));
+      if (gpu) {   // istanze scelte e compattate dal compute (gpucull.js): una Mesh con disegno indiretto
+        const m = new THREE.Mesh(gpu.cull.indirect(geometry, gpu.pool), fromStorage(leaf ? windy(material, amount, flat) : material, gpu.cull.matrices, gpu.cull.base(gpu.pool)));
+        m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; m.layers.set(layer);
+        scene.add(m); return m;
+      }
       const im = new THREE.InstancedMesh(geometry, leaf ? windy(material, amount, flat) : material, capacity);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       im.frustumCulled = false; im.castShadow = shadow; im.receiveShadow = true; im.count = 0;
@@ -50,11 +56,17 @@ class Pool {
   add(x, y, z, a, sx, sy) {
     if (this.n >= this.capacity) return;
     M.compose(P.set(x, y, z), Q.setFromAxisAngle(UP, a), S.set(sx, sy, sx));
+    if (this.gpu) { const { cull, sphere: b } = this.gpu, i = cull.bases[this.gpu.pool] + this.n++, k = Math.max(sx, sy); M.toArray(cull.W, i * 16); cull.B.set([x, y + b.center.y * sy, z, b.radius * k + 0.3], i * 4); return; }   // +0.3: il vento piega le punte
     for (const p of this.parts) M.toArray(p.instanceMatrix.array, this.n * 16);
     this.n++;
   }
-  end() { if (this.n || this.was) for (const p of this.parts) { p.count = this.n; p.instanceMatrix.clearUpdateRanges(); p.instanceMatrix.addUpdateRange(0, this.n * 16); p.instanceMatrix.needsUpdate = true; } }
+  end() {
+    if (this.gpu) { const { cull, pool } = this.gpu, b = cull.bases[pool]; for (let i = this.n; i < this.was; i++) cull.B[(b + i) * 4 + 3] = -1e9; cull.flush(b, b + Math.max(this.n, this.was)); return; }   // vuoti: raggio negativo, mai visibili
+    if (this.n || this.was) for (const p of this.parts) { p.count = this.n; p.instanceMatrix.clearUpdateRanges(); p.instanceMatrix.addUpdateRange(0, this.n * 16); p.instanceMatrix.needsUpdate = true; } }
 }
+
+/** Sfera che contiene tutte le parti del modello (nello spazio del modello). */
+const sphereOf = name => { const b = new THREE.Box3(); for (const { geometry } of meshesOf(name)) { geometry.computeBoundingBox(); b.union(geometry.boundingBox); } return b.getBoundingSphere(new THREE.Sphere()); };
 
 const hash = (x, z) => { let h = Math.imul(x * 8 | 0, 374761393) + Math.imul(z * 8 | 0, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
@@ -69,10 +81,14 @@ const usable = n => has(n) ? n : STAND_IN[n] ?? 'wheat_green';
 const RINGS = [{ cell: 0.5, from: 0, to: 12 }, { cell: 1, from: 12, to: 30 }, { cell: 2, from: 30, to: 58 }];
 
 export class CropScatter {
-  constructor(scene, farm, grassAt) {
+  constructor(scene, farm, grassAt, renderer) {
     this.farm = farm; this.grassAt = grassAt; this.season = 0; this.dirty = true;
     this.pools = {};
-    for (const n of new Set(['wheat_green', 'wheat_stubble', 'grass_tuft', 'grass_dry', 'grass_tall', ...SEASON_CROPS.flat()].map(usable))) this.pools[n] = new Pool(n, 5200, scene, { layer: 1, amount: n.includes('stubble') ? 0 : 0.12, windOn: /./, flat: true });
+    const names = [...new Set(['wheat_green', 'wheat_stubble', 'grass_tuft', 'grass_dry', 'grass_tall', ...SEASON_CROPS.flat()].map(usable))], CAP = 5200;
+    // WebGPU: la CPU sceglie le piantine come prima, il compute (gpucull.js) scarta quelle fuori dall'inquadratura e niente copie delle matrici per il motion blur
+    const cull = this.gpu = renderer?.backend.isWebGPUBackend && !location.search.includes('cpucull') && gpuCuller(renderer, names.flatMap((_, p) => Array.from({ length: CAP }, () => ({ matrix: M, center: P, radius: -1e9, max: [1e9], pools: [p] }))), names.map(() => CAP));
+    names.forEach((n, p) => { this.pools[n] = new Pool(n, CAP, scene, { layer: 1, amount: n.includes('stubble') ? 0 : 0.12, windOn: /./, flat: true, gpu: cull && { cull, pool: p, sphere: sphereOf(n) } }); });
+    if (cull) cull.done();
     this.last = new THREE.Vector4(1e9);
   }
   own(x, z) {
@@ -83,6 +99,7 @@ export class CropScatter {
     return this.season === 1 ? 'wheat_green' : 'wheat_gold';
   }
   update(camera, focus) {
+    if (this.gpu) { camera.updateMatrixWorld(); this.gpu.update(frustumOf(camera, this.frustum ??= new THREE.Frustum()), camera.position); }
     const yaw = Math.atan2(...(() => { const d = camera.getWorldDirection(P); return [d.x, d.z]; })());
     const l = this.last, cp = camera.position;
     const ver = (this.tracks?.version ?? 0) + (this.grazed?.version ?? 0), now = performance.now();
@@ -122,26 +139,46 @@ export class CropScatter {
 }
 
 // Livelli di dettaglio: [modello, distanza massima, vento, ombra, foglie diradate]. Distanze ampie: le piante ci sono già prima di arrivarci.
+// Oltre 80 m gli alberi non proiettano più ombra: la cascata lontana è comunque morbida e costava metà del passaggio delle ombre.
 const SPECIES = {
-  ...Object.fromEntries(['bohar', 'neem', 'tahli', 'safeda', 'kikkar'].map(k => [k, [[`${k}_lod0`, k === 'bohar' ? 75 : 40, k === 'safeda' ? 0.35 : 0.18, true], [`${k}_lod1`, 170, 0.18, true], [`${k}_far`, 1e9, 0, false]]])),
+  ...Object.fromEntries(['bohar', 'neem', 'tahli', 'safeda', 'kikkar'].map(k => [k, [[`${k}_lod0`, k === 'bohar' ? 75 : 40, k === 'safeda' ? 0.35 : 0.18, true], [`${k}_lod1`, 80, 0.18, true], [`${k}_lod1`, 170, 0.18, false], [`${k}_far`, 1e9, 0, false]]])),
   kinnow: [['kinnow', 32, 0.1, true], ['kinnow_lod1', 90, 0.1, true], ['kinnow_lod1', 220, 0.1, true, 2]],
   kela: [['kela', 110, 0.35, true]], amrood: [['amrood', 45, 0.14, true], ['amrood', 120, 0.14, true, 2]], shrub: [['shrub', 30, 0.1, false], ['shrub', 70, 0.1, false, 2]], bougainvillea: [['bougainvillea', 120, 0.08, true]], bel: [['bel', 90, 0.05, false]],
   hedge: [['hedge', 130, 0.02, true]], flower_pot: [['flower_pot', 60, 0.05, false]], tulsi_pot: [['tulsi_pot', 60, 0.05, false]], reeds: [['reeds', 150, 0.3, false]], lotus: [['lotus', 130, 0, false]],
 };
 const PAD = 22;                                             // altezza degli alberi + ombre che entrano da fuori campo
 export class Forest {
-  constructor(scene) {
+  constructor(scene, renderer) {
     const all = [...trees, ...farTrees.map(t => ({ ...t, far: true }))], count = {};
     for (const t of all) count[t.kind] = (count[t.kind] ?? 0) + 1;
+    this.frustum = new THREE.Frustum();
+    if (renderer?.backend.isWebGPUBackend && !location.search.includes('cpucull')) { this.gpu = this.onGpu(scene, renderer, all, count); return; }
     this.pools = {}; this.max = {};
     for (const k in SPECIES) {
       this.pools[k] = SPECIES[k].map(([name, , amount, shadow, thin]) => new Pool(name, count[k] ?? 1, scene, { amount, shadow, thin, windOn: k in { reeds: 1, shrub: 1 } ? /./ : /leaves|far|flower|crop|fruit/i }));
       this.max[k] = SPECIES[k].map(l => l[1]);
     }
     this.clusters = cluster(all, 32);
-    this.pos = new THREE.Vector3(1e9, 0, 0); this.dir = new THREE.Vector3(); this.frustum = new THREE.Frustum();
+    this.pos = new THREE.Vector3(1e9, 0, 0); this.dir = new THREE.Vector3();
+  }
+  /** Stesse specie e livelli, ma scelta e culling per istanza in un compute shader a ogni fotogramma. */
+  onGpu(scene, renderer, all, count) {
+    const sizes = [], levels = {};
+    for (const k in SPECIES) levels[k] = SPECIES[k].map(() => (sizes.push(count[k] ?? 1), sizes.length - 1));
+    const sphere = {};   // centro e raggio del modello più grande della specie
+    for (const k in SPECIES) sphere[k] = sphereOf(SPECIES[k][0][0]);
+    const cull = gpuCuller(renderer, all.map(t => {
+      const s = sphere[t.kind], lv = SPECIES[t.kind], far = t.far ? lv.length - 1 : -1;
+      M.compose(P.set(t.x, t.y ?? 0, t.z), Q.setFromAxisAngle(UP, t.a ?? 0), S.set(t.s, t.s, t.s));
+      return { matrix: M.clone(), center: new THREE.Vector3(t.x, (t.y ?? 0) + s.center.y * t.s, t.z), radius: s.radius * t.s + PAD,
+        max: far >= 0 ? [1e9] : lv.map(l => l[1]), pools: far >= 0 ? [levels[t.kind][far]] : levels[t.kind] };
+    }), sizes);
+    for (const k in SPECIES) SPECIES[k].forEach(([name, , amount, shadow, thin], l) => new Pool(name, 0, scene, { amount, shadow, thin, windOn: k in { reeds: 1, shrub: 1 } ? /./ : /leaves|far|flower|crop|fruit/i, gpu: { cull, pool: levels[k][l] } }));
+    cull.done();
+    return cull;
   }
   update(camera) {
+    if (this.gpu) { camera.updateMatrixWorld(); this.gpu.update(frustumOf(camera, this.frustum), camera.position); return; }
     const c = camera.position, dir = camera.getWorldDirection(P);
     if (this.pos.distanceToSquared(c) < 9 && this.dir.dot(dir) > 0.998) return;
     this.pos.copy(c); this.dir.copy(dir);

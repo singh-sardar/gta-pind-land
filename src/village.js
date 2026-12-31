@@ -27,11 +27,11 @@ function waterNormals() {
   return t;
 }
 
-/** Fonde gli oggetti fermi in poche mesh per materiale e per zona di 48 m: molte meno chiamate di disegno, il culling resta. */
+/** Fonde gli oggetti fermi in poche mesh per materiale e per zona di 96 m: molte meno chiamate di disegno (sono loro a costare CPU con WebGPU), il culling resta. */
 function bake(scene, roots) {
   const cells = new Map();
   for (const root of roots) {
-    root.updateMatrixWorld(true); const cell = `${Math.floor(root.position.x / 48)},${Math.floor(root.position.z / 48)}`;
+    root.updateMatrixWorld(true); const cell = `${Math.floor(root.position.x / 96)},${Math.floor(root.position.z / 96)}`;
     root.traverse(o => {
       if (!o.isMesh) return; const k = `${cell}|${o.material.uuid}`, g = new THREE.BufferGeometry(), src = o.geometry, n = src.attributes.position.count;
       for (const a of ['position', 'normal', 'uv']) g.setAttribute(a, src.attributes[a]?.clone() ?? new THREE.BufferAttribute(new Float32Array(n * 2), 2));

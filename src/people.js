@@ -19,6 +19,7 @@ const FOLK = [
 const BASE = { kisaan: 'yaar', kudi: 'bebe', chachi: 'bebe', sevadar: 'bapu', munda: 'yaar' };
 export const cast = n => [n, BASE[n], 'player'].find(k => k && has(k));
 
+const FAR = 100;   // oltre, nella foschia, una persona è pochi pixel: costava uno scheletro e 3-4 disegni a testa
 export class Crowd {
   constructor(scene, clips) {
     this.clips = clips; this.list = FOLK.map(([src, x, z, a, anim, path]) => { const n = new Actor(cast(src), scene); n.kind = src; n.pos.set(x, floorAt(x, z), z); n.root.rotation.y = a; n.home = a; n.anim = this.pick(anim); n.path = path; n.v = 0; n.pace = 1.05 + Math.random() * 0.3; n.play(n.anim, 0); n.body = { x, z, r: 0.28, h: 1.7, ref: { person: n } }; movers.add(n.body); return n; });
@@ -28,7 +29,7 @@ export class Crowd {
   pick(a) { if (a === 'hoe' && this.clips.dig) return 'dig'; return a in this.clips ? a : { carry: 'walk', sweep: 'work', hoe: 'dig', phone: 'idle' }[a] ?? 'idle'; }
   update(dt, player, camera, rain) {
     for (const n of this.list) {
-      const d = n.pos.distanceTo(camera.position); n.root.visible = d < 140; if (d > 140) continue;
+      const d = n.pos.distanceTo(camera.position); n.root.visible = d < FAR; if (d > FAR) continue;
       const near = Math.hypot(player.x - n.pos.x, player.z - n.pos.z);
       if (n.path) this.walk(n, dt, near, rain); else if (near < 2.6) { n.play(this.pick('namaste')); n.speed(1); n.face(player.x, player.z, Math.min(1, dt * 4)); } else { n.play(n.anim); n.root.rotation.y += Math.atan2(Math.sin(n.home - n.root.rotation.y), Math.cos(n.home - n.root.rotation.y)) * Math.min(1, dt * 2); }
       n.body.x = n.pos.x; n.body.z = n.pos.z; if (n.scold > 0) { if (!n.told) { n.told = true; ui.toast(t(SCOLD[Math.floor(Math.random() * SCOLD.length)])); } n.scold -= dt; if (n.scold <= 0) n.told = false; n.face(player.x, player.z, Math.min(1, dt * 6)); }

@@ -4,7 +4,7 @@ import { manager, loadModels, loadSky, spawn, has } from './assets.js';
 import { createGround, createCanopy } from './ground.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
-import { MeshBasicNodeMaterial, WebGPURenderer } from 'three/webgpu';
+import { GPUTimer, MeshBasicNodeMaterial, WebGPURenderer } from 'three/webgpu';
 import { Fn, If, clamp, float, floor, max, min, mix, normalize, positionLocal, pow, smoothstep, step, uniform, vec3, vec4 } from 'three/tsl';
 import { h21, vnoise } from './tsl.js';
 import { CropScatter, Forest } from './vegetation.js';
@@ -38,7 +38,7 @@ import { progress, drawProgress } from './progress.js';
 import { t, who, setLang, applyStatic } from './i18n.js';
 import { audio } from './audio.js';
 import { makeLather, SPOTS, reach, turn, clothPile } from './motor.js';
-import { dry, wetCloth } from './cloth.js';
+import { dry, wetCloth, prepareCloth } from './cloth.js';
 import { ui } from './ui.js';
 import { FieldMap, stepJob } from './fieldmap.js';
 import { battanHints, HintMarks } from './hints.js';
@@ -99,10 +99,11 @@ const haze = new THREE.Mesh(new THREE.SphereGeometry(1900, 48, 24), (() => {
 
 const MAXR = { low: 1, medium: 1.25, high: 1.5 }, top = () => Math.min(devicePixelRatio, MAXR[settings.quality]);
 let ratio = top();
-function resize() { renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); const v = renderer.getDrawingBufferSize(new THREE.Vector2()); post.resize(v.x, v.y); }
+function resize() { renderer.setPixelRatio(top()); renderer.setSize(innerWidth, innerHeight, false); post.scale(ratio / top()); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); const v = renderer.getDrawingBufferSize(new THREE.Vector2()); post.resize(v.x, v.y); }
 addEventListener('resize', resize);
 function applySetting(id) {
-  if (!id || id === 'quality') { const n = settings.quality === 'low' ? 1024 : 2048; post.setQuality(settings.quality); sun.shadow.mapSize.set(n, n); /* il nodo d'ombra ridimensiona l'atlante da solo */ ratio = top(); resize(); }
+  if (id === 'blur') post.setQuality(settings.quality, !!settings.blur);
+  if (!id || id === 'quality') { const n = settings.quality === 'low' ? 1024 : 2048; post.setQuality(settings.quality, !!settings.blur); sun.shadow.mapSize.set(n, n); /* il nodo d'ombra ridimensiona l'atlante da solo */ ratio = top(); resize(); }
   audio.volNature = settings.nature; audio.volMusic = settings.music; audio.volPath = settings.path; audio.volVeh = settings.vehicles; audio.volFx = settings.fx;
 }
 applySetting();
@@ -718,7 +719,7 @@ function frame() {
   g.stats.ms += (raw * 1000 - g.stats.ms) * 0.05;
   if (playing || g.titleShot) tick(dt);
   // Risoluzione adattiva: meglio pochi pixel in meno che scatti.
-  if (playing && document.visibilityState === 'visible') { if (g.stats.ms > 21) { slow += dt; fast = 0; } else { fast += dt; slow = 0; } if (slow > 1.5 && ratio > 0.8) { ratio = Math.max(0.8, ratio - 0.15); slow = 0; resize(); } if (fast > 12 && g.stats.ms < 17.4 && ratio < top()) { ratio = Math.min(top(), ratio + 0.1); fast = 0; resize(); } }
+  if (playing && document.visibilityState === 'visible') { if (g.stats.ms > 21) { slow += dt; fast = 0; } else { fast += dt; slow = 0; } if (slow > 1.5 && ratio > 0.8) { ratio = Math.max(0.8, ratio - 0.15); slow = 0; post.scale(ratio / top()); } if (fast > 12 && g.stats.ms < 17.4 && ratio < top()) { ratio = Math.min(top(), ratio + 0.1); fast = 0; post.scale(ratio / top()); } }   // solo il passaggio della scena: niente riallocazione di tutto }
 }
 function tick(dt) {
   time += dt; g.dt = dt; if (!mood) return; if (playing) passTime(dt);
@@ -745,7 +746,7 @@ function tick(dt) {
     g.leading = g.cow.mode === 'lead'; if (g.leading) leadCow(dt); wedding.update(dt);
     quests.update();
   }
-  player.update(dt); if (playing) bathFrame(dt, w); if (mode !== 'walk') tool(null); gripTool(); khalaView.update(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.face(player.pos.x, player.pos.z, Math.min(1, dt * 3)); } n.root.visible = d < 130; }
+  player.update(dt); if (playing) bathFrame(dt, w); if (mode !== 'walk') tool(null); gripTool(); khalaView.update(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.face(player.pos.x, player.pos.z, Math.min(1, dt * 3)); } n.root.visible = d < 100; }
   crowd.update(dt, player.pos, camera, w.rain); wedding.animate(dt, camera);
   herd.update(dt, playing ? player.pos : null, camera, w);
   for (const q of TEA) if (q.hand && hand) gripCup(q.cup, THREE.MathUtils.smoothstep(hand.getWorldPosition(v3).y - player.pos.y, 1.05, 1.35));
@@ -759,8 +760,33 @@ function tick(dt) {
   if (playing) { hud(dt); audio.frame({ rpm: onBike() ? g.bike.rpm : g.tractor.rpm, bike: onBike(), tractorDist: vehicle().pos.distanceTo(camera.position), pumpOn: g.pump, pumpDist: village.tankCenter.distanceTo(camera.position), crop: fieldAt(player.pos.x, player.pos.z) ? 1 : 0.2, rain: w.rain, wind: w.wind, season: save.season, pond: Math.max(0, 1 - Math.hypot(player.pos.x - POND.x, player.pos.z - POND.z) / 45), evening: g.evening, music: musicLevel(), speaker: source === 'phone' && !g.party ? 'phone' : 'big' }); }
   else audio.frame({ rpm: 0, tractorDist: 99, pumpOn: false, pumpDist: 99, crop: 0.5, rain: w.rain, wind: w.wind, season: save.season, pond: 0, evening: 0, music: 0 });
   pressed.clear();
-  fx.nearBlur = mode === 'drive' || onBike() ? 12 : camDist + 2.5; fx.blur = settings.blur && playing && g.stats.ms < 40 ? 0.55 : 0; post.render(fx, time);
+  fx.nearBlur = mode === 'drive' || onBike() ? 12 : camDist + 2.5; fx.blur = settings.blur && playing && g.stats.ms < 40 ? 0.55 : 0; if (perf) perf.begin(); post.render(fx, time); if (perf) perf.end();
 }
+/* ?perf: tempo CPU attorno a post.render e tempo GPU dei suoi passaggi, per sapere chi frena. */
+const perf = location.search.includes('perf') && (() => {
+  const el = Object.assign(document.createElement('pre'), { style: 'position:fixed;left:6px;bottom:6px;z-index:99;margin:0;padding:4px 6px;font:11px monospace;color:#fff;background:#0009;pointer-events:none' }), timer = new GPUTimer(renderer), s = { cpu: 0, gpu: 0, frame: 0 };
+  document.body.append(el); let t0 = 0, busy = false, last = performance.now(), shown = 0;
+  return Object.assign(s, {
+    begin() { t0 = performance.now(); if (!busy) timer.begin(); },
+    end() {
+      const now = performance.now(), i = renderer.info.render; s.cpu += (now - t0 - s.cpu) * 0.1; s.frame += (now - last - s.frame) * 0.1; last = now;
+      if (!busy) { busy = true; timer.end().then(r => { if (r) s.gpu += (r.delta - s.gpu) * 0.2; busy = false; }); }
+      if (now - shown > 250) { shown = now; el.textContent = `${(1000 / s.frame).toFixed(1)} fps  frame ${s.frame.toFixed(1)} ms\nrender cpu ${s.cpu.toFixed(1)} ms  gpu ${s.gpu.toFixed(1)} ms\ndraws ${i.drawCalls}  tris ${(i.triangles / 1e6).toFixed(2)} M  ratio ${ratio.toFixed(2)}\nprograms ${renderer.info.memory.programs ?? '-'}`; }
+    },
+  });
+})();
+if (perf) {   // misura da console: await perf.measure('wide') su una delle viste fisse del titolo
+  const VIEWS = { gate: null, wide: [[40, 28, 90], [-20, 0, -40]], street: [[6, 1.7, 14], [-4, 1.6, -6]] };
+  perf.measure = async (view, ms = 4000) => {
+    if (view !== undefined) { perf.at = VIEWS[view]; await new Promise(r => setTimeout(r, 3000)); }
+    const ft = [], i = renderer.info.render; let last = performance.now(), calls = 0, tris = 0, cpu = 0, gpu = 0, n = 0; const end = last + ms;
+    await new Promise(res => { const f = () => { const now = performance.now(); ft.push(now - last); last = now; calls += i.drawCalls; tris += i.triangles; cpu += perf.cpu; gpu += perf.gpu; n++; if (now < end) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+    ft.shift(); ft.sort((a, b) => a - b); const r1 = x => +x.toFixed(1);
+    return { fps: r1(ft.length / (ms / 1000)), p50: r1(ft[ft.length >> 1]), p95: r1(ft[Math.floor(ft.length * 0.95)]), cpu: r1(cpu / n), gpu: r1(gpu / n), draws: Math.round(calls / n), tris: +(tris / n / 1e6).toFixed(2), programs: renderer.info.memory.programs };
+  };
+  perf.all = async () => ({ gate: await perf.measure('gate'), wide: await perf.measure('wide'), street: await perf.measure('street') });
+}
+window.perf = perf;
 let nav = null, path = null, navT = 0, heard = null;
 const heading = () => mode === 'drive' || onBike() ? vehicle().heading : player.root.rotation.y, here = () => mode === 'drive' || onBike() ? vehicle().pos : player.pos;
 const plan = () => { const to = nav?.mission ? goal() : nav; path = to ? route(here(), to) : null; return path; };
@@ -799,7 +825,7 @@ function hud(dt) {
 }
 const fieldMap = new FieldMap(); let hintMarks;
 let titleT = 0;
-function titleCamera(dt) { titleT += dt; const a = 0.4 + Math.sin(titleT * 0.05) * 0.12; camera.position.set(96 + Math.sin(titleT * 0.04) * 1.5, 1.75, 57); camera.lookAt(80 + a * 4, 2.6, 24); }
+function titleCamera(dt) { if (perf?.at) { camera.position.set(...perf.at[0]); camera.lookAt(...perf.at[1]); return; } titleT += dt; const a = 0.4 + Math.sin(titleT * 0.05) * 0.12; camera.position.set(96 + Math.sin(titleT * 0.04) * 1.5, 1.75, 57); camera.lookAt(80 + a * 4, 2.6, 24); }
 
 /* ---- Avvio ---- */
 let hand, herd; const body = { x: 0, z: 0, r: 0.3, h: 1.75, y: 0, ref: me }; movers.add(body);
@@ -811,7 +837,7 @@ async function init() {
  
   weather = new Weather(scene, audio); weather.onChange = k => { if (playing) ui.toast(t(KINDS[k].name)); g.refreshStats(); };
   ground = await createGround(g.farm); khalaView = createKhala(scene, ground.group.children[0].material, g.khala); hintMarks = new HintMarks(scene); village = createVillage(scene, colliders, camera); estate = new Estate(scene, g); canopy = createCanopy(); scene.add(ground.group, canopy.mesh);
-  forest = new Forest(scene); crops = new CropScatter(scene, g.farm, ground.grassAt); crops.tracks = g.tracks; crops.grazed = g.grazed;
+  forest = new Forest(scene, renderer); crops = new CropScatter(scene, g.farm, ground.grassAt, renderer); crops.tracks = g.tracks; crops.grazed = g.grazed;
   g.tractor = new Tractor(scene); g.things = new Things(scene); g.bike = new Bike(scene, 69.4, 35.4, 0.3); g.explore = new Explore(scene, g, colliders);
   const known = registerClips([...clips.people, ...clips.anims]); for (const k in anims) if (known[k]) known[k].root = anims[k].root, known[k].marks = anims[k].marks;   // curve di avanzamento e contatti
   const hv = (x, z) => toWorld(PLACES.haveli, x, z);
@@ -844,10 +870,22 @@ async function init() {
   ui.drawMap(); await g.setSeason(save.season); quests = new Quests(g, save.step);
   Object.assign(g, { weather, crowd, estate, wedding, post, sky, fx, audio, scene, camera, renderer, player, ui, village, crops, forest, get quests() { return quests; }, get mode() { return mode; }, view(y, p) { yaw = y; pitch = p; snap = true; }, mount, dismount, ride, keys, pressed, tick, things: g.things, clips: known, get held() { return held; } });
   window.game = g;
-  for (const o of weather.group.children) o.visible = true;   // pioggia e polvere compilate subito: niente scatto al primo temporale (weather.update le rinasconde)
-  await renderer.compileAsync(scene, camera);
+  await warmUp(); audio.prepare();
   clearInterval(tips); $('tip').hidden = $('load').hidden = true; const b = $('b-play'); b.disabled = false; playLabel(); b.focus(); $('b-new').hidden = !saved;
   g.titleShot = true; frame();
+}
+/* Riscaldamento: tutto visibile per un attimo e compilato per il passaggio vero della scena (MRT, MSAA) e per le ombre,
+   così la partita non si ferma a compilare quando appare qualcosa di nuovo (vestiti a 13 m, matrimonio, pioggia, LOD). */
+async function warmUp() {
+  for (const a of Actor.all) prepareCloth(a);
+  const saved = [];
+  scene.traverse(o => { saved.push([o, o.visible, o.frustumCulled, o.count]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; });
+  const sp = post.scenePass;
+  renderer.setRenderTarget(sp.renderTarget); renderer.setMRT(sp.getMRT());
+  await renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(null); renderer.setMRT(null);
+  sun.shadow.needsUpdate = true; post.render(fx, 0);   // un fotogramma vero (sotto la schermata di caricamento): ombre e post
+  for (const [o, v, f, c] of saved) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = c; }
 }
 function play() { audio.start(); $('title').hidden = true; $('hud').hidden = false; const first = !quests.started; playing = true; snap = true; lock(); if (first) { quests.started = true; quests.begin(); g.refreshStats(); audio.ui("good"); } }
 function pause() { if (!playing) return; playing = false; keys.clear(); $('title').hidden = false; playLabel(); g.persist(); }
