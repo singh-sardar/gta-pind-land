@@ -48,7 +48,7 @@ export class Post {
     this.shadowTex = texture(noShadow);
     this.U = {
       invProj: uniform(camera.projectionMatrixInverse), invView: uniform(camera.matrixWorld),
-      density: uniform(0.01), far: uniform(110), sm0: uniform(new THREE.Matrix4()), sm1: uniform(new THREE.Matrix4()), c0: uniform(0), c1: uniform(0), sunView: uniform(new THREE.Vector3()), hasShadow: uniform(0),
+      density: uniform(0.01), fog: uniform(0), far: uniform(110), sm0: uniform(new THREE.Matrix4()), sm1: uniform(new THREE.Matrix4()), c0: uniform(0), c1: uniform(0), sunView: uniform(new THREE.Vector3()), hasShadow: uniform(0),
       sunCol: uniform(new THREE.Color()), exposure: uniform(1), sat: uniform(1.08), contrast: uniform(1.06), vig: uniform(0.2), lift: uniform(new THREE.Color(0, 0, 0)), gain: uniform(new THREE.Color(1, 1, 1)),
     };
     this.pipeline = new RenderPipeline(renderer); this.pipeline.outputColorTransform = false;   // gamma e curva li fa il grading
@@ -66,7 +66,7 @@ export class Post {
           const lit = this.shadowTex.sample(vec2(s.x, s.y.oneMinus())).compare(s.z.sub(0.0008));
           vol.addAssign(select(z.greaterThanEqual(U.c1), st, lit.mul(st)));
         }
-        const mu = dot(dir, U.sunView), g = 0.72, ph = float(1 - g * g).div(pow(mu.mul(-2 * g).add(1 + g * g), 1.5)).mul(0.25);
+        const mu = dot(dir, U.sunView), g = 0.6, ph = min(float(1 - g * g).div(pow(mu.mul(-2 * g).add(1 + g * g), 1.5)).mul(0.25), 1.2);   // lobo più largo e con un tetto: col sole basso (9:00, 16:00) controsole il quadro sbiancava
         vol.mulAssign(U.density.mul(ph.add(0.03)));
       });
       return vec4(vol, 0, 0, 1);
@@ -85,7 +85,7 @@ export class Post {
     const normal = sample(u => unpackRGBToNormal(nTex.sample(u)));   // GTAO e SSR la campionano alle proprie uv
     const aoPass = ao(depth, normal, camera);
     aoPass.resolutionScale = hi ? 0.5 : 0.34; aoPass.samples.value = hi ? 12 : low ? 6 : 8; aoPass.radius.value = 0.85;
-    const bloomPass = bloom(min(color, select(depth.x.lessThan(1), vec4(12), vec4(2))), 0.22, 0.3, 1.6);   // tetto a 12: i riflessi del sole sull'acqua non accecano; il cielo attorno al sole ha un tetto basso, se no il suo alone sbianca mezzo quadro
+    const bloomPass = bloom(min(color, select(depth.x.lessThan(1), vec4(12), vec4(1.4))), 0.22, 0.3, 1.6);   // tetto a 12: i riflessi del sole sull'acqua non accecano; il cielo attorno al sole ha un tetto basso, se no il suo alone sbianca mezzo quadro
     this.fx = [aoPass, bloomPass];
     const volTex = !low && gaussianBlur(rtt(this.volume(depth, hi ? 14 : 8), null, null, { resolutionScale: hi ? 0.5 : 0.34 }), 1, 2);   // la marcia nel volume a mezza risoluzione, non solo la sfocatura
     let ssrPass = null;
@@ -104,7 +104,8 @@ export class Post {
         const f = pow(max(0, dot(normalize(p).negate(), n)).oneMinus(), 4).mul(0.88).add(0.12);
         c.assign(mix(c, s.rgb, s.a.mul(refl).mul(f).mul(exp(dist.mul(-0.012))).clamp(0, 1)));
       }
-      c.mulAssign(mix(1, aoPass.getTextureNode().sample(u).r, 0.85));
+      const clearAir = exp(U.fog.mul(dist).pow(2).negate()).toVar();   // l'AO scurisce il colore già nebbioso: nella dhund le chiome lontane diventavano puntinate
+      c.mulAssign(mix(1, aoPass.getTextureNode().sample(u).r, clearAir.mul(0.85)));
       // solo da vicino (lontano il raggio è sotto il pixel) e solo sulle facce al sole: quelle in ombra propria le scurisce già la luce
       if (contact) c.mulAssign(mix(1, contact.getTextureNode().sample(u).r, smoothstep(18, 6, dist).mul(smoothstep(0.1, 0.4, dot(unpackRGBToNormal(nTex.sample(u)), U.sunView)))));
       if (volTex) c.addAssign(U.sunCol.mul(volTex.sample(u).r).mul(0.08));   // raggi appena percepibili: a piena forza, controsole, la foschia sbiancava tutto il quadro
@@ -134,7 +135,7 @@ export class Post {
     if (this.contact) {   // al chiaro di luna (o sotto nuvole fitte) il sole non disegna ombre nette: niente passi nel raggio
       const k = THREE.MathUtils.clamp((sun.intensity - 0.25) / 0.75, 0, 1); this.contact.shadowIntensity.value = 0.5 * k; this.contact.quality.value = k > 0 ? 0.5 : 0;
     }
-    U.sunView.value.copy(sun.position).normalize().transformDirection(camera.matrixWorldInverse); U.density.value = look.density;
+    U.sunView.value.copy(sun.position).normalize().transformDirection(camera.matrixWorldInverse); U.density.value = look.density; U.fog.value = look.fog ?? 0;
     U.exposure.value = look.exposure; U.sat.value = look.sat; U.contrast.value = look.contrast; U.lift.value.copy(look.lift); U.gain.value.copy(look.gain); U.sunCol.value.copy(look.sunColor);
     this.pipeline.render();
   }

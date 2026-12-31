@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-import { clamp, materialColor, materialRoughness, mix, normalWorldGeometry, output, vec3, vec4 } from 'three/tsl';
+import { clamp, color, dot, materialColor, materialRoughness, mix, normalWorldGeometry, output, positionWorld, smoothstep, texture, uv, vec2, vec3, vec4 } from 'three/tsl';
 import { sky } from './weather.js';
-import { toNode } from './tsl.js';
+import { toNode, vnoise } from './tsl.js';
 
 // Metri coperti da una ripetizione di ciascuna texture (dati Poly Haven).
 const SIZE = {
@@ -59,12 +59,29 @@ export function photoMaterial(id, color = new THREE.Color(1, 1, 1), src = {}) {
   return matCache.get(key);
 }
 
+// Intonaco bianco e marmo senza foto: al sole di mezzogiorno erano un bianco piatto. Foto dell'intonaco (normali e ruvidità) con la tinta
+// divisa per la media lineare della foto (albedo medio ~0.64, il bianco non satura) e il contrasto della foto rinforzato: la curva dei
+// toni schiaccia le luci alte e una variazione del 6% non si vedeva.
+const WHITE = { whitewash: ['painted_plaster_wall', 0.64, [0.415, 0.373, 0.359]], marble: ['plastered_wall_04', 0.62, [0.271, 0.26, 0.249]] }, whites = new Map();
+function white(name, src) {
+  if (whites.has(name)) return whites.get(name);
+  const [id, a, mean] = WHITE[name], m = photoMaterial(id, new THREE.Color(...mean.map(c => a / c)), src).clone(), k = 1 / SIZE[id];
+  const l = dot(texture(m.map, uv().mul(vec2(k, -k))).rgb, vec3(0.2126, 0.7152, 0.0722)).div(mean[0] * 0.2126 + mean[1] * 0.7152 + mean[2] * 0.0722);
+  m.colorNode = m.colorNode.mul(vec4(vec3(l.pow(1.6)), 1)); m.name = name;   // nome senza tex_: village.js ritinge i tex_painted_plaster delle case e ne ricaverebbe un id di foto inesistente
+  whites.set(name, m); return m;
+}
+/** Vetri delle case: di sera alcune finestre si accendono (rumore lento sul mondo: una casa intera accesa o spenta, mai mezzo vetro di netto). */
+function litGlass(src) {
+  const m = toNode(src), on = smoothstep(0.45, 0.6, vnoise(positionWorld.xz.mul(0.11).add(positionWorld.y.mul(0.07))));
+  m.emissiveNode = color(new THREE.Color(1, 0.55, 0.24)).mul(sky.uLamp.mul(on).mul(2.4));
+  return m;
+}
 const BARK = { safeda: [4.6, 4.7, 5.2], bohar: [2.6, 2.7, 2.8], amrood: [3.4, 2.9, 2.4] };   // tinte sopra 1: glTF non le conserva
 const library = new Map();
 const missing = new Set();
 
 export async function loadModels(files) {
-  const clips = {};
+  const clips = {}, lit = new Map();
   await Promise.all(files.map(async file => {
     const g = await gltf.loadAsync(`models/${file}.glb`).catch(e => { console.warn(file, e.message); return { scene: new THREE.Group(), animations: [] }; });
     // Il caricatore rinomina i nodi doppi (head_6): nelle clip rimettiamo i nomi originali, uguali per tutti gli scheletri.
@@ -76,6 +93,8 @@ export async function loadModels(files) {
       o.castShadow = o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > 0.35;   // i pezzetti non proiettano: meno oggetti nel passaggio delle ombre
       for (const m of [o.material].flat()) if (/^(grime|crack)/.test(m.name)) { m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -1; o.castShadow = false; }
       const swap = m => {
+        if (WHITE[m.name]) return white(m.name, m);
+        if (m.name === 'glass_dark' && (file === 'buildings' || file === 'places')) return lit.get(m) ?? lit.set(m, litGlass(m)).get(m);
         const id = /^tex_(.+?)(?:__.*)?(?:\.\d+)?$/.exec(m.name)?.[1];
         const bark = BARK[/__(\w+)/.exec(m.name)?.[1]];
         return id && id in SIZE ? photoMaterial(id, bark ? new THREE.Color(...bark) : m.color, m) : m;
