@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { loadBitmap } from './assets.js';
+import { ktx2 } from './assets.js';
 import { WORLD, POND, KHAAL, CANAL, spots, roads, fields, PLACES, houses, CROPS } from './layout.js';
 import { FIELD, KH, LEVEL } from './farm.js';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
@@ -51,22 +51,26 @@ function paintMasks() {
   return [a, b];
 }
 
-async function textureArray(kind, srgb, size = 1024) {
-  const g = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true });
-  const data = new Uint8Array(size * size * 4 * LAYERS.length);
-  const imgs = await Promise.all(LAYERS.map(([id]) => loadBitmap(`textures/${id}/${kind}.jpg`)));
-  imgs.forEach((img, i) => { g.drawImage(img, 0, 0, size, size); data.set(g.getImageData(0, 0, size, size).data, i * size * size * 4); });
-  const t = new THREE.DataArrayTexture(data, size, size, LAYERS.length);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+/** The 7 layers' KTX2 files (same size and format) stacked level by level into one compressed array texture. */
+async function textureArray(kind) {
+  const ts = await Promise.all(LAYERS.map(([id]) => ktx2.loadAsync(`textures/${id}/${kind}.ktx2`)));
+  const { width, height } = ts[0].image, n = ts.length;
+  console.assert(ts.every(t => t.isCompressedTexture && t.format === ts[0].format && t.image.width === width), 'ground layers differ', kind);
+  const mips = ts[0].mipmaps.map((m, l) => {
+    const data = new Uint8Array(m.data.length * n);
+    ts.forEach((t, i) => data.set(t.mipmaps[l].data, i * m.data.length));
+    return { data, width: m.width, height: m.height };
+  });
+  const t = new THREE.CompressedArrayTexture(mips, width, height, n, ts[0].format, ts[0].type);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.colorSpace = ts[0].colorSpace;
   t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 8;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.needsUpdate = true;
+  ts.forEach(x => x.dispose());
   return t;
 }
 
 export async function createGround(farm, uRain = uniform(0)) {
-  const [[a, b], diff, nor] = await Promise.all([paintMasks(), textureArray('diff', true), textureArray('nor', false)]);
+  const [[a, b], diff, nor] = await Promise.all([paintMasks(), textureArray('diff'), textureArray('nor')]);
   const canvasTex = g => { const t = new THREE.CanvasTexture(g.canvas); t.flipY = false; t.anisotropy = 4; return t; };
   const fieldTex = new THREE.DataTexture(farm.cells, FIELD.w, FIELD.h, THREE.RGBAFormat);
   fieldTex.magFilter = fieldTex.minFilter = THREE.LinearFilter; fieldTex.needsUpdate = true;

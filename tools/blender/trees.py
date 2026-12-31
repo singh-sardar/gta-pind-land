@@ -223,7 +223,7 @@ def foliage_material(name, png, rough=.9):
 def bark_material(folder, variant, tint):
     m = bpy.data.materials.new(f"tex_{folder}__{variant}"); m.use_nodes = True; nt = m.node_tree; bs = nt.nodes["Principled BSDF"]
     bs.inputs["Base Color"].default_value = (*tint, 1); bs.inputs["Roughness"].default_value = .9
-    p = f"{ROOT}/public/textures/{folder}/diff.jpg"
+    p = f"{ROOT}/assets-src/textures/{folder}/diff.jpg"
     if os.path.exists(p):  # solo anteprima/impostori, scollegata prima dell'export
         t = nt.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(p, check_existing=True)
         mx = nt.nodes.new("ShaderNodeVectorMath"); mx.operation = "MULTIPLY"; mx.inputs[1].default_value = BOOST.get(variant, (1, 1, 1))

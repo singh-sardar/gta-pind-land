@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { PointsNodeMaterial } from 'three/webgpu';
 import { clamp, exp, float, instancedBufferAttribute, int, length, materialColor, materialRoughness, max, min, mix, positionLocal, positionWorld, select, smoothstep, sqrt, texture, triplanarTexture, uniform, uniformArray, uv, vec2, vec3 } from 'three/tsl';
 import { sky } from './weather.js';
-import { loadBitmap } from './assets.js';
+import { sharedTexture } from './assets.js';
 import { toNode } from './tsl.js';
 
 /* Polvere, zolle, fango, pula, schizzi: un unico anello di particelle disegnato come sprite istanziati.
@@ -93,17 +93,10 @@ export class Particles {
 
 /* Fango che si accumula sulla parte bassa di un mezzo (gomme, parafanghi, attrezzi): brown_mud_02 in triplanare
    sulle coordinate locali (resta attaccato mentre il mezzo si muove), più fitto in basso, a chiazze. uDirt 0 pulito, 1 infangato. */
-let mudTex = null;
-function mudTexture() {
-  if (mudTex) return mudTex;
-  mudTex = new THREE.Texture(); mudTex.wrapS = mudTex.wrapT = THREE.RepeatWrapping; mudTex.colorSpace = THREE.SRGBColorSpace;
-  loadBitmap('textures/brown_mud_02/diff.jpg').then(b => { mudTex.image = b; mudTex.needsUpdate = true; });
-  return mudTex;
-}
 /** Ritorna una copia del materiale con il fango; top = quota (m, mondo) sopra cui non arriva. */
 export function dirt(mat, uDirt, top = 1.1) {
   const m = toNode(mat).clone(), base = m.colorNode ?? materialColor, rough = m.roughnessNode ?? materialRoughness;
-  const mud = triplanarTexture(texture(mudTexture()), null, null, float(0.8), positionLocal);
+  const mud = triplanarTexture(texture(sharedTexture('brown_mud_02', 'diff')), null, null, float(0.8), positionLocal);
   const low = smoothstep(top, top * 0.15, positionWorld.y), blot = mud.g.mul(2.2);   // la texture stessa fa le chiazze
   const cover = clamp(low.mul(uDirt).mul(1.8).sub(blot.oneMinus().mul(0.5)), 0, 1);
   m.colorNode = mix(base.rgb, mud.rgb.mul(0.8), cover);

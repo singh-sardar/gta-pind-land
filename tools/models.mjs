@@ -1,4 +1,5 @@
-// Shrinks public/models/*.glb in place: lossless meshopt geometry/animation, PNG textures to WebP.
+// Shrinks public/models/*.glb in place: lossless meshopt geometry/animation, textures to KTX2 (ETC1S colour/occlusion, UASTC normals).
+// KTX2 needs KTX-Software 4.4+ (the `ktx` command, github.com/KhronosGroup/KTX-Software); the game transcodes it with KTX2Loader.
 // Usage: node tools/models.mjs [file.glb ...]        (no args = every public/models/*.glb)
 //        node tools/models.mjs --decode in.glb out.glb   (plain copy for tools that parse the GLB by hand)
 // Idempotent: the Blender scripts call it after every export.
@@ -12,6 +13,7 @@ import { NodeIO, PropertyType } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { dedup, prune, resample, textureCompress } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+import { Mode, toktx } from '@gltf-transform/cli';
 import sharp from 'sharp';
 
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
@@ -33,8 +35,10 @@ for (const file of files) {
     dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.TEXTURE] }),   // materials/meshes keep their own instances and names
     prune({ keepLeaves: true, keepAttributes: true, keepExtras: true, keepSolidTextures: true, keepIndices: true }),   // UVs without a texture get photo materials at runtime
     resample(),
-    // PNGs only (leaves, crops, hair: alpha-tested). JPEGs stay: re-encoding them would stack losses for little gain.
-    textureCompress({ encoder: sharp, targetFormat: 'webp', formats: /png/, quality: 90, effort: 90 }),
+    textureCompress({ encoder: sharp, targetFormat: 'png', formats: /webp/ }),   // older packs used WebP: ktx reads only PNG/JPEG
+    // GPU memory ~1/6 of the decoded JPEG/PNG, about the same download. ETC1S blurs normals, so those get UASTC.
+    toktx({ encoder: sharp, mode: Mode.ETC1S, quality: 255, compression: 4, slots: /^(?!normalTexture$)/ }),
+    toktx({ encoder: sharp, mode: Mode.UASTC, level: 2, zstd: 18, slots: /^normalTexture$/ }),
   );
   doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });   // QUANTIZE = no lossy filters
   await io.write(file, doc);
