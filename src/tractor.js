@@ -70,6 +70,7 @@ export class Tractor {
     const max = (working ? 3.4 : this.attached?.name === 'trolley' ? 7 : 8.5) * ground.drag;
     let gas = 0, st = 0, brake = 1.4;
     if (this.driven) { gas = input.y; st = input.x; if (input.brake) brake = 9; }
+    this.gas = gas; this.braking = this.driven && !!input.brake;   // per il suono del motore e dei freni
     if (gas) { const target = gas > 0 ? max : -2.4, k = Math.sign(target) !== Math.sign(this.speed) && Math.abs(this.speed) > 0.3 ? 5 : working ? 2.2 : 1.9; this.speed += THREE.MathUtils.clamp(target * Math.abs(gas) - this.speed, -k * dt, k * dt); }
     if (!gas || input.brake) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), (this.driven ? brake : 6) * dt);
     this.mire ??= { depth: 0, stuck: false, last: 0 }; if (this.driven) sink(this.mire, ground.mud, gas, this.speed, dt);   // parked, the ruts wait for you

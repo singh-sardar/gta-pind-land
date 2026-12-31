@@ -5,10 +5,12 @@ const KEY = 'pind-settings';
 const PCT = [0, 0.25, 0.5, 0.75, 1].map(v => [v, `${v * 100}%`]);
 const DEF = [
   { id: 'quality', name: ['Graphics', 'ਗ੍ਰਾਫ਼ਿਕਸ'], def: 'medium', opts: [['low', ['Smooth', 'ਹਲਕਾ']], ['medium', ['Balanced', 'ਦਰਮਿਆਨਾ']], ['high', ['Beautiful', 'ਵਧੀਆ']]] },
+  { id: 'master', name: ['Volume: everything', 'ਆਵਾਜ਼: ਸਾਰੀ'], def: 1, opts: PCT },
   { id: 'nature', name: ['Volume: nature', 'ਆਵਾਜ਼: ਕੁਦਰਤ'], def: 1, opts: PCT },
   { id: 'music', name: ['Volume: music', 'ਆਵਾਜ਼: ਗਾਣੇ'], def: 0.75, opts: PCT },
   { id: 'path', name: ['Volume: gurdwara path', 'ਆਵਾਜ਼: ਗੁਰਦੁਆਰੇ ਦਾ ਪਾਠ'], def: 0.75, opts: PCT },
   { id: 'vehicles', name: ['Volume: vehicles and motor', 'ਆਵਾਜ਼: ਗੱਡੀਆਂ ਤੇ ਮੋਟਰ'], def: 1, opts: PCT },
+  { id: 'animals', name: ['Volume: animals and voices', 'ਆਵਾਜ਼: ਜਾਨਵਰ ਤੇ ਲੋਕ'], def: 1, opts: PCT },
   { id: 'fx', name: ['Volume: steps and effects', 'ਆਵਾਜ਼: ਕਦਮ ਤੇ ਹੋਰ'], def: 1, opts: PCT },
   { id: 'mouse', name: ['Mouse speed', 'ਮਾਊਸ ਦੀ ਰਫ਼ਤਾਰ'], def: 1, opts: [[0.5, ['Slow', 'ਹੌਲੀ']], [1, ['Normal', 'ਆਮ']], [1.6, ['Fast', 'ਤੇਜ਼']]] },
   { id: 'invert', name: ['Invert up/down', 'ਉੱਪਰ-ਹੇਠਾਂ ਉਲਟਾਓ'], def: 1, opts: [[1, ['Off', 'ਬੰਦ']], [-1, ['On', 'ਚਾਲੂ']]] },

@@ -124,7 +124,7 @@ function resize() { renderer.setPixelRatio(top()); renderer.setSize(innerWidth, 
 addEventListener('resize', resize);
 function applySetting(id) {
   if (!id || id === 'quality') { const n = settings.quality === 'low' ? 1024 : 2048; post.setQuality(settings.quality); sun.shadow.mapSize.set(n, n); /* il nodo d'ombra ridimensiona l'atlante da solo */ ratio = top(); resize(); }
-  audio.volNature = settings.nature; audio.volMusic = settings.music; audio.volPath = settings.path; audio.volVeh = settings.vehicles; audio.volFx = settings.fx;
+  audio.volNature = settings.nature; audio.volMusic = settings.music; audio.volPath = settings.path; audio.volVeh = settings.vehicles; audio.volFx = settings.fx; audio.volMaster = settings.master; audio.volAnimals = settings.animals;
 }
 applySetting();
 
@@ -643,7 +643,7 @@ function walk(dt) {
   if (vel > 0) { const x = p.x, z = p.z; p.x += Math.sin(stance) * vel * dt; p.z += Math.cos(stance) * vel * dt; hit = collide(p, 0.32, p.y, me); shoveAside(hit, dt); if (hit) vel = Math.min(vel, Math.hypot(p.x - x, p.z - z) / dt + 0.25); }   // contro un muro si ferma, non corre sul posto
   const fl = floorAt(p.x, p.z, p.y);
   if (!air && !busy && !g.carrying && !cutting && !crouch && !held && pressed.has('Space')) { vy = 3.7; air = true; player.play('jump', 0.08); player.speed(0.68); }
-  if (air || p.y > fl + 0.45) { air = true; vy -= 11.5 * dt; p.y += vy * dt; if (p.y <= fl) { p.y = fl; player.land = Math.min(1, -vy / 5); air = false; vy = 0; if (vel < 1 && 'jump_land' in clipsKnown) { act = 0.35; player.play('jump_land', 0.08); } else player.play(null, 0.16); audio.step(true, ground.surfaceAt(p.x, p.z)); } } else p.y = THREE.MathUtils.damp(p.y, fl, 13, dt);
+  if (air || p.y > fl + 0.45) { air = true; vy -= 11.5 * dt; p.y += vy * dt; if (p.y <= fl) { p.y = fl; player.land = Math.min(1, -vy / 5); air = false; vy = 0; if (vel < 1 && 'jump_land' in clipsKnown) { act = 0.35; player.play('jump_land', 0.08); } else player.play(null, 0.16); audio.step(true, g.farm.has('water', p.x, p.z) ? 'water' : ground.surfaceAt(p.x, p.z), ground.softAt(p.x, p.z)); } } else p.y = THREE.MathUtils.damp(p.y, fl, 13, dt);
   g.farming = working && job;
   tool(working && job !== 'sow' && job !== 'feed' ? (job === 'cut' ? 'daati' : 'kahi') : null);   // l'attrezzo resta in mano anche fra un passo e l'altro
   if (cutting) {
@@ -651,7 +651,7 @@ function walk(dt) {
     if (struck(player.current, job === 'sow' || job === 'feed' ? [clipsKnown[player.current]?.marks?.throw ?? 0.8] : job === 'till' || job === 'khala' ? [clipsKnown.dig?.marks?.strike ?? 0] : [clipsKnown.reap?.marks?.cut_1 ?? 0, clipsKnown.reap?.marks?.cut_2 ?? 0.75])) { if (job === 'feed') { g.things.scatter(inFist(fist('r'), 0.03), player.root.rotation.y); if (g.farm.spread(...ahead, 1.9)) audio.swish(); } else { if (job === 'sow') g.things.scatter(inFist(fist('r'), 0.03), player.root.rotation.y); if (job === 'khala') { if (g.khala.shape(...ahead, raise)) audio.hit(raise ? 160 : 210, 0.7, 0.3, 0.14); } else if (g.farm.work(job, ...ahead, job === 'till' ? 1.1 : job === 'cut' ? 1.7 : 1.9)) { job === 'till' ? audio.hit(210, 0.8, 0.3, 0.14) : audio.swish(); g.fieldChanged(); } if (job === 'till') { const wet = g.farm.has('water', ...ahead); g.tractor.puff(new THREE.Vector3(ahead[0], 0.1, ahead[1]), wet ? 0x3a2b1d : 0xb49a72, wet ? 0.3 : 0.7, wet ? 0.05 : 0.3); } } }
   } else if (!air && act <= 0) player.play(pace ? pace.name : turning ? (turning > 0 ? 'turn_l' : 'turn_r') : phoneOut && vel < 0.3 ? 'phone' : crouch ? clip(vel > 0.2 ? 'crouch_walk' : 'squat', 'crouch_idle') ?? null : held ? clip(vel > 0.2 ? 'carry_walk' : 'carry') ?? null : null); if (held && act <= 0) player.speed(vel > 0.2 ? vel / 1.386 : 1); if (player.current === 'crouch_walk') player.speed(vel / 0.724); if (turning) player.speed(3);
   const lookY = Math.atan2(Math.sin(yaw - rot.y), Math.cos(yaw - rot.y)); player.locomote(vel, turn, (vel - before) / Math.max(dt, 1e-3), lookY, pitch - 0.1, dt);
-  const foot = Math.floor(player.phase * 2); if (foot !== footDown && vel > 0.4 && !air) { audio.step(vel > 3.2, ground.surfaceAt(p.x, p.z)); stepMark(p, foot, rot.y); } footDown = foot;
+  const foot = Math.floor(player.phase * 2); if (foot !== footDown && vel > 0.4 && !air) { audio.step(vel > 3.2, g.farm.has('water', p.x, p.z) ? 'water' : ground.surfaceAt(p.x, p.z), ground.softAt(p.x, p.z)); stepMark(p, foot, rot.y); } footDown = foot;
   if (cutting && Math.random() < dt * (job === 'cut' ? 7 : job === 'till' || job === 'khala' ? 3 : 0)) particles.emit(job === 'cut' ? 'chaff' : sky.uWet.value > 0.4 ? 'mud' : 'clod', ahead[0], p.y + (job === 'cut' ? 0.4 : 0.1), ahead[1], 0, job === 'cut' ? 0.6 : 1.6, 0, { n: job === 'cut' ? 3 : 2, spread: 0.25 });
   if (g.carrying && !busy) { g.lassi = Math.max(0, g.lassi - dt * ((vel > 2 ? 0.16 : 0) + (hit && vel > 1 ? 0.12 : 0))); ui.spill(g.lassi); }
 }
@@ -842,8 +842,8 @@ function tick(dt) {
   haze.position.copy(camera.position); village.update(dt, time, w.rain, day); forest.update(camera); crops.update(camera);
   const bani = audio.path(save.clock, Math.hypot(camera.position.x - PLACES.gurdwara.x, camera.position.z - PLACES.gurdwara.z), playing);
   if (bani && bani !== heard) ui.toast(t(BANI[bani][2]), 5000); heard = bani;
-  if (playing) { hud(dt); audio.frame({ rpm: onBike() ? g.bike.rpm : g.tractor.rpm, bike: onBike(), tractorDist: vehicle().pos.distanceTo(camera.position), pumpOn: g.pump, pumpDist: village.tankCenter.distanceTo(camera.position), crop: fieldAt(player.pos.x, player.pos.z) ? 1 : 0.2, rain: w.rain, wind: w.wind, season: save.season, pond: Math.max(0, 1 - Math.hypot(player.pos.x - POND.x, player.pos.z - POND.z) / 45), evening: g.evening, music: musicLevel(), speaker: source === 'phone' && !g.party ? 'phone' : 'big' }); }
-  else audio.frame({ rpm: 0, tractorDist: 99, pumpOn: false, pumpDist: 99, crop: 0.5, rain: w.rain, wind: w.wind, season: save.season, pond: 0, evening: 0, music: 0 });
+  if (playing) { hud(dt); audio.frame({ cam: camera, dt, hour: save.clock, tractor: g.tractor, bike: g.bike, soft: ground.softAt, wet: sky.uWet.value, animals: herd.list, flock: herd.flock, pumpOn: g.pump, pumpAt: village.tankCenter, khaal: g.khala.volume(), windNow: sky.uWind.value, crop: fieldAt(player.pos.x, player.pos.z) ? 1 : 0.2, rain: w.rain, wind: w.wind, season: save.season, pond: Math.max(0, 1 - Math.hypot(player.pos.x - POND.x, player.pos.z - POND.z) / 45), evening: g.evening, music: musicLevel(), speaker: source === 'phone' && !g.party ? 'phone' : 'big' }); }
+  else audio.frame({ cam: camera, dt, hour: save.clock, windNow: sky.uWind.value, pumpOn: false, crop: 0.5, rain: w.rain, wind: w.wind, season: save.season, pond: 0, evening: 0, music: 0 });
   pressed.clear();
   if (perf) perf.begin(); post.render(fx, time); if (perf) perf.end();
 }

@@ -26,6 +26,7 @@ export class Bike {
   sync() { const f = this.fwd; for (const b of this.bodies) { b.x = this.pos.x + f.x * b.o; b.z = this.pos.z + f.z * b.o; } this.obj.rotation.set(this.pitch, this.heading, this.driven ? -this.lean : 0.1); this.obj.updateMatrixWorld(true); }
   update(dt, input, ground = FIRM) {
     const v0 = this.speed, gas = this.driven ? input.y : 0, max = (gas < 0 ? 2 : 19) * ground.drag;
+    this.gas = gas; this.braking = this.driven && !!input.brake;   // per il suono del motore e dei freni
     if (gas) this.speed += THREE.MathUtils.clamp(gas * max - this.speed, -9 * dt, (6.2 - Math.abs(this.speed) * 0.22) * dt); else this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), (this.driven ? 1.6 : 6) * dt);
     if (input.brake) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), 12 * dt);
     const v = Math.abs(this.speed); this.steer = THREE.MathUtils.damp(this.steer, (this.driven ? input.x : 0) * THREE.MathUtils.lerp(0.62, 0.075, Math.min(1, v / 15)), 6, dt); this.hit = null;
