@@ -18,6 +18,8 @@ Updated with every push. `main` only holds playable versions.
 - [ ] KTX2 texture compression (install KTX-Software toktx): less GPU memory and faster loading
 - [ ] Contact shadows (three's sss()) under feet and objects, high quality only
 - [ ] Delete the unused HDRI skies (14 MB) and their entry in tools/fetch-assets.py
+- [ ] On the bullet the rider looks like he is flying in turns: better riding feel and lean
+- [ ] Morni, Patiala Shahi and Wattan Wali paggs: lines on one side, plain on the other, as real ones usually are; study reference photos and remake the models
 
 ### Priority
 
@@ -75,7 +77,6 @@ Updated with every push. `main` only holds playable versions.
 
 ### Fixes from playing
 - [ ] Trees and plants load only when you are already near: load them earlier
-- [ ] On the bullet the rider looks like he is flying in turns: better riding feel and lean
 - [ ] Got stuck between vehicles, walls and people: push people aside gently; they step away and complain
 
 ### Controls
@@ -90,7 +91,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Pressing a button in the world plays the action: the arm reaches out and presses
 
 ### Pagg and dastar
-- [ ] Morni, Patiala Shahi and Wattan Wali paggs: lines on one side, plain on the other, as real ones usually are; study reference photos and remake the models
 - [ ] All colours for the dastar, with a colour picker
 
 ### Exploring
