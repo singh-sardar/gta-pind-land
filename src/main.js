@@ -16,8 +16,10 @@ import { Wedding } from './wedding.js';
 import { createVillage, floorAt } from './village.js';
 import { addBox, collide, clearDistance, inFront, movers } from './physics.js';
 import { Things, dent, undent } from './things.js';
-import { Actor, HOLD, Player, registerClips, setDastar, dress, bare, strip } from './actors.js';
+import { Actor, HOLD, Player, registerClips, setDastar, revealDastar, dress, bare, strip } from './actors.js';
 import { ROPE, leash, ropePoints } from './rope.js';
+import { makeRibbon, stepRibbon, stripVerts } from './ribbon.js';
+import { hangCloth } from './clothsim.js';
 import { CLOTHES, buy, price, stall } from './shop.js';
 import { Tractor } from './tractor.js';
 import { Bike } from './bike.js';
@@ -298,10 +300,38 @@ async function wardrobe() {
   mode = 'walk'; g.dressing = false; showBody(!firstPerson); audio.ui('good');
   if (!(who === 'f' && quests.emit('dastar'))) g.persist();
 }
-/** Mentre leghi: sotto la patka, le braccia girano attorno alla testa finché non finiscono i lar; poi la dastar scelta. */
-async function tying(on, style, color) {
-  if (!('tie_dastar' in clipsKnown)) return; if (on) { setDastar(player, 'patka', color); player.play('tie_dastar', 0.3); g.tying = true; return; }
-  g.tying = false; setDastar(player, style, color); player.actions.tie_dastar.time = 6.8; await new Promise(r => setTimeout(r, 2200)); player.play('idle', 0.4);
+/*  Mentre leghi: la patka sotto e la dastar scelta che cresce giro per giro (k = passi riusciti). Tra i pugni una striscia
+    di stoffa vera (ribbon.js): tesa davanti al petto nella pooni, poi attorno alla testa; mai sotto le spalle. */
+let cloths = null;
+const tie = { k: -1, r: null, mode: '', style: '', reveal: 0, want: 0 }, TIE_N = 24, hC = new THREE.Vector3();
+async function tying(on, style, color, k = 0) {
+  if (!('tie_dastar' in clipsKnown)) return;
+  if (on) {
+    if (k === 0) { setDastar(player, style, color, 'patka'); tie.style = style; tie.reveal = tie.want = 0; revealDastar(player, style, 0); tieCloth.material.color.set(color).multiplyScalar(0.8); /* senza la trama della dastar sembra più chiara */ g.tying = true; player.play('pooni' in clipsKnown ? 'pooni' : 'tie_dastar', 0.3); }
+    else { if (k === 1) player.play('tie_dastar', 0.3); tie.want = Math.min(1, (k - 1) / 3) * 0.86; }   // la baaj finisce il resto
+    tie.k = k; return;
+  }
+  g.tying = false; tie.k = -1; tieCloth.visible = false; setDastar(player, style, color); player.actions.tie_dastar.time = 6.8; await new Promise(r => setTimeout(r, 2200)); player.play('idle', 0.4);
+}
+/** La striscia tra i pugni: creata prima del riscaldamento, così il suo materiale è già compilato. */
+const tieCloth = (() => {
+  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(TIE_N * 6), 3)).setAttribute('normal', new THREE.BufferAttribute(new Float32Array(TIE_N * 6), 3)), idx = [];
+  for (let i = 0; i < TIE_N - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  const m = new THREE.Mesh(geo.setIndex(idx), new THREE.MeshPhysicalMaterial({ name: 'dastar_ribbon', roughness: 0.82, sheen: 0.35, sheenRoughness: 0.75, sheenColor: 0xffffff, side: THREE.DoubleSide }));
+  m.frustumCulled = false; m.castShadow = true; m.visible = false; return m;
+})();
+function tieFrame(dt) {
+  if (tie.k < 0 || mode !== 'mirror') return;
+  const pooni = tie.k === 0 && player.current === 'pooni', want = pooni ? 'pooni' : 'wrap', a = inFist(fist('l'), 0).clone(), b = inFist(fist('r'), 0).clone();
+  const h = player.b.head, rot = player.root.rotation.y; h.getWorldPosition(hC); hC.y += 0.08 * player.scale; hC.x += Math.sin(rot) * 0.02; hC.z += Math.cos(rot) * 0.02;
+  if (tie.mode !== want) { tie.mode = want; tie.r = makeRibbon(TIE_N, pooni ? 0.78 : (style => /parna/.test(style) ? 0.5 : 0.62)(tie.style), a, b); }   // il parna è più corto
+  tie.reveal += (tie.want - tie.reveal) * Math.min(1, dt * 2); revealDastar(player, tie.style, tie.reveal);
+  const lay = 1 + tie.reveal * 0.35, head = pooni ? null : { c: hC, ax: [{ x: Math.cos(rot), y: 0, z: -Math.sin(rot) }, { x: 0, y: 1, z: 0 }, { x: Math.sin(rot), y: 0, z: Math.cos(rot) }], r: [0.088 * lay, 0.13, 0.105 * lay].map(x => x * player.scale) };
+  if (!pooni) tie.r.len = THREE.MathUtils.clamp(a.distanceTo(b) * 1.3 + 0.12, 0.38, /parna/.test(tie.style) ? 0.5 : 0.62);   // tesa attorno alla testa, non pende sul viso
+  const floor = Math.max(player.b.neck.getWorldPosition(v3).y - 0.3, pooni ? -9 : hC.y + 0.035 * player.scale);   // mai sotto le spalle (la dastar non tocca terra); sulla testa resta sopra la fronte, non sugli occhi
+  for (let n = Math.min(3, Math.ceil(dt * 60)), s = dt / n; n-- > 0;) stepRibbon(tie.r, a, b, head, floor, s);
+  const geo = tieCloth.geometry, ref = pooni ? camera.position : hC;
+  stripVerts(tie.r, ref, pooni ? 0.11 : 0.09, geo.attributes.position.array); geo.attributes.position.needsUpdate = true; geo.computeVertexNormals(); tieCloth.visible = true;
 }
 /** Baaj: asticella appuntita nel pugno destro, figlia dell'osso della mano, solo durante l'ultimo passo. */
 function baaj(on) {
@@ -746,7 +776,7 @@ function tick(dt) {
     g.leading = g.cow.mode === 'lead'; if (g.leading) leadCow(dt); wedding.update(dt);
     quests.update();
   }
-  player.update(dt); if (playing) bathFrame(dt, w); if (mode !== 'walk') tool(null); gripTool(); khalaView.update(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.face(player.pos.x, player.pos.z, Math.min(1, dt * 3)); } n.root.visible = d < 100; }
+  player.update(dt); if (playing) bathFrame(dt, w); tieFrame(dt); cloths?.update(renderer, dt, camera); if (mode !== 'walk') tool(null); gripTool(); khalaView.update(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.face(player.pos.x, player.pos.z, Math.min(1, dt * 3)); } n.root.visible = d < 100; }
   crowd.update(dt, player.pos, camera, w.rain); wedding.animate(dt, camera);
   herd.update(dt, playing ? player.pos : null, camera, w);
   for (const q of TEA) if (q.hand && hand) gripCup(q.cup, THREE.MathUtils.smoothstep(hand.getWorldPosition(v3).y - player.pos.y, 1.05, 1.35));
@@ -866,10 +896,11 @@ async function init() {
     g.spots.kaddu = hv(-7.1, 7.6); g.picked = 0; g.vine = v => { g.picked = 0; for (const o of vine) o.visible = v; };
     interactions.push({ at: () => vine.find(o => o.visible)?.position ?? g.spots.kaddu, r: 1.6, label: ['Pick the kaddu', 'ਕੱਦੂ ਤੋੜੋ'], when: () => quests.step.kaddu && vine.some(o => o.visible), act() { (vine.find(o => o.visible && o.position.distanceTo(player.pos) < 1.6) ?? vine.find(o => o.visible)).visible = false; g.picked++; audio.ui('good'); } });
   }
-  rope = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(39), 3)), new THREE.LineBasicMaterial({ color: 0xc8a86a })); rope.frustumCulled = false; rope.visible = false; scene.add(rope);
+  rope = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(39), 3)), new THREE.LineBasicMaterial({ color: 0xc8a86a })); rope.frustumCulled = false; rope.visible = false; scene.add(rope, tieCloth);
   ui.drawMap(); await g.setSeason(save.season); quests = new Quests(g, save.step);
   Object.assign(g, { weather, crowd, estate, wedding, post, sky, fx, audio, scene, camera, renderer, player, ui, village, crops, forest, get quests() { return quests; }, get mode() { return mode; }, view(y, p) { yaw = y; pitch = p; snap = true; }, mount, dismount, ride, keys, pressed, tick, things: g.things, clips: known, get held() { return held; } });
   window.game = g;
+  { const at = (x, z) => { const p = hv(x, z); return new THREE.Vector3(p.x, floorAt(p.x, p.z), p.z); }; cloths = hangCloth(scene, renderer, { tractor: g.tractor?.obj, line: [at(2.6, 5.6), at(5.6, 5.6)] }); await cloths?.warm(renderer); g.cloths = cloths; }   // stoffa libera sulla GPU (clothsim.js)
   await warmUp(); audio.prepare();
   clearInterval(tips); $('tip').hidden = $('load').hidden = true; const b = $('b-play'); b.disabled = false; playLabel(); b.focus(); $('b-new').hidden = !saved;
   g.titleShot = true; frame();
