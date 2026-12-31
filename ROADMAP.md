@@ -6,6 +6,12 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
+- [ ] The field map opens by itself during field missions, on vehicles too
+- [ ] Battan hints: markers in the khet showing where to dig and where to raise
+- [ ] Shower at the motor: take off the kurta first (kachhera and dastar stay); the woman bathes in her suit
+- [ ] NPCs change clothes when you come close: they should not
+- [ ] The manja in your kothi sticks into the wall, and you sit in the middle of it: sit on its side, like on a real manja
+- [ ] The rope of Rani and the other animals is held in your hand, not tied to your back, and has a set length
 - [ ] Kheti missions: ploughing, sowing, night watering, fertiliser, harvest, mandi
 - [ ] More realistic soil when you work the fields: tilled, workable, ready to sow (ask a game dev expert agent how)
 - [ ] Vehicles in a khet damage the crop, and handle differently by soil and by how wet it is
@@ -71,11 +77,8 @@ Updated with every push. `main` only holds playable versions.
 - [ ] More of Punjab to explore beyond the nehr
 
 ### Fixes from playing
-- [ ] The manja in your kothi sticks into the wall, and you sit in the middle of it: sit on its side, like on a real manja
 - [ ] When you tie a dastar, parna and the like, the cloth is in your hands during the movements
-- [ ] NPCs change clothes when you come close: they should not
 - [ ] Trees and plants load only when you are already near: load them earlier
-- [ ] The rope of Rani and the other animals is held in your hand, not tied to your back, and has a set length
 - [ ] On the bullet the rider looks like he is flying in turns: better riding feel and lean
 - [ ] Got stuck between vehicles, walls and people: push people aside gently; they step away and complain
 
