@@ -6,13 +6,13 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
+- [ ] Pind map follows the real village the game is based on (roads, galliyan, chhappar, fields) from OpenStreetMap; home beside the chhappar
 - [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
 - [ ] Bodies have weight and volume, not a skeleton under empty skin
 - [ ] Realistic clothes and cloth everywhere in the game
 - [ ] Weather: more realistic
 - [ ] The sun moves and the light changes through the day
 - [ ] Lightning
-- [ ] Dust, work and mud in the field look more realistic
 - [ ] When you tie a dastar, parna and the like, the cloth is in your hands during the movements
 
 ## To do
@@ -136,6 +136,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Field work looks real: dust plumes, clods, mud and chaff particles, wheel ruts and footprints pressed into the ground, raised furrows near the camera, mud building up on the tractor and bike, rain rings in puddles
 - [x] Five new kinds of houses (kacha mud house with chhappar, old Nanakshahi brick house with jharokha, modern kothi with football water tank, shop-house, dera with dalaan) and seven new textures; 37 houses in the pind
 - [x] WebGPU performance: GPU compute culling for trees and crops, real shader warm-up (no freeze at Play), lighter post and shadows; 60 fps in the start view on Apple Silicon
 - [x] Renderer on WebGPU with WebGL 2 fallback; shaders in TSL; three.js post pipeline (GTAO, reflections, bloom), WaterMesh pond and node particles
