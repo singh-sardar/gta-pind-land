@@ -7,7 +7,6 @@ Updated with every push. `main` only holds playable versions.
 ## In progress
 
 - [ ] Kheti missions: ploughing, sowing, night watering, fertiliser, harvest, mandi
-- [ ] Field map while you farm: only the field, the percent covered, robot vacuum style view of where to go and what is done, with checkpoints
 - [ ] More realistic soil when you work the fields: tilled, workable, ready to sow (ask a game dev expert agent how)
 - [ ] Vehicles in a khet damage the crop, and handle differently by soil and by how wet it is
 - [ ] Grass and crop eaten by cows and other animals visibly disappear
@@ -148,6 +147,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Field map while you farm: the field grid, percent covered, rows worked back and forth with checkpoints, your trail and the way to the next row
 - [x] Water at the motor with waves, foam and spray; the jet breaks on your body
 - [x] A real shower at the motor: wade, splash, soap and rinse; clothes get wet and dry slowly; live water sound
 - [x] Clothes shop beside the pind shop: sweater, jacket, woollen loi, cardigan and shawl for the man and the woman, worn from the almirah, cheaper in Vaisakh

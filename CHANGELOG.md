@@ -4,6 +4,9 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+### New
+- Field map while you farm: percent covered, rows to work back and forth with checkpoints, your trail and the way to the next row.
+
 ## 0.6.0 · 2026-12-30
 
 ### New
