@@ -12,6 +12,7 @@ What changed in each release of Gta Pind Land. Newest first.
 - Textures use half the graphics memory (KTX2 compression).
 
 ### Fixed
+- People in the pind walk for real instead of sliding: women carrying things, the sevadar and the jaago procession included.
 - The world no longer shows flat untextured colours while loading, and the game recovers by itself after a GPU reset.
 
 ## 0.7.0 · 2026-12-31
