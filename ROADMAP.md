@@ -6,7 +6,6 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] More vehicle models from open source (CC0) libraries, including fast ones
 
 ## To do
 
@@ -109,6 +108,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Open source vehicles (CC0, see CREDITS.md): Bunty's sports car, Sunny's sports bike, the school van, the shop delivery van and the Canada SUV, restyled to the game's look, with owners and traffic
 - [x] Horses: new long-legged horse with walk, trot and canter; borrow from Baba Bir Singh, lead by the reins, ride and tie back; Hola riders in the saddle; real petting with the hand on every animal; Rani runs to a nearer random khet
 - [x] Main story in 7 acts: coming home, the people's work, justice at the sath, shaping the pind, the campaign, election day (can be lost and retried), then endless sarpanch sittings, requests and projects
 - [x] README screenshots retaken with the current graphics, plus combine, jeep, car, sarovar, langar, gatka, chhauni and night
