@@ -5,6 +5,13 @@ What changed in each release of Gta Pind Land. Newest first.
 ## Unreleased
 
 ### New
+- New controls. Backspace stops what you are doing and leaves it cleanly: standing up from the manji, stopping work in the khet, raising the tractor implement, leaving the gatka lesson, the akhara bout, the dance, the bath, the dastar mirror, the wardrobe, the clothes shop or a delivery, and skipping talk in dialogues.
+- Hold B (or the middle mouse button) to look behind you, on foot and in vehicles. K switches the music on or off and L plays the next song, from the phone on foot or from the vehicle stereo.
+- Space in front of a low wall vaults over it, and in front of a manji, the trolley or anything up to about 1.7 m climbs on top.
+- Space while steering at speed drifts cars, jeeps, autos and the tractor: the rear slides out more on dirt, with tyre noise and dust.
+- The map and minimap mark the vehicle you last got off (your tractor, motorcycle or a borrowed one), so you can find it again.
+- Y switches a torch on in your hand, at night or in a storm. It turns itself off at dawn.
+- Starting the motor now shows the arm reaching out to press the switch before it turns on.
 - Keep a borrowed vehicle for days: ask for today, until tomorrow evening, three days or a week. Longer loans need more trust and, brought back on time, earn more of it. The loan survives sleep and closing the game.
 - Bought fields work like your own: sow, water, watch the fasal ripen over the days, harvest it, load the trolley and sell it to Lala ji at the mandi, paid by crop and quantity. At the haveli gate you can hire labourers, a sepi and a tractor driver for a daily wage; they work the field for you and go home politely when the money runs out. Bought fields no longer pay rent on their own.
 - Kheti follows the seasons: 11 crops, each sown in its own season like in Punjab. Rabi in Kattak and Poh (wheat, mustard, berseem, potato, cauliflower, sunflower), kharif from Vaisakh (paddy, cotton, maize), with sugarcane and marigold in both. The field board greys out crops that are out of season and says when to sow them.

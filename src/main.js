@@ -18,7 +18,7 @@ import { Estate, UPGRADES, MANDIS } from './estate.js';
 import { Crowd, cast } from './people.js';
 import { Wedding } from './wedding.js';
 import { createVillage, floorAt } from './village.js';
-import { addBox, collide, clearDistance, inFront, movers } from './physics.js';
+import { addBox, collide, clearDistance, inFront, movers, STEP } from './physics.js';
 import { Things, dent, undent } from './things.js';
 import { Actor, HOLD, Player, registerClips, setDastar, revealDastar, dress, bare, strip } from './actors.js';
 import { ROPE, leash, ropePoints } from './rope.js';
@@ -92,6 +92,9 @@ camera.layers.enable(1);
 SunLight.registerNode(SunLightNode);
 const sun = new SunLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.06; sun.shadow.radius = 1.6; sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 135; scene.add(sun);   // ombre a cascata
 const post = new Post(renderer, scene, camera, sun);
+// Torch (Y): one spot light made here, before warmUp compiles, and never added or removed later: only its intensity changes (constant light count).
+const torch = new THREE.SpotLight(0xffe9c4, 0, 30, 0.42, 0.5, 1.6); torch.castShadow = false; scene.add(torch, torch.target);
+torch.body = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.17, 10).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2b2d30, roughness: 0.45, metalness: 0.6, emissive: 0xfff0c8, emissiveIntensity: 0 })); torch.body.visible = false; scene.add(torch.body);
 
 // Nebbia che si addensa in basso: la dhund resta a pochi metri dal suolo, l'andhi sale di più.
 const FOG = { color: uniform(scene.fog.color), density: uniform(0.003), height: uniform(80) };
@@ -142,11 +145,11 @@ applySetting();
 /* ---- Ingresso ---- */
 const keys = new Set(), pressed = new Set();
 let yaw = Math.PI / 2, pitch = 0.12, playing = false, zoom = 1;
-addEventListener('keydown', e => { if (!playing) return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (!e.repeat) pressed.add(e.code); keys.add(e.code); });
+addEventListener('keydown', e => { if (!playing) return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace'].includes(e.code)) e.preventDefault(); if (!e.repeat) pressed.add(e.code); keys.add(e.code); });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 const canvas = $('view'); let dragging = false;
 const lock = () => { try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* il trascinamento resta disponibile */ } };
-canvas.addEventListener('mousedown', () => { if (playing && document.pointerLockElement) pressed.add('Hit'); dragging = true; if (playing && !ui.talking) lock(); }); addEventListener('mouseup', () => { dragging = false; });
+canvas.addEventListener('mousedown', e => { if (e.button === 1) { keys.add('Mouse1'); e.preventDefault(); return; } if (playing && document.pointerLockElement) pressed.add('Hit'); dragging = true; if (playing && !ui.talking) lock(); }); addEventListener('mouseup', e => { if (e.button === 1) keys.delete('Mouse1'); else dragging = false; });   // middle button: look behind
 addEventListener('mousemove', e => { if (!playing || (!document.pointerLockElement && !dragging) || Math.abs(e.movementX) > 300) return; yaw -= e.movementX * 0.0024 * settings.mouse; pitch = THREE.MathUtils.clamp(pitch + e.movementY * 0.002 * settings.mouse * settings.invert, firstPerson ? -1.2 : -0.35, 1.2); lookIdle = 0; });
 addEventListener('wheel', e => { zoom = THREE.MathUtils.clamp(zoom + Math.sign(e.deltaY) * 0.1, 0.6, 1.7); }, { passive: true });
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && playing && !ui.talking) pause(); });
@@ -287,7 +290,7 @@ const interactions = [
   { at: () => g.spots.mirror, r: 1.7, label: who === 'f' ? ['Get ready', 'ਤਿਆਰ ਹੋਵੋ'] : ['Tie your dastar', 'ਦਸਤਾਰ ਸਜਾਓ'], act: mirror },
   { at: () => g.spots.almirah, r: 1.4, label: ['Change clothes', 'ਕੱਪੜੇ ਬਦਲੋ'], act: wardrobe },
   { at: () => CLOTH_SHOP(), r: 1.6, label: ['Clothes shop: winter wear', 'ਕੱਪੜਿਆਂ ਦੀ ਹੱਟੀ: ਸਿਆਲ ਦੇ ਕੱਪੜੇ'], when: () => save.clock > 7 && save.clock < 20, act: clothShop },
-  { at: () => g.spots.starter, r: 1.7, label: () => g.pump ? t(['Switch the motor off', 'ਮੋਟਰ ਬੰਦ ਕਰੋ']) : t(['Start the motor', 'ਮੋਟਰ ਚਲਾਓ']), act() { audio.click(); if (quests.emit('starter')) return; if (g.outage > 0) return ui.toast(t(['Batti nahi haigi. No power.', 'ਬੱਤੀ ਨਹੀਂ ਹੈਗੀ।'])); if (quests.step.filling) return ui.toast(t(['Wait, the field isn’t full yet.', 'ਰੁਕ, ਖੇਤ ਹਾਲੇ ਭਰਿਆ ਨਹੀਂ।'])); g.setPump(!g.pump); } },
+  { at: () => g.spots.starter, r: 1.7, press: 1.2, label: () => g.pump ? t(['Switch the motor off', 'ਮੋਟਰ ਬੰਦ ਕਰੋ']) : t(['Start the motor', 'ਮੋਟਰ ਚਲਾਓ']), act() { audio.click(); if (quests.emit('starter')) return; if (g.outage > 0) return ui.toast(t(['Batti nahi haigi. No power.', 'ਬੱਤੀ ਨਹੀਂ ਹੈਗੀ।'])); if (quests.step.filling) return ui.toast(t(['Wait, the field isn’t full yet.', 'ਰੁਕ, ਖੇਤ ਹਾਲੇ ਭਰਿਆ ਨਹੀਂ।'])); g.setPump(!g.pump); } },
   { at: () => g.spots.tank, r: 2.6, label: ['Bathe at the motor', 'ਮੋਟਰ ’ਤੇ ਨਹਾਓ'], act: bathe },
   { at: () => g.spots.bed, r: 1.8, label: ['Sleep on the manji', 'ਮੰਜੀ ’ਤੇ ਸੌਂਵੋ'], when: () => quests.step.on === 'sleep' && !night(), act: () => quests.emit('sleep') },
   { at: () => g.spots.bed, r: 1.8, label: ['Sleep until dawn', 'ਸਵੇਰ ਤੱਕ ਸੌਂਵੋ'], when: night, act: () => ui.fade(t(['The crickets sing you to sleep.', 'ਬੀਂਡਿਆਂ ਦੀ ਲੋਰੀ ’ਚ ਨੀਂਦ ਆ ਗਈ।']), () => { if (save.clock > 12) save.day++; save.clock = 5.6; g.refreshStats(); g.persist(); }, 2400) },
@@ -552,7 +555,9 @@ let boarding = false;
 function board(name, done) { const c = clipsKnown[name]; if (!c) return done(); boarding = true; player.play(name, 0); player.speed(1.25); after(c.duration / 1.25, () => { player.speed(1); boarding = false; done(); }); }
 function ride() { mode = 'ride'; g.bike.driven = true; board('mount_bike', () => player.play(clip('ride_bike', 'drive'), 0)); lookIdle = 9; ui.toast(t(['W/S ride, A/D steer, Space brake, H horn, N music, E get off', 'W/S ਚਲਾਓ, A/D ਮੋੜੋ, ਸਪੇਸ ਬ੍ਰੇਕ, H ਹਾਰਨ, N ਗਾਣਾ, E ਉੱਤਰੋ'])); }
 /** Scende di lato, dove c'è posto. */
-function stepOff(v, side, ahead = 0, turn = 0) { mode = 'walk'; v.driven = false; ui.drive(''); const f = v.fwd; player.root.rotation.set(0, v.heading, 0); for (const k of [side, -side]) { player.pos.set(v.pos.x + f.z * k + f.x * ahead, 0, v.pos.z - f.x * k + f.z * ahead); const x = player.pos.x, z = player.pos.z; collide(player.pos, 0.32, 0, me); if (Math.hypot(player.pos.x - x, player.pos.z - z) < 0.6) break; } vel = 0; stance = player.root.rotation.y = v.heading + turn; player.play(null, turn ? 0 : 0.15); if (source === 'tractor' && v !== g.tractor) stereo(-1); }
+let lastRide = null;   // the vehicle you last got off: marked on the map
+const myRide = () => { const v = lastRide ?? g.tractor; if (mode !== 'walk' || (v !== g.tractor && v !== g.bike && g.lend.deal?.ride !== v)) return null; return { x: v.pos.x, z: v.pos.z, name: v === g.tractor ? ['Your tractor', 'ਤੁਹਾਡਾ ਟਰੈਕਟਰ'] : v === g.bike ? ['Your motorcycle', 'ਤੁਹਾਡਾ ਮੋਟਰਸਾਈਕਲ'] : ['Borrowed vehicle', 'ਮੰਗੀ ਹੋਈ ਗੱਡੀ'] }; };
+function stepOff(v, side, ahead = 0, turn = 0) { lastRide = v; mode = 'walk'; v.driven = false; ui.drive(''); const f = v.fwd; player.root.rotation.set(0, v.heading, 0); for (const k of [side, -side]) { player.pos.set(v.pos.x + f.z * k + f.x * ahead, 0, v.pos.z - f.x * k + f.z * ahead); const x = player.pos.x, z = player.pos.z; collide(player.pos, 0.32, 0, me); if (Math.hypot(player.pos.x - x, player.pos.z - z) < 0.6) break; } vel = 0; stance = player.root.rotation.y = v.heading + turn; player.play(null, turn ? 0 : 0.15); if (source === 'tractor' && v !== g.tractor) stereo(-1); }
 function riding(dt) {
   const b = g.bike, busy = boarding || ui.talking || quests.busy; b.update(dt, busy ? { x: 0, y: 0, brake: true } : { x: axis('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'), y: axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), brake: keys.has('Space') }, soilAt(b.pos));
   rut(b, [0.6, -0.5].map(o => [b.pos.clone().addScaledVector(b.fwd, o), 0.12]));
@@ -564,7 +569,8 @@ function riding(dt) {
 /** Qualsiasi altro mezzo, in prestito o preso senza chiedere: stessa guida, maneggevolezza per tipo (borrow.js). */
 function borrowRide(r) { lent = r; mode = 'borrow'; r.driven = true; r.soft = ground.softAt; board(r.H.mount && `mount_${r.H.mount}`, () => player.play(clip(r.H.clip, 'drive'), 0)); lookIdle = 9; ui.toast(t(['W/S drive, A/D steer, Space brake, H horn, E get off', 'W/S ਚਲਾਓ, A/D ਮੋੜੋ, ਸਪੇਸ ਬ੍ਰੇਕ, H ਹਾਰਨ, E ਉੱਤਰੋ'])); }
 function borrowing(dt) {
-  const r = lent, H = r.H, busy = boarding || ui.talking || quests.busy; r.update(dt, busy ? { x: 0, y: 0, brake: true } : { x: axis('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'), y: axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), brake: keys.has('Space') }, soilAt(r.pos));
+  const r = lent, H = r.H, busy = boarding || ui.talking || quests.busy; const inR = busy ? { x: 0, y: 0, brake: true } : { x: axis('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'), y: axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), brake: keys.has('Space') }, slides = !H.two && !H.pedal && !H.big;
+  if (slides && drifting(r, inR)) inR.brake = !(inR.hand = true);   // the handbrake slides the rear instead of stopping r.update(dt, inR, soilAt(r.pos)); if (slides) drift(r, dt, inR);
   if (r.hit) crash(r.hit, H.big ? 8000 : H.two ? 160 : 1200);
   r.seat.getWorldPosition(seatPos); seatRider(player, r.seat, r.obj, SEAT_DROP); if (boarding) r.speed = 0; else if (H.pedal) player.speed(Math.max(0.2, Math.abs(r.speed) / 3.5));
   if (!busy) { if (pressed.has('KeyE')) { if (Math.abs(r.speed) > 1) ui.toast(t(['Stop first.', 'ਪਹਿਲਾਂ ਰੁਕੋ।'])); else { const o = r.obj.worldToLocal(seatPos.clone()); return board(H.mount && `dismount_${H.mount}`, () => { stepOff(r, H.two ? 0.5 : r.T.hw + 0.5, o.z + 0.06); lent = null; g.lend.parked(r); }); } } if (pressed.has('KeyH')) audio.horn(r.kind, r.pos); if (pressed.has('KeyN') && !H.pedal) stereo(); }
@@ -637,16 +643,49 @@ function paceSpeed(dt) {   // velocità media nel fotogramma, dalla curva a 30 f
 /** Colpi dell'attrezzo a tempo con la clip: vero quando passa da uno dei momenti dati. */
 let stroke = 0;
 function struck(name, times) { const a = player.actions[name]; if (player.current !== name || !a) return true; const t = a.time, was = stroke; stroke = t; return times.some(m => was < m && t >= m || t < was && (m <= t || m > was)); }
+/*  Pressing something in the world (press: height of the switch): face it, the right arm reaches out by IK over the idle pose,
+    the action fires when the finger arrives, then the arm comes back. */
+let pressing = null;
+const PRESS = { reach: 0.3, all: 0.62 };
+function press(i) { const a = i.at(); player.face(a.x, a.z); stance = player.root.rotation.y; still = act = PRESS.all; vel = 0; player.play(null, 0.15); pressing = { i, T: 0, at: new THREE.Vector3(a.x, player.pos.y + i.press, a.z) }; }
+function pressFrame(dt) {
+  const P = pressing; if (!P) return; const T = P.T += dt;
+  if (T >= PRESS.reach && !P.done) { P.done = true; P.i.act(); }
+  if (T >= PRESS.all || mode !== 'walk') { if (!P.done) P.i.act(); pressing = null; return; }
+  const bn = bathBones(), k = THREE.MathUtils.smoothstep(T, 0, PRESS.reach) * (1 - THREE.MathUtils.smoothstep(T, PRESS.reach + 0.08, PRESS.all)); player.root.updateMatrixWorld(true);
+  const sh = bn.upperarm_r.getWorldPosition(new THREE.Vector3()), to = sh.clone().lerp(P.at, Math.min(1, 0.62 / Math.max(0.01, sh.distanceTo(P.at))));   // reach toward the switch, as far as the arm goes
+  reach(bn.upperarm_r, bn.lowerarm_r, bn.hand_r, to, sh.clone().add(new THREE.Vector3(0, -0.5, 0)), k);
+}
+/** Backspace: stop what you are doing and leave it cleanly. One activity per press, the most immediate first. */
+let quitWork = false;
+function cancel() {
+  const say = text => ui.toast(t(text), 1800);
+  if (boarding || quests.busy || mode === 'mirror') return;
+  if (mode === 'bath') { if (bath.phase === 'in') leaveBath(); return; }
+  if (mode === 'drive' && g.tractor.lowered) { g.tractor.lowered = false; audio.click(); return say(['Implement raised', 'ਸੰਦ ਉੱਪਰ']); }
+  if (mode !== 'walk') return;
+  if (sitting) return void pressed.add('KeyE');   // walk() stands up, as with E
+  if (g.gatka.q) { g.gatka.end(false); return say(['You stop the lesson. Come back any time.', 'ਸਬਕ ਰੋਕ ਦਿੱਤਾ। ਜਦੋਂ ਮਰਜ਼ੀ ਮੁੜ ਆਓ।']); }
+  if (g.spar.on) { g.spar.on = false; g.spar.show(); return say(['You bow out of the bout.', 'ਤੁਸੀਂ ਮੁਕਾਬਲਾ ਛੱਡ ਦਿੱਤਾ।']); }
+  if (g.farming) { quitWork = true; tool(null); player.play(null, 0.2); return say(['You stop working.', 'ਕੰਮ ਰੋਕ ਦਿੱਤਾ।']); }
+  if (pressing) { pressing = null; return; }
+  if (climbing) return;
+  if (later.length || still > 0) { for (const x of later.splice(0).sort((a, b) => a.s - b.s)) x.fn(); act = still = 0; player.play(null, 0.2); return; }   // gestures and clips with contacts jump to their end state (cup back on the table, load in the hands)
+  if (g.langar.serving) { g.langar.serving = null; return say(['You put the balti down.', 'ਬਾਲਟੀ ਰੱਖ ਦਿੱਤੀ।']); }
+  if (save.job) { save.job = null; nav = path = null; quests.show(); g.refreshStats(); g.persist(); return say(['You leave the job. No pay for the rest.', 'ਕੰਮ ਛੱਡ ਦਿੱਤਾ। ਬਾਕੀ ਦੇ ਪੈਸੇ ਨਹੀਂ।']); }
+}
 /** Lavoro a mano davanti ai piedi: si zappa, poi si semina, poi con la kahi si fa la strada all'acqua. Deciso dalla cella, non da uno stato che salta. */
 const handJob = (x, z) => !g.farm.has('till', x, z) ? 'till' : !g.farm.has('sow', x, z) ? 'sow' : 'khala';
 let vel = 0, footDown = 0, vy = 0, air = false, slowWalk = false, stance = 0;
 function walk(dt) {
   still = Math.max(0, still - dt); const busy = ui.talking || quests.busy || still > 0, p = player.pos, rot = player.root.rotation;
   if (sitting) { if (axis('KeyW', 'KeyA', 'KeyS', 'KeyD') || keys.has('KeyD') || keys.has('KeyS') || pressed.has('KeyE') || pressed.has('Space')) { sitting = false; pressed.clear(); const r = rot.y; if ('stand_up' in clipsKnown) { g.hold(1.27, 'stand_up'); after(1.2, () => { p.x += Math.sin(r) * 0.38; p.z += Math.cos(r) * 0.38; act = still = 0; player.play(null, 0); }); } else player.play(null, 0.3); return; } else { player.locomote(0, 0, 0, 0, 0, dt); return; } }
+  if (climbing) return climbFrame(dt);
   if (pressed.has('KeyC')) { slowWalk = !slowWalk; ui.toast(slowWalk ? t(['Walking', 'ਤੁਰ ਰਿਹਾ']) : t(['Jogging', 'ਤੇਜ਼ ਤੁਰ ਰਿਹਾ']), 1200); }
   const f = busy ? 0 : axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), s = busy ? 0 : axis('KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft');
   const ahead = [p.x + Math.sin(rot.y) * 0.8, p.z + Math.cos(rot.y) * 0.8], job = save.season === 2 ? 'cut' : save.season === 0 ? handJob(...ahead) : g.feeding ? 'feed' : null, raise = job === 'khala' && keys.has('KeyR');
-  const working = job && (keys.has('KeyE') || raise) && !busy && !target && !held && g.farm.index(p.x, p.z) >= 0, cutting = working && (job === 'sow' || job === 'feed' || !(f || s)), calm = slowWalk || working || g.carrying || g.leading || held?.k.m > 12 || crouch || dist(g.spots.gurdwara) < 12;
+  if (quitWork && !keys.has('KeyE') && !keys.has('KeyR')) quitWork = false;
+  const working = job && (keys.has('KeyE') || raise) && !quitWork && !busy && !target && !held && g.farm.index(p.x, p.z) >= 0, cutting = working && (job === 'sow' || job === 'feed' || !(f || s)), calm = slowWalk || working || g.carrying || g.leading || held?.k.m > 12 || crouch || dist(g.spots.gurdwara) < 12;
   const sprint = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && !cutting && !held && !crouch && dist(g.spots.gurdwara) >= 12;
   let off = 0, goal = f || s ? (cutting ? 1.25 : act > 0.1 && !held ? 0.5 : crouch ? 0.72 : sprint ? 5 : calm ? 1.4 : 3) : 0, turn = 0;
   const before = vel, r0 = rot.y;
@@ -671,7 +710,8 @@ function walk(dt) {
   else { const wait = free && !goal && vel > 1.2 && vel < 1.75 && 'walk_stop_r' in clipsKnown; vel = THREE.MathUtils.damp(vel, turning ? 0 : goal, wait ? 0.6 : air ? 0.8 : goal > vel ? 4.6 : 8.5, dt); if (vel < 0.02 && !goal) vel = 0; }   // finisce il passo, poi si ferma sul piede giusto
   let hit = false;
   if (vel > 0) { const x = p.x, z = p.z; p.x += Math.sin(stance) * vel * dt; p.z += Math.cos(stance) * vel * dt; hit = collide(p, 0.32, p.y, me); shoveAside(hit, dt); if (hit) vel = Math.min(vel, Math.hypot(p.x - x, p.z - z) / dt + 0.25); }   // contro un muro si ferma, non corre sul posto
-  const fl = floorAt(p.x, p.z, p.y);
+  const fl = standAt(p.x, p.z, p.y);
+  if (!air && !busy && !g.carrying && !cutting && !crouch && !held && pressed.has('Space') && climb()) return;
   if (!air && !busy && !g.carrying && !cutting && !crouch && !held && pressed.has('Space')) { vy = 3.7; air = true; player.play('jump', 0.08); player.speed(0.68); }
   if (air || p.y > fl + 0.45) { air = true; vy -= 11.5 * dt; p.y += vy * dt; if (p.y <= fl) { p.y = fl; player.land = Math.min(1, -vy / 5); air = false; vy = 0; if (vel < 1 && 'jump_land' in clipsKnown) { act = 0.35; player.play('jump_land', 0.08); } else player.play(null, 0.16); audio.step(true, g.farm.has('water', p.x, p.z) ? 'water' : ground.surfaceAt(p.x, p.z), ground.softAt(p.x, p.z)); } } else p.y = THREE.MathUtils.damp(p.y, fl, 13, dt);
   g.farming = working && job;
@@ -684,6 +724,42 @@ function walk(dt) {
   const foot = Math.floor(player.phase * 2); if (foot !== footDown && vel > 0.4 && !air) { audio.step(vel > 3.2, g.farm.has('water', p.x, p.z) ? 'water' : ground.surfaceAt(p.x, p.z), ground.softAt(p.x, p.z)); stepMark(p, foot, rot.y); } footDown = foot;
   if (cutting && Math.random() < dt * (job === 'cut' ? 7 : job === 'till' || job === 'khala' ? 3 : 0)) particles.emit(job === 'cut' ? 'chaff' : sky.uWet.value > 0.4 ? 'mud' : 'clod', ahead[0], p.y + (job === 'cut' ? 0.4 : 0.1), ahead[1], 0, job === 'cut' ? 0.6 : 1.6, 0, { n: job === 'cut' ? 3 : 2, spread: 0.25 });
   if (g.carrying && !busy) { g.lassi = Math.max(0, g.lassi - dt * ((vel > 2 ? 0.16 : 0) + (hit && vel > 1 ? 0.12 : 0))); ui.spill(g.lassi); }
+}
+/*  Climb and vault (Space in front of something): probe ahead for the first top higher than a step. Thin and under 1.2 m (a wall,
+    a manji across) is vaulted, landing on the far side; anything else up to 1.7 m (a manji, the trolley bed, a low roof) is climbed
+    onto. No climb clip: a scripted arc over the jump clip. Collisions and floors are the same ones walking uses (physics.js). */
+const VAULT = 1.2, CLIMB = 1.7; let climbing = null;
+/** Floor under the feet: buildings and props, plus movers with a deck (the trolley bed). */
+function standAt(x, z, y) {
+  let h = floorAt(x, z, y);
+  for (const b of g.tractor.bodies ?? []) if (b.t?.name === 'trolley' && !b.top) b.top = b.h = 1.15;   // shortcut: the trolley bed height is measured by eye; redo if the model changes
+  for (const m of movers) if (m.top && m.top > h && m.top <= y + STEP + 0.05 && (m.x - x) ** 2 + (m.z - z) ** 2 < m.r * m.r) h = m.top;
+  return h;
+}
+const clearAt = (x, z, y) => { const q = { x, z }; collide(q, 0.3, y, me); return Math.hypot(q.x - x, q.z - z) < 0.06; };
+function climb() {
+  const p = player.pos, a = player.root.rotation.y, fx = Math.sin(a), fz = Math.cos(a), y = p.y; let start = 0, top = 0;
+  for (let d = 0.3; d <= 1.35; d += 0.075) {
+    const x = p.x + fx * d, z = p.z + fz * d, h = standAt(x, z, y + CLIMB);
+    if (!start) { if (h > y + STEP + 0.08) { start = d; top = h; } else if (d > 0.8) return false; continue; }
+    if (h < top - 0.25 && top - y <= VAULT) {   // thin: over it
+      const lx = p.x + fx * (d + 0.3), lz = p.z + fz * (d + 0.3), ly = standAt(lx, lz, top); if (!clearAt(lx, lz, ly)) break;
+      return go('vault', lx, lz, ly, top);
+    }
+    top = Math.max(top, h);
+  }
+  if (!start || top - y > CLIMB) return false;
+  const lx = p.x + fx * (start + 0.35), lz = p.z + fz * (start + 0.35), ly = standAt(lx, lz, top);
+  if (ly < y + STEP || !clearAt(lx, lz, ly)) return false;
+  return go('climb', lx, lz, ly, top);
+  function go(kind, x, z, to, peak) { climbing = { kind, T: 0, D: kind === 'vault' ? 0.6 : 0.5 + (peak - y) * 0.3, from: p.clone(), to: new THREE.Vector3(x, to, z), peak }; vel = 0; player.play(clip('jump'), 0.08); player.speed(kind === 'vault' ? 1.1 : 0.9); audio.hit(300, 1, 0.2, 0.08); return true; }
+}
+function climbFrame(dt) {
+  const C = climbing, p = player.pos, u = Math.min(1, (C.T += dt) / C.D), ss = THREE.MathUtils.smootherstep;
+  if (C.kind === 'vault') { const f = ss(u, 0, 1); p.x = C.from.x + (C.to.x - C.from.x) * f; p.z = C.from.z + (C.to.z - C.from.z) * f; p.y = THREE.MathUtils.lerp(C.from.y, C.to.y, u) + (C.peak + 0.22 - Math.max(C.from.y, C.to.y)) * Math.sin(Math.PI * u); }
+  else { const up = ss(u, 0, 0.6), fw = ss(u, 0.35, 1); p.y = C.from.y + (C.to.y - C.from.y) * up + 0.12 * Math.sin(Math.PI * up); p.x = C.from.x + (C.to.x - C.from.x) * fw; p.z = C.from.z + (C.to.z - C.from.z) * fw; }   // pull up first, then step forward onto it
+  player.locomote(0, 0, 0, 0, 0, dt);
+  if (u >= 1) { p.copy(C.to); climbing = null; air = false; vy = 0; player.land = 0.3; player.play(clip('jump_land') ? 'jump_land' : null, 0.1); act = 0.3; audio.step(false, ground.surfaceAt(p.x, p.z), ground.softAt(p.x, p.z)); }
 }
 /** A footprint in soft or wet earth and a puff of dust when it is dry. */
 function stepMark(p, foot, a) {
@@ -740,7 +816,8 @@ function water(dt) {
 const seatPos = new THREE.Vector3();
 function drive(dt) {
   const tr = g.tractor, busy = boarding || ui.talking || quests.busy;
-  tr.update(dt, busy ? { x: 0, y: 0, brake: true } : { x: axis('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'), y: axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), brake: keys.has('Space') }, soilAt(tr.pos));
+  const inT = busy ? { x: 0, y: 0, brake: true } : { x: axis('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'), y: axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), brake: keys.has('Space') };
+  if (!tr.attached && drifting(tr, inT)) inT.brake = !(inT.hand = true); tr.update(dt, inT, soilAt(tr.pos)); if (!tr.attached) drift(tr, dt, inT);
   if (!(tr.lowered && tr.attached && tr.attached.name !== 'trolley')) rut(tr, [...tr.wheels.filter(Boolean), ...(tr.attached?.wheels ?? [])].map((w, i) => [w.getWorldPosition(new THREE.Vector3()), i > 1 && i < 4 ? 0.3 : 0.18]));   // implement down = legit field work
   if (tr.mire.stuck && !tr.wasStuck) ui.toast(t(['The tractor is stuck in the mud! Rock it out: W and S in turns.', 'ਟਰੈਕਟਰ ਚਿੱਕੜ ’ਚ ਫਸ ਗਿਆ! W ਤੇ S ਵਾਰੀ-ਵਾਰੀ ਦੱਬ ਕੇ ਹਿਲਾਓ।']), 5000);
   tr.wasStuck = tr.mire.stuck;
@@ -763,6 +840,21 @@ function drive(dt) {
   const names = { cultivator: t(['Cultivator', 'ਹਲ਼']), seed_drill: t(['Seed drill', 'ਬਿਜਾਈ ਮਸ਼ੀਨ']), trolley: t(['Trolley', 'ਟਰਾਲੀ']) };
   ui.drive(`<b>${Math.round(kmh)}</b> km/h<br>${tool ? names[tool.name] + (tool.name === 'trolley' ? '' : tr.lowered ? t([', down', ', ਹੇਠਾਂ']) : t([', up (F)', ', ਉੱਪਰ (F)'])) : near ? names[near.name] + t([': press G', ': G ਦੱਬੋ']) : t(['No implement', 'ਕੋਈ ਸੰਦ ਨਹੀਂ'])}`);
 }
+/*  Handbrake drift (cars, jeeps, autos, tractors without an implement): Space while steering at speed locks the rear, so the heading
+    swings further than the wheels carry the body. The slip angle is how far the travel lags the nose; it heals when the handbrake is let go,
+    quicker on tarmac than on dirt. Tyre hiss on tarmac, a scrape and dust on dirt. */
+const drifting = (v, i) => (i.brake || i.hand) && i.x && Math.abs(v.speed) > 3;
+function drift(v, dt, i) {
+  const s = v.speed, soft = ground.softAt(v.pos.x, v.pos.z), loose = 0.35 + 0.65 * soft, on = drifting(v, i); v.slip ??= 0;
+  if (on) { const yaw = Math.sign(s) * i.x * 1.9 * loose * dt; v.heading += yaw; v.slip = THREE.MathUtils.clamp(v.slip + yaw, -0.9, 0.9); v.speed -= Math.sign(s) * Math.min(Math.abs(s), (1.2 + 2 * Math.abs(v.slip)) * dt); }
+  else v.slip = THREE.MathUtils.damp(v.slip, 0, 4.5 - 2.5 * soft, dt);
+  const k = Math.abs(v.slip); if (k < 0.01) return;
+  const h = v.heading, a = h - v.slip; v.pos.x += (Math.sin(a) - Math.sin(h)) * s * dt; v.pos.z += (Math.cos(a) - Math.cos(h)) * s * dt;   // travel along the lagging direction, not the nose
+  if (k > 0.12 && Math.abs(s) > 1.5 && (v.skidT = (v.skidT ?? 0) - dt) < 0) {
+    v.skidT = 0.09; audio.hit(soft > 0.35 ? 650 : 2300, soft > 0.35 ? 0.7 : 5, (soft > 0.35 ? 0.1 : 0.05) * Math.min(1, k * 2.5), 0.18, 0, soft > 0.35 ? 'lowpass' : 'bandpass');
+    const f = v.fwd; particles.emit('dust', v.pos.x - f.x * 1.3, 0.25, v.pos.z - f.z * 1.3, f.z * v.slip * 2, 0.4, -f.x * v.slip * 2, { n: soft > 0.2 ? 3 : 1, spread: 0.5 });
+  }
+}
 let SEAT_DROP = 0.5; let regrowT = 0;
 /** What the wheels stand on: tilth and crop are soft, standing water in the khala or rain make it wet (farm.js soil). */
 function soilAt(p) {
@@ -782,6 +874,23 @@ function rut(v, wheels) {
   }
 }
 
+const dark = () => darkness(save.clock) > 0.45 || g.evening > 0.45 || ['andhi', 'storm'].includes(weather?.kind);
+function torchKey() {
+  if (!torch.on && !dark()) return ui.toast(t(['It is light enough. The torch is for the night.', 'ਹਾਲੇ ਚਾਨਣ ਹੈ। ਟਾਰਚ ਰਾਤ ਲਈ ਹੈ।']), 2000);
+  torch.on = !torch.on; audio.click();
+}
+const aim = new THREE.Vector3();
+/** After the pose: the torch sits in the right fist pointing where you look; the light leaves from it. Switches itself off at dawn. */
+function torchFrame() {
+  if (torch.on && !dark()) { torch.on = false; ui.toast(t(['Day is breaking: torch off.', 'ਦਿਨ ਚੜ੍ਹ ਗਿਆ: ਟਾਰਚ ਬੰਦ।']), 2500); }
+  const inHand = torch.on && playing && mode === 'walk' && hand && !held && !g.tool && !g.carrying && !firstPerson;
+  torch.intensity = torch.on && playing ? 14 : 0; torch.body.visible = inHand; torch.body.material.emissiveIntensity = torch.on ? 2 : 0;
+  if (!torch.on) return;
+  camera.getWorldDirection(aim); aim.y = Math.max(-0.5, Math.min(0.15, aim.y - 0.18)); aim.normalize();
+  if (inHand) { torch.body.position.copy(inFist(fist('r'), 0.01)); torch.body.lookAt(v3.copy(torch.body.position).add(aim)); torch.position.copy(torch.body.position).addScaledVector(aim, 0.1); }
+  else torch.position.copy(camera.position).addScaledVector(aim, 0.4).setY(camera.position.y - 0.25);
+  torch.target.position.copy(torch.position).addScaledVector(aim, 10); torch.target.updateMatrixWorld();
+}
 /* ---- Musica: solo dal telefono o dalle casse di un mezzo ---- */
 let phoneOut = false, source = null;                              // 'phone' | 'tractor'
 async function phone() {
@@ -790,12 +899,21 @@ async function phone() {
   source = a < 0 ? null : 'phone'; audio.playSong(a); phoneOut = false; if (playing) lock();
 }
 function stereo(off) { const n = off === -1 ? 99 : (source === 'tractor' ? audio.playing : -1) + 1; source = n < audio.songs.length ? 'tractor' : null; audio.playSong(source ? n : -1); ui.toast(source ? '♪ ' + t(audio.songs[n].name) : t(['Stereo off', 'ਡੈੱਕ ਬੰਦ'])); }
+/** K: music on or off; L: next song. On foot from the phone, in a vehicle with a stereo from its speakers. */
+function music(next) {
+  if (g.party) return;   // the wedding has its own dhol
+  const deck = mode === 'drive' || onBike() || (lent && !lent.H.pedal), src = deck ? 'tractor' : 'phone';
+  if (!next && source) { source = null; audio.playSong(-1); return ui.toast(t(['Music off', 'ਗਾਣਾ ਬੰਦ'])); }
+  const n = source && audio.playing >= 0 ? (audio.playing + 1) % audio.songs.length : Math.max(0, music.last ?? 0); source = src; music.last = n; audio.playSong(n);
+  ui.toast('♪ ' + t(audio.songs[n].name) + t(deck ? ['', ''] : [' · phone', ' · ਫ਼ੋਨ']));
+}
 const musicLevel = () => g.party ? THREE.MathUtils.clamp(9 / Math.max(9, dist(PLACES.shamiana)), 0, 1) * 0.6 * (dist(PLACES.shamiana) < 90) : source === 'phone' ? 0.3 : source === 'tractor' ? 0.55 * Math.min(1, 5 / Math.max(5, vehicle().pos.distanceTo(camera.position))) : 0;
 
 /* ---- Telecamera ---- */
 const look = new THREE.Vector3(), camPos = new THREE.Vector3(), dir = new THREE.Vector3(), want = new THREE.Vector3();
 const camUp = new THREE.Vector3(), ROOF = { bus: 3.1, truck: 3.2, tempu: 2.2, auto: 1.8, tractor: 2.3, ganna: 2.3, grain: 2.3, rikshaw: 1.9 };   // tetto dei mezzi in prestito: la telecamera guarda sopra
 let talkGap = 0, camDist = 3.4, camLift = 0, snap = true, firstPerson = localStorage.getItem('pind-fp') === '1';
+const behind = () => keys.has('KeyB') || keys.has('Mouse1');   // hold to look back over the shoulder
 /** In prima persona il corpo non si disegna ma continua a proiettare l'ombra. */
 function setFirstPerson(on) {
   firstPerson = on; localStorage.setItem('pind-fp', on ? '1' : '0'); snap = true; showBody(!on);
@@ -827,22 +945,23 @@ function moveCamera(dt) {
     if (seated) { yaw += rideV.heading - (moveCamera.last ?? rideV.heading); moveCamera.last = rideV.heading; } else moveCamera.last = undefined;
     const eye = seated ? SEAT_DROP + 0.78 : crouch ? 1.05 : 1.66, bob = seated ? 0 : (Math.abs(Math.sin(player.phase * 2 * Math.PI)) - 0.5) * Math.min(1, vel / 3) * 0.045;
     camera.position.set(player.pos.x + Math.sin(r) * 0.12, player.pos.y + eye + bob, player.pos.z + Math.cos(r) * 0.12);
-    look.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).add(camera.position); camera.lookAt(look); snap = true; return;
+    const Y = yaw + (behind() ? Math.PI : 0); look.set(Math.sin(Y) * Math.cos(pitch), -Math.sin(pitch), Math.cos(Y) * Math.cos(pitch)).add(camera.position); camera.lookAt(look); snap = true; return;
   }
   const moving = mode === 'walk' && vel > 1; if (moving && lookIdle > 1.8 && !axis('KeyS', 'ArrowDown', 'KeyS', 'ArrowDown')) { const d = Math.atan2(Math.sin(player.root.rotation.y - yaw), Math.cos(player.root.rotation.y - yaw)); if (Math.abs(d) < 2.2) yaw += d * Math.min(1, dt * 0.9); }
   const driving = driven, L = driving ? (lent ? lent.H.cam : onBike() ? 4.6 : g.tractor.attached ? 9 : 7) : mode === 'bath' ? 3.6 : 3.3;
   lookIdle += dt;
   if (driving && lookIdle > 1.6 && Math.abs(rideV.speed) > 0.5) { const t = rideV.heading; yaw += Math.atan2(Math.sin(t - yaw), Math.cos(t - yaw)) * Math.min(1, dt * 1.8); pitch += (0.24 - pitch) * dt; }
-  dir.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+  const Y = yaw + (behind() ? Math.PI : 0);   // look behind: the same arm, turned round
+  dir.set(-Math.sin(Y) * Math.cos(pitch), Math.sin(pitch), -Math.cos(Y) * Math.cos(pitch));
   const roof = driving ? (lent ? ROOF[lent.kind] ?? 1.9 : onBike() ? 1.4 : g.tractor.attached ? 2.5 : 2.3) : 0, h = driving ? Math.max(1.9, roof + 0.45) : mode === 'bath' ? 1.2 : 1.55, side = driving ? 0 : 0.38;
-  const low = crouch && mode === 'walk' ? 0.45 : 0; want.set((driving ? rideV.pos.x : player.pos.x) - Math.cos(yaw) * side, h - low + (mode === 'walk' ? player.pos.y : 0), (driving ? rideV.pos.z : player.pos.z) + Math.sin(yaw) * side);
+  const low = crouch && mode === 'walk' ? 0.45 : 0; want.set((driving ? rideV.pos.x : player.pos.x) - Math.cos(Y) * side, h - low + (mode === 'walk' ? player.pos.y : 0), (driving ? rideV.pos.z : player.pos.z) + Math.sin(Y) * side);
   if (snap) look.copy(want); else { look.x = THREE.MathUtils.damp(look.x, want.x, 16, dt); look.z = THREE.MathUtils.damp(look.z, want.z, 16, dt); look.y = THREE.MathUtils.damp(look.y, want.y, 7, dt); }
   // Braccio a molla: una sfera (non un punto) contro muri e mezzi grandi, partendo fuori dal proprio mezzo. Se il muro è troppo vicino
   // dietro al mezzo, la telecamera sale sopra il tetto invece di entrarci. A piedi no: sotto una veranda salirebbe oltre il tetto.
   const back = driving ? (lent ? lent.T.b + 0.4 : onBike() ? 0.9 : g.tractor.attached ? 6.5 : 2.4) : 1.3, cast = { r: driving ? 0.35 : 0.24, self: driving ? rideV : me, start: driving ? Math.min(back * 0.5, 2.5) : 0.3 };
   let free = clearDistance(look, dir, L * zoom, cast), lift = 0;
-  for (let k = 1; driving && free < Math.min(back, L * zoom) && k <= 4; k++) { const p = Math.min(1.35, pitch + k * 0.28), c = Math.cos(p); camUp.set(-Math.sin(yaw) * c, Math.sin(p), -Math.cos(yaw) * c); const f = clearDistance(look, camUp, L * zoom, cast); if (f > free + 0.3) { free = f; lift = p - pitch; } }
-  camLift = THREE.MathUtils.damp(camLift, lift, lift > camLift ? 6 : 2, dt); if (camLift > 0.01) { const p = pitch + camLift, c = Math.cos(p); dir.set(-Math.sin(yaw) * c, Math.sin(p), -Math.cos(yaw) * c); free = Math.min(free, clearDistance(look, dir, L * zoom, cast)); }
+  for (let k = 1; driving && free < Math.min(back, L * zoom) && k <= 4; k++) { const p = Math.min(1.35, pitch + k * 0.28), c = Math.cos(p); camUp.set(-Math.sin(Y) * c, Math.sin(p), -Math.cos(Y) * c); const f = clearDistance(look, camUp, L * zoom, cast); if (f > free + 0.3) { free = f; lift = p - pitch; } }
+  camLift = THREE.MathUtils.damp(camLift, lift, lift > camLift ? 6 : 2, dt); if (camLift > 0.01) { const p = pitch + camLift, c = Math.cos(p); dir.set(-Math.sin(Y) * c, Math.sin(p), -Math.cos(Y) * c); free = Math.min(free, clearDistance(look, dir, L * zoom, cast)); }
   camDist = free < camDist || snap ? free : camDist + (free - camDist) * Math.min(1, dt * 3);
   const fov = settings.fov + THREE.MathUtils.clamp((driving ? Math.abs(rideV.speed) * 0.9 : vel - 2.6) * 2.4, 0, 9); if (Math.abs(fov - camera.fov) > 0.05) { camera.fov = THREE.MathUtils.damp(camera.fov, fov, 3, dt); camera.updateProjectionMatrix(); }
   camPos.copy(look).addScaledVector(dir, camDist); camPos.y = Math.max(0.25, camPos.y); camera.position.copy(camPos); camera.lookAt(look); snap = false;
@@ -869,6 +988,9 @@ function tick(dt) {
     if (pressed.has('KeyP') && !ui.talking && !quests.busy && mode === 'walk' && !g.carrying && !g.party) phone();
     if (save.season && g.farm.fraction('cut') < 0.5) { g.health = cropHealth(g.health, save.season, w, dt); if (save.season === 2) sky.uLodge.value = THREE.MathUtils.damp(sky.uLodge.value, THREE.MathUtils.clamp((1.05 - g.health) * 2.2, 0, 1), 0.5, dt); }
     if (pressed.has('KeyV') && !ui.talking && mode !== 'mirror') setFirstPerson(!firstPerson);
+    if ((pressed.has('KeyK') || pressed.has('KeyL')) && !ui.talking && !quests.busy && mode !== 'dance') music(pressed.has('KeyL'));
+    if (pressed.has('KeyY') && !ui.talking) torchKey();
+    if (pressed.has('Backspace') && !ui.talking) cancel();
     if (mode === 'walk') {
       hands(dt, ui.talking || quests.busy); walk(dt); g.tractor.update(dt, { x: 0, y: 0 }); g.bike.update(dt, { x: 0, y: 0 });
       target = null; let bd = 1e9;
@@ -877,7 +999,7 @@ function tick(dt) {
       const inField = (save.season !== 1 || g.feeding) && g.farm.index(player.pos.x, player.pos.z) >= 0 && !target;
       if (ui.talking || quests.busy || still > 0) ui.prompt(''); else if (sitting) ui.prompt('E', t(['Stand up', 'ਉੱਠੋ'])); else if (g.spar.on) ui.prompt(''); else if (held) ui.prompt('F', t(['Put down (click to throw)', 'ਰੱਖੋ (ਸੁੱਟਣ ਲਈ ਕਲਿੱਕ)'])); else if (grab && !inField) ui.prompt('F', t(['Pick up', 'ਚੁੱਕੋ'])); else ui.prompt('E', target ? (typeof target.label === 'function' ? target.label() : t(target.label)) : inField ? t(g.feeding ? ['Hold to scatter the khaad by hand', 'ਹੱਥੀਂ ਖਾਦ ਦਾ ਛੱਟਾ ਦੇਣ ਲਈ ਦੱਬੀ ਰੱਖੋ'] : save.season === 2 ? ['Hold to reap with the daati', 'ਦਾਤੀ ਨਾਲ ਵੱਢਣ ਲਈ ਦੱਬੀ ਰੱਖੋ'] : handJob(player.pos.x, player.pos.z) === 'khala' ? ['Hold: cut a batt or dig the khala with the kahi · R: raise a batt', 'ਦੱਬੀ ਰੱਖੋ: ਕਹੀ ਨਾਲ ਵੱਟ ਵੱਢੋ ਜਾਂ ਖਾਲ਼ ਪੁੱਟੋ · R: ਵੱਟ ਪਾਓ'] : ['Hold to dig with the kahi and sow by hand', 'ਕਹੀ ਨਾਲ ਪੁੱਟਣ ਤੇ ਛੱਟਾ ਦੇਣ ਲਈ ਦੱਬੀ ਰੱਖੋ']) : '');
       talkGap = ui.talking || quests.busy ? 0.4 : Math.max(0, talkGap - dt);   // l'E che chiude un dialogo non apre subito lo specchio (o altro) lì accanto
-      if (target && !sitting && still <= 0 && talkGap <= 0 && pressed.has('KeyE')) target.act();
+      if (target && !sitting && still <= 0 && talkGap <= 0 && pressed.has('KeyE')) { if (target.press) press(target); else target.act(); }
     } else { ui.prompt(''); if (mode === 'drive') drive(dt); else g.tractor.update(dt, { x: 0, y: 0 }); if (onBike()) riding(dt); else g.bike.update(dt, { x: 0, y: 0 }); if (lent) borrowing(dt); }
     g.spar.update(dt, g.blocking); g.gatka.update(dt, camera.position, pressed); g.traffic.update(dt, player.pos, camera, save.clock, save.season); g.lend.update(dt, lent, player); g.langar.update(dt, camera.position, () => inFist(fist('r'), 0.012)); g.things.update(dt); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.solid ??= person(n); n.solid.x = n.pos.x; n.solid.z = n.pos.z; }
     runLater(dt); g.explore.update(dt, player.pos, g.tractor); if (pressed.has('KeyJ') && !ui.talking && !quests.busy) g.explore.journal();
@@ -891,6 +1013,7 @@ function tick(dt) {
   for (const q of TEA) if (q.hand && hand) gripCup(q.cup, THREE.MathUtils.smoothstep(hand.getWorldPosition(v3).y - player.pos.y, 1.05, 1.35));
   if (g.carrying && hand) gripCup(glass, 0);
   if (g.leading && hand) drawRope();
+  pressFrame(dt); torchFrame();
   g.gatka.hold(player, playing && mode === 'walk' && !held && !g.carrying && !g.leading && !g.tool && !sitting && !save.job && !g.langar.serving && !g.spar.on && (still <= 0 || /^(gatka|stick)/.test(player.current)));
   if (playing) moveCamera(dt); else titleCamera(dt);
   particles.update(w, fx.sunColor, scene.environmentIntensity, settings.quality); weather.u.light.value.copy(particles.uLight.value); ground.updateRuts(g.ruts, camera.position, dt);
@@ -933,7 +1056,7 @@ const heading = () => mode === 'drive' || onBike() || lent ? vehicle().heading :
 const plan = () => { const to = nav?.mission ? goal() : nav; path = to ? route(here(), to) : null; return path; };
 async function openMap() {
   keys.clear(); const p = here();
-  await ui.fullMap({ x: p.x, z: p.z, heading: heading(), target: goal(), back: g.lend?.stop(), path, places: spots.map(s => ({ x: s.x, z: s.z, open: g.explore.found(s.id), name: g.explore.found(s.id) ? t(s.name) : '???' })), pick(to) { nav = to; return plan(); } });
+  await ui.fullMap({ x: p.x, z: p.z, heading: heading(), target: goal(), back: g.lend?.stop(), mine: myRide(), path, places: spots.map(s => ({ x: s.x, z: s.z, open: g.explore.found(s.id), name: g.explore.found(s.id) ? t(s.name) : '???' })), pick(to) { nav = to; return plan(); } });
   if (playing) lock();
 }
 function navigate(dt) {
@@ -960,7 +1083,7 @@ function hud(dt) {
     ui.marker(THREE.MathUtils.clamp(x, 40, innerWidth - 40), THREE.MathUtils.clamp(y, 150, innerHeight - 90), d, id);
   };
   pin(at, 'marker', marked); pin(back, 'back');
-  if ((mapT -= dt) < 0) { mapT = 0.05; ui.map(p.x, p.z, heading(), at, path, back); const h = here(), moving = mode === 'walk' || mode === 'drive' || mode === 'ride' || mode === 'borrow';
+  if ((mapT -= dt) < 0) { mapT = 0.05; ui.map(p.x, p.z, heading(), at, path, back, myRide()); const h = here(), moving = mode === 'walk' || mode === 'drive' || mode === 'ride' || mode === 'borrow';
     const work = moving && g.farming, fm = fieldMap.update(0.05, g.farm, work && mode === 'walk' && save.season === 0 ? handJob(h.x, h.z) : work, h.x, h.z, moving && !quests.busy && !g.side() ? stepJob(quests.step) : null);   // a mano: il lavoro sotto i piedi, come il prompt (la cella davanti passa a khala appena seminata)
     if (fm) fm.hints = fm.job === 'khala' ? battanHints(g.khala, g.farm) : null; hintMarks.set(fm?.hints); ui.fieldMap(fm, h.x, h.z, heading()); }
   hintMarks.tick(performance.now() / 1000);
