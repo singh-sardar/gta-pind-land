@@ -1010,6 +1010,8 @@ async function init() {
    così la partita non si ferma a compilare quando appare qualcosa di nuovo (vestiti a 13 m, matrimonio, pioggia, LOD). */
 async function warmUp() {
   for (const a of Actor.all) prepareCloth(a);
+  wetCloth(player, 1e-4, 1e-4); player.wetU.value.set(0, 0);   // gli hook della stoffa bagnata nascono alla prima pioggia: 2,6 s di compilazione su WebGL
+  const late = ['ganna_load', 'trolley'].filter(has).map(n => scene.add(spawn(n)).children.at(-1));   // carichi che il traffico crea dopo (canne, trolley col grano)
   weather.camera = camera; weather.roofs(renderer, scene, trees, spawn, has); relight(true);   // tetti per la pioggia e prima luce del cielo
   const saved = [];
   scene.traverse(o => { saved.push([o, o.visible, o.frustumCulled, o.count]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; });
@@ -1019,6 +1021,7 @@ async function warmUp() {
   renderer.setRenderTarget(null); renderer.setMRT(null); await mirrorGlass?.warm(renderer, player.root, tieCloth);
   sun.shadow.needsUpdate = true; post.render(fx, 0);   // un fotogramma vero (sotto la schermata di caricamento): ombre e post
   for (const [o, v, f, c] of saved) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = c; }
+  scene.remove(...late);
 }
 function play() { audio.start(); $('title').hidden = true; $('hud').hidden = false; const first = !quests.started; playing = true; snap = true; lock(); if (first) { quests.started = true; quests.begin(); g.refreshStats(); audio.ui("good"); } }
 function pause() { if (!playing) return; playing = false; keys.clear(); $('title').hidden = false; playLabel(); g.persist(); }

@@ -71,7 +71,7 @@ async function textureArray(kind) {
 
 export async function createGround(farm, uRain = uniform(0)) {
   const [[a, b], diff, nor] = await Promise.all([paintMasks(), textureArray('diff'), textureArray('nor')]);
-  const canvasTex = g => { const t = new THREE.CanvasTexture(g.canvas); t.flipY = false; t.anisotropy = 4; return t; };
+  const canvasTex = g => { const t = new THREE.CanvasTexture(g.canvas); t.flipY = false; t.anisotropy = 4; return t; }, maskA = canvasTex(a), maskB = canvasTex(b);   // una volta sola: dentro la Fn ogni chiamata caricava due nuove 3072² (48 MB l'una, 16 copie)
   const fieldTex = new THREE.DataTexture(farm.cells, FIELD.w, FIELD.h, THREE.RGBAFormat);
   fieldTex.magFilter = fieldTex.minFilter = THREE.LinearFilter; fieldTex.needsUpdate = true;
   const stamps = soilStamps(farm.cells), ageTex = new THREE.DataTexture(stamps.times, FIELD.w, FIELD.h, THREE.RedFormat, THREE.FloatType);   // R32F: ora dell'aratura per cella
@@ -90,7 +90,7 @@ export async function createGround(farm, uRain = uniform(0)) {
     const n1 = vnoise(P.mul(0.9)).toVar(), n2 = vnoise(P.mul(0.13)).toVar(), n3 = vnoise(P.mul(3.7)).toVar(), n4 = vnoise(P.mul(0.021).add(7)).toVar();
     const mu = P.add(vec2(n1, n3).sub(0.5).mul(0.9)).div(WORLD).add(0.5).toVar();
     const inside = mu.x.greaterThan(0).and(mu.y.greaterThan(0)).and(mu.x.lessThan(1)).and(mu.y.lessThan(1));
-    const A = select(inside, texture(canvasTex(a), mu).rgb, vec3(0, 0, 1)).toVar(), B = select(inside, texture(canvasTex(b), mu).rgb, vec3(0)).toVar();
+    const A = select(inside, texture(maskA, mu).rgb, vec3(0, 0, 1)).toVar(), B = select(inside, texture(maskB, mu).rgb, vec3(0)).toVar();
     const brk = smoothstep(0.35, 0.6, A.g.add(n3.sub(0.5).mul(0.25))), asp = smoothstep(0.35, 0.6, B.r.add(n3.sub(0.5).mul(0.3)));
     const dirt = smoothstep(0.2, 0.62, A.r.add(n1.sub(0.5).mul(0.35)).add(n2.sub(0.5).mul(0.2))), soilW = smoothstep(0.4, 0.6, A.b);
     const w = Array.from({ length: 7 }, () => float(0).toVar()), rest = float(1).toVar();
