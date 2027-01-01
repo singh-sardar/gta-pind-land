@@ -4,7 +4,7 @@
 import { WORLD, POND, CANAL, spots, roads, fields, PLACES, houses } from './layout.js';
 
 export const RES = 3072, PX = RES / WORLD;   // ~38 cm per texel sul mondo da 1160 m
-const VERSION = 1;   // bump when paintMasks below draws differently: the old file is then ignored and rebuilt
+const VERSION = 2;   // bump when paintMasks below draws differently: the old file is then ignored and rebuilt
 /** FNV-1a of everything the masks are painted from: a file with another key is stale. */
 export const MASKS_KEY = (s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; })(JSON.stringify([VERSION, RES, WORLD, POND, CANAL, PLACES, fields, houses, spots, roads], (_, v) => typeof v === 'number' ? Math.round(v * 1e4) : v));   // rounded: Node and Chromium differ in the last bit of Math.cos
 /** File layout, gzipped: uint32 key, then the planes A.r, A.g, A.b, B.r, B.g (RES² bytes each). Alpha is always 255 and B.b always 0. */
@@ -24,7 +24,7 @@ export function paintMasks() {
   a.fillStyle = '#c00'; a.beginPath(); a.ellipse(POND.x, POND.z, POND.rx + 4, POND.rz + 4, 0, 0, 7); a.fill();
   a.beginPath(); a.arc(0, 0, 11, 0, 7); a.fill();
   a.beginPath(); a.arc(27, -90, 14, 0, 7); a.fill();
-  a.beginPath(); a.arc(-67, -43, 6.8, 0, 7); a.fill();   // chhauni: terra battuta
+  rect(a, '#c00', -64.5, -43, 14.6, 16.6);   // chhauni: terra battuta dentro il muro
   rect(a, '#c00', CANAL.x, 0, CANAL.w + 6, WORLD);
   for (const s of spots) if (s.model) { const [w, d] = { akhara: [11, 11], bhatta: [30, 22], kabaddi: [14, 11], dhaba: [16, 15], school: [20, 13], gur: [15, 13], dairy: [20, 11], bus: [8, 7], khuh: [7, 7] }[s.id] ?? [4, 4]; rect(a, s.id === 'akhara' || s.id === 'bhatta' ? '#d00' : '#900', s.x, s.z, s.rot & 1 ? d : w, s.rot & 1 ? w : d); }
   for (const r of roads) {

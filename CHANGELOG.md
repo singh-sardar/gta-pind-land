@@ -5,6 +5,10 @@ What changed in each release of Gta Pind Land. Newest first.
 ## Unreleased
 
 ### New
+- Gatka now has 8 levels, and each visit to the Nihang ustad teaches the next one: Fateh and stance, soti strikes, blocks and pentra, combos with a partner, phari-soti with a shield, a talwar demonstration, a friendly bout with a Singh scored on touches, and the chakar. Each lesson has its own rhythm challenge that gets faster, the ustad greets you and answers by your level and how well you played, and repeating a lesson gives a new variation. Strikes land on the partner's soti or phari with a clack and a small recoil, never on a body. The talwar unlocks at level 6.
+- A proper Nihang chhauni: a mud fort wall with merlons, corner towers and a gate, a thara, a nishan sahib with a kesri flag in the wind, and a stable with horses tied at the manger and more grazing outside the wall.
+- The Singhs of the chhauni have names and their own talk, and follow the clock: nitnem at dawn, gatka practice, the horses in the morning, langar at midday, rehras in the evening. During nitnem and rehras the ustad does not teach.
+- Hola Mohalla at the chhauni on every other day of Vaisakh: the Singhs play gatka in pairs, two riders go round the walls on horseback, a lively crowd watches and claps, and there is a langar stall where you can do sewa. With gatka level 4 or more you can show your gatka to the sangat from the thara.
 - New controls. Backspace stops what you are doing and leaves it cleanly: standing up from the manji, stopping work in the khet, raising the tractor implement, leaving the gatka lesson, the akhara bout, the dance, the bath, the dastar mirror, the wardrobe, the clothes shop or a delivery, and skipping talk in dialogues.
 - Hold B (or the middle mouse button) to look behind you, on foot and in vehicles. K switches the music on or off and L plays the next song, from the phone on foot or from the vehicle stereo.
 - Space in front of a low wall vaults over it, and in front of a manji, the trolley or anything up to about 1.7 m climbs on top.

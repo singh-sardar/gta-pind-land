@@ -186,23 +186,27 @@ def tail(g, pts, r0, r1, tuft, L, m, mt):
 
 
 def bovine(name, res):
-    B = name == 'buffalo'; f = Field((0, -1.05, 0), (.50, 1.72, 1.56), .0095)
+    B = name == 'buffalo'; H = name == 'horse'; f = Field((0, -1.05, 0), (.50, 1.72, 1.72 if H else 1.56), .0095)
     # tronco
     if B: f.chain([(0, -.62, .99, .285), (0, -.28, .93, .345), (0, .12, .915, .355), (0, .46, .94, .30)], .10, .90)
+    elif H: f.chain([(0, -.58, .99, .225), (0, -.28, .96, .260), (0, .12, .955, .265), (0, .44, .98, .240)], .10, .84)
     else: f.chain([(0, -.58, .97, .235), (0, -.28, .925, .290), (0, .12, .915, .300), (0, .44, .94, .255)], .10, .88)
     zt = 1.30 if B else 1.235; w = 1. if B else .88
     f.chain([(0, -.74, zt - .10, .055), (0, -.42, zt - .035, .05), (0, 0, zt - .075, .05), (0, .40, zt - .03, .06)], .10)
     f.ell((.215 * w, -.40, zt - .10), (.07, .10, .07), .12); f.chain([(.13 * w, -.42, zt - .16, .12), (.095, -.74, zt - .21, .085)], .10); f.ell((.085, -.80, zt - .18), (.045, .05, .045), .05)
-    f.ell((.175 * w, .44, .93), (.105, .165, .285), .10, pitch=-12); f.ell((0, .36, zt - .13), (.12, .20, .13), .10); f.ell((0, .60, .74), (.115 * w, .17, .16), .10)
+    f.ell((.175 * w, .44, .93), (.105, .165, .285), .10, pitch=-12); f.ell((0, .36, zt - .13), (.12, .20, .13), .10)
+    if not H: f.ell((0, .60, .74), (.115 * w, .17, .16), .10)
     f.ell((.26 * w, .02, .80), (.05, .33, .24), .14)
     # collo e testa: h(a, b) = a lungo il muso, b perpendicolare verso la fronte
     if B: poll, muz = V((0, 1.09, 1.225)), V((0, 1.485, .925)); f.chain([(0, .42, 1.02, .235), (0, .74, 1.07, .185), (0, 1.03, 1.15, .135)], .12, .72); f.chain([(0, .55, .80, .10), (0, .95, 1.00, .07)], .10, .7)
+    elif H:     # collo alto e arcuato, testa lunga e stretta
+        poll, muz = V((0, .93, 1.58)), V((0, 1.27, 1.03)); f.chain([(0, .40, 1.06, .205), (0, .62, 1.26, .160), (0, .82, 1.46, .115), (0, .92, 1.56, .095)], .12, .62)
     else:
         poll, muz = V((0, 1.045, 1.335)), V((0, 1.405, .985)); f.chain([(0, .42, 1.03, .200), (0, .72, 1.13, .150), (0, .98, 1.255, .115)], .12, .66)
         f.ell((0, .36, 1.27), (.085, .17, .105), .09, pitch=-14)                                                                # gobba
         f.chain([(0, 1.06, 1.09, .018), (0, .90, .99, .045), (0, .76, .84, .065), (0, .66, .68, .075), (0, .52, .56, .05)], .07, .42)  # giogaia
         f.chain([(0, .30, .60, .03), (0, -.10, .60, .035)], .06, .6)
-    d = (muz - poll).normalized(); q = V((0, -d.z, d.y)); L = (muz - poll).length; h = lambda x, a, b: (x, *(poll + d * a * L + q * b)[1:]); hp = math.degrees(atan2(d.z, d.y)); k = 1. if B else .88
+    d = (muz - poll).normalized(); q = V((0, -d.z, d.y)); L = (muz - poll).length; h = lambda x, a, b: (x, *(poll + d * a * L + q * b)[1:]); hp = math.degrees(atan2(d.z, d.y)); k = 1. if B else .80 if H else .88
     f.chain([(*h(0, -.02, 0), .112 * k), (*h(0, .30, .0), .104 * k), (*h(0, .66, .002), .080 * k), (*h(0, .93, 0), .066 * k)], .06, .93)
     f.ell(h(0, .12, .055 if B else .035), (.108 * k, .115, .068 if B else .05), .06, pitch=hp); f.chain([(*h(.062 * k, .12, -.085), .066 * k), (*h(.050 * k, .45, -.082), .046 * k), (*h(.026, .86, -.050), .040)], .05)
     f.chain([(*h(.088 * k, .30, .020), .034), (*h(.050 * k, .72, .020), .022)], .05); f.ell(h(0, .945, -.004), (.088 * k, .076, .064), .045, pitch=hp); f.ell(h(0, .985, .012), (.066 * k, .055, .050), .03, pitch=hp)
@@ -224,11 +228,16 @@ def bovine(name, res):
     f.ell((.155 * w, -.52, .90), (.115 * (1 if B else .92), .215, .27), .13, pitch=12)
     limb(.165 * w, (-.44, .80, .15), (-.40, .72, .115), (-.675, .50, .056), (-.640, .135), -.605, True); f.chain([(.165 * w, -.60, .66, .035), (.165 * w, -.70, .53, .024)], .04)
     # mammella
-    uz = .60 if B else .615; f.ell((.055, -.36, uz), (.105, .19, .125), .07)
-    for y in (-.27, -.43): f.chain([(.065, y, uz - .10, .020), (.070, y, uz - .175, .013)], .025)
+    uz = .60 if B else .615
+    if not H:
+        f.ell((.055, -.36, uz), (.105, .19, .125), .07)
+        for y in (-.27, -.43): f.chain([(.065, y, uz - .10, .020), (.070, y, uz - .175, .013)], .025)
     # pelo
     s = Coat(name + '_coat')
-    if B:
+    if H:       # baio: corpo castano, gambe e criniera scure, lista bianca sul muso
+        c = s.mix(s.n1.step(.3, .7), (.13, .055, .022), (.19, .085, .035)); c = s.mix(s.fur.step(.45, .8) * .4, c, (.25, .12, .05))
+        c = s.mix((1 - s.z.step(.30, .52)), c, (.025, .017, .012)); c = s.mix(s.ball(h(0, .55, .085), (.028, .12, .26), .3) * .9, c, (.55, .52, .48))
+    elif B:
         c = s.mix(s.n1.step(.3, .7), (.0085, .008, .008), (.021, .018, .016)); c = s.mix(s.fur.step(.5, .8) * .5, c, (.045, .036, .030))
         c = s.mix(s.ball((0, -.36, .53), (.17, .22, .13)) * .8, c, (.055, .036, .032)); c = s.mix((s.ball(h(0, 1.0, 0), (.10, .10, .09)) * .5), c, (.022, .020, .020))
         dust = ((1 - s.z.step(.10, .75)) * .60 + s.up.clamp() * s.n1.step(.45, .75) * .55 + .05) * s.n2.step(.32, .68); c = s.mix(dust.clamp() * .75, c, (.17, .125, .085))
@@ -241,10 +250,12 @@ def bovine(name, res):
     hoof = 1 - (s.z + (s.n2 - .5) * .02).step(.066, .078); c = s.mix(hoof, c, s.mix(s.fur.step(.3, .7), (.028, .023, .019), (.075, .058, .044)))
     fold = s.noise(1, 3, (9, 34, 6)); neck = s.ball((0, .74, .98), (.35, .26, .36), .5)
     s.done(c, s.fur * (.35 if B else .30) + s.fine * .15 + fold * neck * 2.2 + s.n2 * .5, .006)
+    mane = flat('horse_mane', (.018, .012, .009), None, 60, (1, 1, .1)) if H else None
     horn = flat('horn', (.035, .029, .024) if B else (.10, .075, .055), (.012, .010, .009) if B else (.035, .025, .02), 40, (1, 1, 1)); skin = s.mat; tuft = flat(name + '_tuft', (.012, .010, .009) if B else (.016, .010, .008), None, 60, (1, 1, .1))
     g = G(name + '_parts'); e = G(name + '_eyes')
     for sx in (-1, 1):
-        if B:       # corna a spirale stretta
+        if H: ear = [V(h(.05, .04, .04)), V(h(.08, -.26, .07))]
+        elif B:       # corna a spirale stretta
             o = V(h(0, -.06, .02)); pts = [(sx * .045, *h(0, .02, .035)[1:])]
             for i in range(12):
                 u = i / 11; a = rad(100 + 350 * u); R = .092 * (1 - u) ** .8 + .026; pts.append((sx * (.105 + .070 * sin(pi * min(1, u * 1.2) * .5)), o.y - .060 + R * cos(a), o.z - .012 + R * sin(a)))
@@ -253,10 +264,17 @@ def bovine(name, res):
             o = V(h(0, -.02, .055)); g.tube([(sx * .060, o.y, o.z), (sx * .105, o.y + .005, o.z + .030), (sx * .145, o.y + .020, o.z + .080), (sx * .152, o.y + .035, o.z + .135)], lambda t: .026 * (1 - t) ** .6 + .005, horn, 12, 3); ear = [V(h(.095, .06, -.010)), V(h(.325, -.06, -.060))]
         for p in ear: p.x *= sx
         leaf(g, ear[0], ear[1], .066 if B else .056, skin, -.5 if sx > 0 else .5, (0, .75, .65), 7, .011, .8); p = V(h(sx * .096 * k, .285, .014)); e.lathe([(.0245 * sin(pi * i / 8), -.0245 * cos(pi * i / 8)) for i in range(9)], p, (1, 0, 0), eye(), 16)
-    tz = zt - .125; tail(g, [(0, -.76, tz + .02), (0, -.845, tz - .03), (0, -.880, tz - .16), (0, -.872, tz - .40), (0, -.865, tz - .66)], .036 * r, .014, .013, .26, skin, tuft)
+    tz = zt - .125
+    if H:       # coda folta fin quasi ai garretti, criniera lungo il collo
+        tail(g, [(0, -.76, tz + .02), (0, -.84, tz - .02), (0, -.90, tz - .14), (0, -.92, tz - .34), (0, -.92, tz - .52)], .040, .030, .030, .55, mane, mane)
+        C = [V((0, .40, 1.06)), V((0, .62, 1.26)), V((0, .82, 1.46)), V((0, .92, 1.56))]; R = [.205, .16, .115, .095]; up = V((0, -.707, .707)); side = V((1, 0, 0))
+        for i in range(18):
+            side = V((1 if i % 2 else -1, 0, 0)); u = i / 17 * 2.999; j = int(u); k_ = u - j; c_ = C[j].lerp(C[j + 1], k_); a_ = c_ + up * (R[j] + (R[j + 1] - R[j]) * k_ - .01)
+            g.tube([a_ + up * .035, a_ + up * .07 + side * .07, a_ + up * .03 + side * .15, a_ - up * .03 + side * .20 - V((0, 0, .05))], lambda t: .03 * (1 - t) + .008, mane, 7, 3)
+    else: tail(g, [(0, -.76, tz + .02), (0, -.845, tz - .03), (0, -.880, tz - .16), (0, -.872, tz - .40), (0, -.865, tz - .66)], .036 * r, .014, .013, .26, skin, tuft)
     m = body_bake(name, f, [g.obj(), e.obj()], 11600, res, .50 if B else .62, (h(0, .4, 0), .42, .62), True, skin)
     # scheletro
-    b = {'root': ((0, -.60, 1.0), (0, .42, .97), None, .36), 'chest': ((0, -.22, .84), (0, .22, .84), 'root', .30), 'neck': ((0, .46, 1.01), (0, .77, 1.095 if B else 1.15), 'root', .19), 'neck2': ((0, .77, 1.095 if B else 1.15), tuple(poll - V((0, .03, .03))), 'neck', .165), 'head': (tuple(poll), tuple(muz), 'neck2', .125),
+    b = {'root': ((0, -.60, 1.0), (0, .42, .97), None, .36), 'chest': ((0, -.22, .84), (0, .22, .84), 'root', .30), 'neck': ((0, .46, 1.01), (0, .66, 1.30) if H else (0, .77, 1.095 if B else 1.15), 'root', .19), 'neck2': ((0, .66, 1.30) if H else (0, .77, 1.095 if B else 1.15), tuple(poll - V((0, .03, .03))), 'neck', .165), 'head': (tuple(poll), tuple(muz), 'neck2', .125),
          'jaw': (h(0, .22, -.07), h(0, 1.0, -.055), 'head', .038)}
     for sx, n in ((1, 'r'), (-1, 'l')): b['ear_' + n] = ((sx * .11, *h(0, .10, -.04)[1:]), (sx * .33, *h(0, .0, -.10)[1:]), 'head', .035)
     T = [(0, -.80, tz), (0, -.875, tz - .16), (0, -.872, tz - .40), (0, -.865, tz - .66), (0, -.865, tz - .92)]
@@ -348,6 +366,7 @@ def graze(b, tip, pitch=0., drop=0., head=-80.):
 
 def buffalo(res): return bovine('buffalo', res)
 def cow(res): return bovine('cow', res)
+def horse(res): return bovine('horse', res)
 
 
 # ---------------------------------------------------------------- cane
@@ -640,11 +659,11 @@ def parrot(res):
 
 
 V_ = lambda r, z, fy=0: {'side': ((r * 2.0, -fy, z * 1.05), (0, -fy, z * .85), 50), '34': ((r * 1.35, -r * 1.5 - fy, z * 1.3), (0, -fy, z * .8), 50), 'back': ((-r * 1.3, r * 1.5, z * 1.4), (0, -fy, z * .8), 50), 'head': ((r * .55, -r * 1.05 - fy, z * 1.3), (0, -r * .47 - fy * .3, z * 1.12), 65)}
-VIEWS = {'buffalo': V_(2.3, .9, .2), 'cow': V_(2.3, .9, .2), 'dog': V_(.85, .45, .05), 'egret': V_(.55, .32), 'rooster': V_(.55, .32), 'goat': V_(1.35, .55, .1), 'peacock': V_(1.35, .55, -.3), 'parrot': V_(.32, .12)}
-ASSETS = {f.__name__: f for f in (buffalo, cow, dog, egret, rooster, goat, peacock, parrot)}
-LODS = {'buffalo': 1480, 'cow': 1480, 'dog': 1200, 'goat': 1400}
-RES = {'buffalo': 1024, 'cow': 1024, 'goat': 768, 'parrot': 256}
-FILM = {'cow_idle': (0,), 'peacock_idle': (0,), 'egret_idle': (0,), 'buffalo_eat': (0, 28), 'cow_walk': (0, 12), 'cow_eat': (0,), 'dog_walk': (0, 5, 10, 15), 'dog_run': (0, 3, 6, 8, 10), 'dog_sit': (0,), 'egret_walk': (0, 10), 'egret_fly': (0, 6, 12, 18), 'rooster_walk': (0, 7), 'rooster_peck': (24, 30), 'goat_walk': (0, 12), 'goat_eat': (0,), 'peacock_walk': (0,), 'peacock_dance': (0, 40), 'parrot_fly': (0, 6)}
+VIEWS = {'horse': V_(2.4, 1.0, .2), 'buffalo': V_(2.3, .9, .2), 'cow': V_(2.3, .9, .2), 'dog': V_(.85, .45, .05), 'egret': V_(.55, .32), 'rooster': V_(.55, .32), 'goat': V_(1.35, .55, .1), 'peacock': V_(1.35, .55, -.3), 'parrot': V_(.32, .12)}
+ASSETS = {f.__name__: f for f in (buffalo, cow, horse, dog, egret, rooster, goat, peacock, parrot)}
+LODS = {'buffalo': 1480, 'cow': 1480, 'horse': 1480, 'dog': 1200, 'goat': 1400}
+RES = {'buffalo': 1024, 'cow': 1024, 'horse': 1024, 'goat': 768, 'parrot': 256}
+FILM = {'horse_idle': (0,), 'horse_walk': (0, 12), 'horse_eat': (0,), 'cow_idle': (0,), 'peacock_idle': (0,), 'egret_idle': (0,), 'buffalo_eat': (0, 28), 'cow_walk': (0, 12), 'cow_eat': (0,), 'dog_walk': (0, 5, 10, 15), 'dog_run': (0, 3, 6, 8, 10), 'dog_sit': (0,), 'egret_walk': (0, 10), 'egret_fly': (0, 6, 12, 18), 'rooster_walk': (0, 7), 'rooster_peck': (24, 30), 'goat_walk': (0, 12), 'goat_eat': (0,), 'peacock_walk': (0,), 'peacock_dance': (0, 40), 'parrot_fly': (0, 6)}
 
 
 def clip(r, name):
