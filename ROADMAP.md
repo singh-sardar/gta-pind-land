@@ -6,6 +6,9 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
+- [ ] Seasonal kheti and mandi rates, at least 10 crops each farmed its own way, birds on the freshly sown khet
+- [ ] New vehicles: village car, Thar style off-roader, auto-rikshaw and more, all drivable and borrowable
+- [ ] New game screenshots in the README
 - [ ] Faster first load: measure the load phases, shader disk cache in the desktop app, procedural data (village, nav, fields, ground masks) built at build time
 
 ## To do
@@ -20,7 +23,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Different kinds of kheti and different mandis depending on the season
 - [ ] At least 10 crops to grow, each with its own way of farming
 - [ ] When the khet is sown, birds like gulls come to eat the worms
-- [ ] Bought fields work like your own: after sowing the fasal ripens over time, you harvest it, load the trolley and take it to the mandi to get paid; you can hire people (sepi, labourers, a tractor driver) to do the work for you, for wages
 
 ### Priority
 
@@ -130,6 +132,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Bought fields work like your own: sow, water, ripen over days, harvest, trolley to the mandi; hire labourers, a sepi and a tractor driver for daily wages
 - [x] Borrow vehicles for days: today, until tomorrow, 3 days or a week; longer loans need more trust and earn more (+2 to +6); parked loans survive closing the game
 - [x] Release fixes from the critic review, re-checked by the critic: kahi through the dastar, player beard, dark night and sunset, gurdwara fps, borrowing feedback, mirror, weather glitches, first minute
 - [x] Critic polish: dumalla, matka-carrying woman, plaster, steel almirah, camera collision with vehicles and canopy fade, bike vs poles, bus passengers
