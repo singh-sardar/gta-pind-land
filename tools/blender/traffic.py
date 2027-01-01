@@ -11,7 +11,7 @@ from vehicles import *
 FONT = 'font-family="Gurmukhi MN" font-weight="bold" text-anchor="middle"'
 UV = lambda x0, y0, x1, y1: (x0 / 1024, 1 - y1 / 1024, x1 / 1024, 1 - y0 / 1024)
 XS = [-1, -.85, -.5, 0, .5, .85, 1]
-LIMIT = {'bus': 9000, 'truck': 9000}          # gli altri 6000
+LIMIT = {'bus': 9000, 'truck': 9000, 'combine': 9000}          # gli altri 6000
 
 
 def flower(x, y, r, c, k=8, c2='#f4c224'):
@@ -434,15 +434,154 @@ def scooter(res):
     return finish(g, d, w, [], res, (0, -.12, .80))
 
 
+# ---------------------------------------------------------------- macchine: utilitaria, jeep, pickup
+def shell(g, poly, w, m, taper=0., z0=0., bevel=0.):
+    """Profilo (y,z) estruso su ±w; taper: quanto si stringe per metro sopra z0 (tetto piu' stretto)."""
+    g.loft([[(s * (w - taper * max(0, z - z0)), y, z) for y, z in poly] for s in (-1, 1)], m, bevel=bevel)
+
+
+def plate(name, bg, text, sticker, sbg='#1d5aa6', sfg='#f6e7b0'):
+    """Targa (in alto, 4:1) e adesivo in gurmukhi (sotto)."""
+    return svg(name, f'''<rect width="1024" height="256" fill="{bg}"/><rect x="8" y="8" width="1008" height="240" fill="none" stroke="#111" stroke-width="10"/><text x="512" y="176" font-size="140" text-anchor="middle" font-family="Helvetica" font-weight="bold" fill="#111">{text}</text>
+      <rect y="260" width="1024" height="200" fill="{sbg}"/><rect x="10" y="270" width="1004" height="180" fill="none" stroke="#f4c224" stroke-width="10"/><text x="512" y="405" font-size="130" {FONT} fill="{sfg}">{sticker}</text>''')
+PL, STK = UV(0, 0, 1024, 256), UV(0, 260, 1024, 460)
+
+
+def cabin(g, pa, bk, se, W, zb, pillars, mirror_y, seat, wheel_at, dash_y, hr):
+    """Montanti, specchietti, righe delle porte, sedili e volante: guida a destra come in Punjab."""
+    for sx in (-1, 1):
+        for a, b, r in pillars: g.tube([(sx * a[0], a[1], a[2]), (sx * b[0], b[1], b[2])], r, pa, 6, 1)
+        g.tube([(sx * (W - .03), mirror_y, zb + .02), (sx * (W + .06), mirror_y + .02, zb + .08)], .012, bk, 4, 1); g.box((sx * (W + .09), mirror_y + .02, zb + .12), (.10, .04, .09), bk, .012)
+        g.box((sx * seat[0], seat[1] - .26, (zb + hr) / 2 - .06), (.46, .10, hr - zb - .04), se, .03, (-9, 0, 0)); g.box((sx * seat[0], seat[1] - .30, hr), (.24, .08, .12), se, .03)
+    g.box((0, dash_y, zb + .06), (2 * W - .2, .30, .14), bk, .02); g.ring((seat[0], wheel_at, zb + .22), (0, 1, .7), .17, .014, bk, 18, 5); g.cyl((seat[0], wheel_at + .02, zb + .2), (seat[0], dash_y, zb + .06), .02, bk, 6)
+
+
+def car(res):
+    M = lib(); bk, cr, red, yel = (M[k] for k in 'black chrome red yellow'.split()); gl = glass()
+    pa = mat('car_paint', (.60, .58, .52), .34, dust=.55, wear=.35, wearcol=(.20, .12, .06)); se = mat('car_seat', (.16, .10, .07), .7, dust=.3); DENSITY.update(car_paint=1.1)
+    da = mat('car_art', (.5, .5, .5), .42, img=plate('car', '#f2efe2', 'PB 08 AK 5521', 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ'), dust=.4)
+    g, d = G('car'), G('car_dec'); AX, R, W, ZB = 1.10, .28, .75, .92
+    shell(g, [(-1.70, .44), (-1.64, .36)] + arch(-AX, .36, .32) + arch(AX, .36, .32) + [(1.72, .36), (1.84, .44), (1.86, .64), (1.82, .82), (1.0, ZB), (-1.62, .96), (-1.72, .90)], W, pa, bevel=.02)
+    shell(g, [(1.0, ZB), (.18, 1.38), (-1.40, 1.40), (-1.62, .96)], W - .04, gl, .25, ZB)
+    rw = W - .04 - .25 * .48; g.box((0, -.61, 1.415), (2 * rw + .04, 1.66, .05), pa, .02)
+    cabin(g, pa, bk, se, W, ZB, [((W - .04, 1.0, ZB + .01), (rw, .18, 1.39), .03), ((W - .03, -.45, ZB + .01), (rw, -.45, 1.40), .035), ((W - .03, -1.60, .97), (rw, -1.38, 1.40), .06)], .86, (.36, -.15), .50, .74, 1.24)
+    for sx in (-1, 1):
+        for y in (.05, -.95): g.box((sx * (W + .002), y, .64), (.006, .012, .50), bk, 0)
+        for y in (-.10, -1.05): g.box((sx * (W + .01), y, .84), (.02, .12, .03), cr, .004)
+        g.box((sx * .55, 1.86, .68), (.30, .04, .14), cr, .01); g.box((sx * .55, 1.875, .68), (.26, .02, .11), lens(), .008); g.box((sx * .78, 1.80, .68), (.05, .10, .08), yel, .008)
+        g.box((sx * .60, -1.71, .80), (.20, .04, .16), red, .01); g.box((sx * .60, -1.72, .70), (.20, .03, .05), yel, .006)
+    g.box((0, 1.87, .68), (.62, .03, .12), bk, .01)
+    for i in range(3): g.box((0, 1.885, .64 + i * .04), (.58, .01, .012), cr, 0)
+    g.box((0, 1.90, .44), (1.56, .12, .13), bk, .03); g.box((0, -1.76, .46), (1.56, .10, .13), bk, .03)
+    d.decal((.22, 1.965, .40), (-.44, 0, 0), (0, 0, .11), da, PL); d.decal((-.22, -1.815, .42), (.44, 0, 0), (0, 0, .11), da, PL); d.decal((-.34, -1.555, 1.12), (.68, 0, 0), (0, .063, .126), da, STK)
+    w = [wheel('car_wheel_fr', (.63, AX, R), R, .17, .18, M, M['steel'], 22), wheel('car_wheel_rr', (.63, -AX, R), R, .17, .18, M, M['steel'], 22)]
+    return finish(g, d, w, [('fl', -.63, AX, 0), ('rl', -.63, -AX, 1)], res, (.36, -.15, .62))
+
+
+def jeep(res):
+    M = lib(); bk, cr, red, yel, rub = (M[k] for k in 'black chrome red yellow rubber'.split()); gl = glass()
+    pa = mat('jp_paint', (.30, .03, .02), .36, dust=.65, wear=.4, wearcol=(.18, .12, .08)); se = mat('jp_seat', (.05, .05, .05), .7, dust=.4); DENSITY.update(jp_paint=1.1)
+    da = mat('jp_art', (.5, .5, .5), .42, img=plate('jp', '#f2efe2', 'PB 10 JT 0786', 'ਪੰਜਾਬ', '#14181c', '#f4c224'), dust=.5)
+    g, d = G('jeep'), G('jeep_dec'); AX, R, W, ZB = 1.22, .37, .84, 1.02
+    shell(g, [(-1.86, .58), (-1.80, .50)] + arch(-AX, .50, .42) + arch(AX, .50, .42) + [(1.98, .50), (2.08, .58), (2.10, .98), (1.10, ZB), (-1.84, ZB)], W, pa, bevel=.02)
+    shell(g, [(1.10, ZB), (.88, 1.82), (-1.78, 1.84), (-1.84, ZB)], W - .03, gl, .08, ZB)
+    rw = W - .03 - .08 * .82; g.box((0, -.46, 1.87), (2 * rw + .08, 2.72, .08), bk, .03)
+    for sx in (-1, 1):
+        g.box((sx * (rw + .045), -1.28, 1.43), (.03, 1.0, .80), bk, .01, (0, -sx * 4.6, 0))   # fianchi posteriori chiusi del tetto rigido
+        for yc in (AX, -AX): g.prism(arch(yc, .50, .50) + arch(yc, .50, .42)[::-1], sx * (W - .01), sx * (W + .07), bk, 0)
+        g.box((sx * (W + .03), 0, .50), (.14, 1.3, .04), bk, .01)
+        g.lathe([(.105, -.02), (.112, .02), (.095, .03)], (sx * .58, 2.10, .84), (0, 1, 0), cr, 16); g.lathe([(.095, .02), (.05, .04), (0, .046)], (sx * .58, 2.10, .84), (0, 1, 0), lens(), 14)
+        g.box((sx * .80, 2.08, .72), (.08, .06, .06), yel, .008); g.box((sx * .76, -1.87, .92), (.10, .04, .22), red, .01); g.box((sx * .76, -1.875, .77), (.10, .03, .06), yel, .006)
+        g.box((sx * (W + .002), .30, .76), (.006, .012, .50), bk, 0); g.box((sx * (W + .01), .0, .92), (.02, .12, .03), cr, .004)
+    cabin(g, pa, bk, se, W, ZB, [((W - .03, 1.10, ZB + .01), (rw + .01, .88, 1.83), .035), ((W - .03, -.15, ZB + .01), (rw + .005, -.15, 1.84), .04)], .98, (.40, -.05), .60, .84, 1.56)
+    g.box((0, -1.42, ZB + .20), (1.3, .12, .42), se, .03)
+    g.box((0, 2.115, .80), (.70, .03, .26), bk, .01)
+    for i in range(3): g.box((0, 2.13, .72 + i * .08), (.66, .012, .02), cr, 0)
+    g.box((0, 2.16, .60), (1.80, .14, .18), bk, .02); g.box((0, -1.92, .60), (1.80, .12, .16), bk, .02)
+    c = (0, -1.96, 1.08); g.lathe([(.22, -.12), (.33, -.13), (.37, -.08), (.37, .08), (.33, .13), (.22, .12)], c, (0, -1, 0), rub, 20, True); g.lathe([(.30, .13), (.30, .145), (0, .15)], c, (0, -1, 0), bk, 18); g.box((0, -1.86, 1.08), (.14, .12, .14), bk, .01)
+    d.decal((-.25, -2.118, 1.03), (.5, 0, 0), (0, 0, .1), da, STK); d.decal((.22, 2.235, .56), (-.44, 0, 0), (0, 0, .11), da, PL); d.decal((-.22, -1.985, .56), (.44, 0, 0), (0, 0, .11), da, PL)
+    w = [wheel('jeep_wheel_fr', (.70, AX, R), R, .26, .20, M, bk, 24), wheel('jeep_wheel_rr', (.70, -AX, R), R, .26, .20, M, bk, 24)]
+    return finish(g, d, w, [('fl', -.70, AX, 0), ('rl', -.70, -AX, 1)], res, (.40, -.05, .80))
+
+
+def pickup(res):
+    M = lib(); bk, cr, red, yel, ir = (M[k] for k in 'black chrome red yellow iron'.split()); gl = glass()
+    pa = mat('pk_paint', (.16, .25, .33), .36, dust=.7, wear=.5, wearcol=(.20, .14, .09)); se = mat('pk_seat', (.20, .14, .09), .7, dust=.4); DENSITY.update(pk_paint=1.1)
+    sk = mat('sack', (.42, .32, .18), .95, dust=.5); al = mat('milkcan', (.55, .56, .57), .32, .9, dust=.35)
+    da = mat('pk_art', (.5, .5, .5), .42, img=plate('pk', '#e8b90f', 'PB 08 CG 4417', 'ਵਾਹਿਗੁਰੂ', '#8f1717'), dust=.5)
+    g, d = G('pickup'), G('pickup_dec'); AX, R, W, ZB, BY = 1.45, .34, .84, 1.0, -.55
+    shell(g, [(-2.36, .58), (-2.30, .50)] + arch(-AX, .50, .39) + arch(AX, .50, .39) + [(2.26, .50), (2.36, .58), (2.38, .92), (1.15, ZB), (BY, ZB), (BY, .92), (-2.36, .92)], W, pa, bevel=.015)
+    shell(g, [(1.15, ZB), (.60, 1.68), (-.42, 1.70), (-.50, ZB)], W - .03, gl, .10, ZB)
+    rw = W - .03 - .10 * .70; g.box((0, .09, 1.70), (2 * rw + .04, 1.06, .05), pa, .02)
+    cabin(g, pa, bk, se, W, ZB, [((W - .03, 1.15, ZB + .01), (rw, .60, 1.69), .035), ((W - .03, -.46, ZB + .01), (rw, -.42, 1.70), .07)], 1.02, (.38, .05), .45, .90, 1.50)
+    # cassone aperto
+    L, yc = 2.36 + BY, (BY - 2.36) / 2
+    for sx in (-1, 1): g.box((sx * (W - .03), yc, 1.13), (.06, L, .42), pa, .01); g.box((sx * (W - .03), yc, 1.35), (.08, L + .02, .04), bk, .008)
+    g.box((0, BY - .03, 1.13), (2 * W, .06, .42), pa, .01); g.box((0, -2.33, 1.13), (2 * W, .06, .42), pa, .01); g.box((0, -2.37, 1.13), (1.2, .012, .02), cr, 0); g.box((0, yc, .93), (2 * W - .12, L - .1, .02), bk, 0)
+    for x, y in ((-.45, -.85), (-.05, -.85), (-.45, -1.25)): g.lathe([(.15, 0), (.165, .03), (.165, .34), (.10, .44), (.10, .50), (.125, .51), (.125, .55), (.03, .57)], (x, y, .94), (0, 0, 1), al, 16)
+    for c, s, a in (((.40, -1.0, 1.08), (.70, .45, .28), 8), ((.35, -1.70, 1.08), (.72, .46, .28), -6), ((-.30, -1.85, 1.08), (.75, .44, .28), 80)): sack(g, c, s, sk, a)
+    for sx in (-1, 1):
+        g.box((sx * .58, 2.38, .78), (.34, .04, .16), cr, .01); g.box((sx * .58, 2.395, .78), (.30, .02, .13), lens(), .008); g.box((sx * .80, 2.32, .78), (.05, .08, .08), yel, .008)
+        g.box((sx * .78, -2.37, 1.05), (.10, .03, .22), red, .01); g.box((sx * (W + .002), .30, .78), (.006, .012, .46), bk, 0); g.box((sx * (W + .01), .0, .90), (.02, .12, .03), cr, .004)
+    g.box((0, 2.39, .78), (.76, .03, .16), bk, .01)
+    for i in range(4): g.box((0, 2.405, .72 + i * .04), (.72, .01, .012), cr, 0)
+    g.box((0, 2.42, .56), (1.72, .10, .14), cr, .02); g.box((0, -2.40, .62), (1.60, .10, .12), bk, .02)
+    d.decal((.22, 2.475, .43), (-.44, 0, 0), (0, 0, .11), da, PL); d.decal((-.22, -2.365, .82), (.44, 0, 0), (0, 0, .11), da, PL); d.decal((-.42, -2.366, 1.18), (.84, 0, 0), (0, 0, .16), da, STK)
+    w = [wheel('pickup_wheel_fr', (.70, AX, R), R, .22, .19, M, M['white'], 22), wheel('pickup_wheel_rr', (.70, -AX, R), R, .22, .19, M, M['white'], 22)]
+    return finish(g, d, w, [('fl', -.70, AX, 0), ('rl', -.70, -AX, 1)], res, (.38, .05, .70))
+
+
+# ---------------------------------------------------------------- mietitrebbia (combine): ruote grandi davanti, sterza dietro, aspo a parte
+def combine(res):
+    M = lib(); bk, st, cr, ir, red, yel, rub = (M[k] for k in 'black steel chrome iron red yellow rubber'.split()); gl = glass()
+    pa = mat('cb_paint', (.45, .04, .02), .4, dust=.8, wear=.45, wearcol=(.22, .15, .09)); hd = mat('cb_head', (.62, .40, .04), .45, dust=.85, wear=.5, wearcol=(.2, .14, .08)); se = mat('cb_seat', (.05, .05, .05), .7, dust=.5); DENSITY.update(cb_paint=1.0, cb_head=.9)
+    da = mat('cb_art', (.5, .5, .5), .42, img=plate('cb', '#f2efe2', 'PB 10 CK 0052', 'ਕਿਰਤ ਕਰੋ', '#1d7a3a'), dust=.6)
+    g, d = G('combine'), G('combine_dec'); FY, FR, RY, RR = 1.6, .75, -1.6, .45
+    # corpo trebbiatore, serbatoio del grano sopra, piattaforma e cabina
+    shell(g, [(-3.05, .95), (1.45, .95), (1.45, 1.95), (.2, 2.05), (-2.3, 2.05), (-3.1, 1.6)], .95, pa, bevel=.03)
+    shell(g, [(-2.3, 2.0), (.5, 2.0), (.6, 2.75), (.3, 3.0), (-2.2, 3.0), (-2.4, 2.75)], 1.25, pa, bevel=.03)
+    g.box((0, -.85, 3.03), (2.3, 2.6, .05), st, .01); g.box((0, -.85, 2.42), (2.52, 2.9, .06), yel, .005)
+    g.box((0, 1.25, 1.95), (1.7, 1.5, .12), ir, .01)
+    shell(g, [(.55, 2.0), (1.95, 2.0), (2.02, 3.25), (.55, 3.32)], .72, gl, .06, 2.0)
+    g.box((0, 1.26, 3.36), (1.58, 1.62, .08), pa, .02); g.box((0, 1.98, 3.30), (1.5, .14, .06), bk, .01)
+    for sx in (-1, 1):
+        for y, z0 in ((1.98, 2.0), (.58, 2.0)): g.tube([(sx * .71, y, z0), (sx * .65, y + (.05 if y > 1 else 0), 3.32)], .03, bk, 6, 1)
+        g.tube([(sx * .72, 1.9, 1.3), (sx * .72, 1.9, 1.95)], .02, st, 5, 1)
+        g.box((sx * .82, 1.98, 3.26), (.12, .05, .08), lens(), .01); g.box((sx * .95, -3.04, 1.4), (.10, .04, .16), red, .01)
+        g.box((sx * .96, -.4, 1.55), (.01, 2.0, .16), M['white'], 0)
+    for i in range(4): g.box((0, 1.95 - i * .35, 1.2 - i * .1), (.7, .28, .04), ir, .005)   # scaletta
+    g.box((.0, 1.05, 2.25), (.55, .50, .12), se, .03); g.box((0, .84, 2.55), (.55, .10, .55), se, .03, (-8, 0, 0)); g.ring((0, 1.55, 2.65), (0, 1, .7), .18, .015, bk, 18, 5); g.cyl((0, 1.6, 2.6), (0, 1.75, 2.1), .025, bk, 6)
+    # canale di alimentazione e barra di taglio
+    g.box((0, 2.05, 1.02), (1.2, 1.3, .55), pa, .02, (-24, 0, 0))
+    g.prism([(2.45, .30), (3.42, .24), (3.52, .34), (3.4, .42), (2.7, .50), (2.55, 1.10), (2.42, 1.10)], -1.6, 1.6, hd, .01)
+    for i in range(16): g.box((-1.5 + i * .2, 3.5, .30), (.06, .14, .04), st, 0)
+    for sx in (-1, 1): g.prism([(2.45, .25), (3.75, .25), (2.6, 1.1)], sx * 1.58, sx * 1.66, hd, .008); g.cyl((sx * 1.62, 2.75, 1.35), (sx * 1.62, 3.05, 1.35), .03, st, 6)
+    g.cyl((0, 2.62, .78), (0, 2.62, .78), .01, st, 4)
+    g.tube([(-1.5, 2.75, 1.35), (1.5, 2.75, 1.35)], .025, st, 6, 1)
+    # scarico del grano ripiegato sul fianco, spargipaglia dietro
+    g.cyl((-1.3, .2, 2.85), (-1.3, -3.4, 2.95), .13, pa, 10); g.cyl((-1.3, -3.4, 2.95), (-1.3, -3.6, 2.7), .11, pa, 8)
+    g.box((0, -3.2, 1.2), (1.6, .35, .35), bk, .02); g.box((.55, -1.6, 3.35), (.14, .14, .65), bk, .01)
+    d.decal((-.22, -3.065, 1.62), (.44, 0, 0), (0, 0, .11), da, PL)
+    for sx in (-1, 1): side(d, sx, -2.1, .3, 1.252, 2.35, 2.35 + 2.4 / 5.12, da, STK)
+    # aspo: ruota a parte
+    rl = G('combine_reel', (0, 3.05, 1.35)); c = V((0, 3.05, 1.35)); rl.cyl(c - V((1.5, 0, 0)), c + V((1.5, 0, 0)), .06, st, 10)
+    for i in range(6):
+        a = TAU * i / 6; p = c + V((0, cos(a) * .45, sin(a) * .45)); rl.tube([(-1.5, p.y, p.z), (1.5, p.y, p.z)], .02, hd, 5, 1)
+        for x in (-1.4, 0, 1.4): rl.tube([(x, c.y, c.z), (x, p.y, p.z)], .012, st, 4, 1)
+    w = [wheel('combine_wheel_fr', (1.25, FY, FR), FR, .55, .40, M, hd, 30), wheel('combine_wheel_rr', (1.0, RY, RR), RR, .30, .26, M, hd, 24), rl]
+    return finish(g, d, w, [('fl', -1.25, FY, 0), ('rl', -1.0, RY, 1)], res, (0, 1.05, 2.33))
+
+
 # ---------------------------------------------------------------- anteprime ed export
-LODS = {'bus': (1150, .45), 'truck': (1150, .42), 'tempu': (1100, .22), 'rikshaw': (1100, .20), 'scooter': (1000, .14)}
+LODS = {'bus': (1150, .45), 'truck': (1150, .42), 'tempu': (1100, .22), 'rikshaw': (1100, .20), 'scooter': (1000, .14), 'car': (1100, .2), 'jeep': (1150, .2), 'pickup': (1150, .2), 'combine': (1150, .3)}
 VIEWS = {'bus': ({'34': ((-7.5, -9.5, 3.6), (0, .8, 1.4), 42), 'back': ((7.5, 11, 4.2), (0, .8, 1.5), 42), 'side': ((13, .8, 2.), (0, .8, 1.5), 42)}, 0),
          'truck': ({'34': ((-6, -8, 2.8), (0, .1, 1.4), 42), 'back': ((5.5, 8.5, 3.6), (0, .3, 1.4), 42), 'side': ((-11, .2, 2.), (0, .2, 1.5), 42)}, 0),
          'ganna_load': ({'34': ((-5.4, -2.4, 1.9), (0, 2.8, 1.1), 40), 'back': ((4.4, 9.4, 1.6), (0, 3.2, 1.1), 40), 'side': ((-8.5, 3, 1.4), (0, 3, 1.1), 42)}, -.45),
          'tempu': ({'34': ((-3.2, -3.8, 1.8), (0, .1, .8), 45), 'back': ((3.0, 4.0, 2.0), (0, .1, .8), 45), 'side': ((-5.2, .1, 1.2), (0, .1, .85), 45)}, 0),
          'rikshaw': ({'34': ((-2.6, -3.0, 1.6), (0, .1, .85), 45), 'back': ((2.4, 3.2, 1.7), (0, .1, .85), 45), 'side': ((-4.4, .1, 1.1), (0, .1, .9), 45)}, 0),
-         'scooter': ({'34': ((-1.7, -2.2, 1.2), (0, 0, .58), 45), 'back': ((1.7, 2.2, 1.2), (0, 0, .58), 45), 'side': ((-3.1, 0, .8), (0, 0, .6), 45)}, 0)}
-ASSETS = {f.__name__: f for f in (bus, truck, ganna_load, tempu, rikshaw, scooter)}
+         'scooter': ({'34': ((-1.7, -2.2, 1.2), (0, 0, .58), 45), 'back': ((1.7, 2.2, 1.2), (0, 0, .58), 45), 'side': ((-3.1, 0, .8), (0, 0, .6), 45)}, 0),
+         **{n: ({'34': ((-4.2 * k, -5.0 * k, 2.2), (0, .1, .8), 45), 'back': ((4.0 * k, 5.2 * k, 2.4), (0, .1, .8), 45), 'side': ((-7.0 * k, .1, 1.3), (0, .1, .85), 45)}, 0) for n, k in (('car', 1.), ('jeep', 1.1), ('pickup', 1.25), ('combine', 1.9))}}
+ASSETS = {f.__name__: f for f in (bus, truck, ganna_load, tempu, rikshaw, scooter, car, jeep, pickup, combine)}
 
 
 def contact(files, cols, out):

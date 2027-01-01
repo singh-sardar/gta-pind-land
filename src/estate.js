@@ -120,7 +120,8 @@ export class Estate {
       await ui.fade(t(['Sack after sack goes up into the trolley…', 'ਬੋਰੀ ਮਗਰੋਂ ਬੋਰੀ ਟਰਾਲੀ ’ਚ…']), () => { this.k.load = { crop: f.crop, q: f.heap }; f.heap = 0; this.pass(1); this.trolley(); }, 1600);
       const m = this.mandiOf(this.k.load.crop); ui.toast(t([`Loaded. Drive the trolley to ${m.way[0]}.`, `ਲੱਦ ਲਿਆ। ਟਰਾਲੀ ਲੈ ਜਾ: ${m.way[1]}।`]), 5000);
     } else if (ripe(f)) {
-      await ui.fade(t(HARVEST[CROP_TABLE[f.crop].how][1]), () => { finish(f, 'cut', p.area); this.pass(TASK_HOURS.cut); this.show(p); }, 2200);
+      const cb = this.g.lend?.deal?.ride, fast = cb?.kind === 'combine' && CROP_TABLE[f.crop].how === 'reap' && Math.hypot(cb.pos.x - p.board.x, cb.pos.z - p.board.z) < 35;   // the borrowed combine parked at the field: one hour instead of four
+      await ui.fade(t(fast ? ['The combine roars up and down the field, the grain tank filling…', 'ਕੰਬਾਈਨ ਖੇਤ ’ਚ ਉੱਤੇ-ਥੱਲੇ ਗੂੰਜਦੀ, ਦਾਣਿਆਂ ਦੀ ਟੈਂਕੀ ਭਰਦੀ…'] : HARVEST[CROP_TABLE[f.crop].how][1]), () => { finish(f, 'cut', p.area); this.pass(fast ? 1 : TASK_HOURS.cut); this.show(p); }, 2200);
       const d = Math.ceil(toRipe(f) / 24), more = sown(f) ? [` The next ${CROP_TABLE[f.crop].how === 'cotton' ? 'picking' : 'cutting'} is ready in about ${d} day${d > 1 ? 's' : ''}.`, ` ਅਗਲੀ ${CROP_TABLE[f.crop].how === 'cotton' ? 'ਚੁਗਾਈ' : 'ਕਟਾਈ'} ਕੋਈ ${d} ਦਿਨਾਂ ’ਚ।`] : ['', ''];
       ui.toast(t([`${f.heap} quintals ready. Bring the trolley to load them.${more[0]}`, `${f.heap} ਕੁਇੰਟਲ ਤਿਆਰ। ਲੱਦਣ ਲਈ ਟਰਾਲੀ ਲਿਆ।${more[1]}`]), 6000);
     } else if (sown(f)) {

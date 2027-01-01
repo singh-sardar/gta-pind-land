@@ -23,6 +23,10 @@ export const TYPES = {
   motorcycle: { model: 'motorcycle', hw: 0.4, f: 1.04, b: 1.04, v: 11, clip: 'ride_bike', routes: LIGHT },
   scooter: { model: 'scooter', hw: 0.4, f: 0.95, b: 0.95, v: 9, clip: 'ride_bike', routes: LIGHT },
   cycle: { model: 'cycle', hw: 0.35, f: 0.94, b: 0.94, v: 4, clip: 'pedal_cycle', routes: LIGHT },
+  car: { model: 'car', hw: 0.8, f: 1.96, b: 1.82, v: 12, clip: 'drive', routes: ['SS', 'SS', 'SE', 'ES', 'SW', 'WS', 'SM'] },
+  jeep: { model: 'jeep', hw: 0.9, f: 2.24, b: 2.12, v: 12, clip: 'drive', routes: ['SS', 'SS', 'SE', 'ES', 'SW', 'WS'] },
+  combine: { model: 'combine', hw: 1.15, f: 3.6, b: 3.2, v: 4.5, clip: 'drive', routes: FAR },
+  pickup: { model: 'pickup', hw: 0.88, f: 2.47, b: 2.42, v: 11, clip: 'drive', routes: ['SS', 'SM', 'SE', 'ES', 'SW', 'WS'] },
   rikshaw: { model: 'rikshaw', hw: 0.6, f: 1.3, b: 1.3, v: 3.2, clip: 'pedal_cycle', routes: ['SS', 'P1', 'P2'] },
 };
 const KIND = { asphalt: 1, dirt: 0.75, brick: 0.45 };
@@ -33,7 +37,7 @@ const bell = (h, c, w) => Math.exp(-(((h - c) / w) ** 2));
 export const density = h => Math.min(1, 0.04 + 0.92 * bell(h, 8, 1.8) + 0.96 * bell(h, 17.3, 1.8) + 0.5 * bell(h, 12.6, 3));
 export const target = h => Math.round(MAX * density(h));
 /** Peso di un tipo nella stagione (0 semina, 1 inverno, 2 Vaisakhi): d'inverno ganna, a Vaisakhi kanak. */
-export const weight = (type, season) => ({ ganna: [3, 7, 1], grain: [0.6, 0.2, 7], tractor: [2, 1, 2], bus: [1.4, 1.4, 1.4], truck: [1, 1.2, 2] }[type]?.[season] ?? { motorcycle: 2, cycle: 1.6 }[type] ?? 1);
+export const weight = (type, season) => ({ ganna: [3, 7, 1], grain: [0.6, 0.2, 7], tractor: [2, 1, 2], bus: [1.4, 1.4, 1.4], truck: [1, 1.2, 2], combine: [0.5, 0, 1.6] }[type]?.[season] ?? { motorcycle: 2, cycle: 1.6 }[type] ?? 1);
 
 /* ---- Percorsi: vertici sull'asse stradale, spostati a sinistra, arrotondati e campionati ogni metro ---- */
 const S = [0, 574], E = [574, -5], W = [-574, -5], T = [0, 66], RE = [76, -5], RW = [-76, 6], ring = roads[0].pts;
@@ -209,7 +213,7 @@ export class TrafficView extends Traffic {
     const T = TYPES[kind], root = new THREE.Group(), hi = spawn(T.model), g = { root, hi, wheels: [] }; root.rotation.order = 'YXZ'; root.add(hi);
     if (has(`${T.model}_lod1`)) { g.lo = spawn(`${T.model}_lod1`); g.lo.visible = false; root.add(g.lo); }
     if (T.load) { g.tr = spawn('trolley'); if (T.load === 'ganna') g.tr.add(spawn('ganna_load')); const h = g.tr.getObjectByName('trolley_grain'); if (h) h.visible = T.load === 'grain'; g.tr.position.y = 0.45; this.scene.add(g.tr); }
-    for (const o of [hi, g.tr]) o?.traverse(w => { if (/wheel/.test(w.name) && !/steer|lod/.test(w.name) && !/wheel/.test(w.parent?.name ?? '')) g.wheels.push({ w, r: Math.max(0.15, box.setFromObject(w).getSize(size).y / 2) }); if (!g.seat && /(^|_)seat$/.test(w.name)) g.seat = w; });
+    for (const o of [hi, g.tr]) o?.traverse(w => { if (/wheel/.test(w.name) && !/steer|lod/.test(w.name) && !/wheel/.test(w.parent?.name ?? '')) g.wheels.push({ w, r: Math.max(0.15, box.setFromObject(w).getSize(size).y / 2) }); if (!g.seat && /(^|_)seat$/.test(w.name)) g.seat = w; if (/_reel$/.test(w.name)) g.reel = w; });
     const who = rider && g.seat && [DRIVERS[this.made++ % DRIVERS.length], 'yaar', 'player'].find(has); if (who) { g.who = who; g.driver = new Actor(who, this.scene); g.driver.play(T.clip, 0); }
     if (rider && kind === 'bus' && g.seat) g.riders = this.passengers(g);
     this.scene.add(root); this.lamps?.(root); if (g.tr) this.lamps?.(g.tr); return g;
@@ -231,7 +235,7 @@ export class TrafficView extends Traffic {
       g.root.visible = show; if (g.tr) g.tr.visible = show; if (g.driver) g.driver.root.visible = d < 90; if (!show) continue;
       g.root.position.set(p.x, 0, p.z); g.root.rotation.set(0, v.a, v.T.hw < 0.5 ? -v.lean : 0); if (g.tr) { g.tr.position.x = v.tx; g.tr.position.z = v.tz; g.tr.rotation.y = v.ta; }
       if (g.lo) { const far = d > LOD; g.lo.visible = far; g.hi.visible = !far; }
-      if (d < 70) for (const { w, r } of g.wheels) w.rotation.x += roll / r;
+      if (d < 70) { for (const { w, r } of g.wheels) w.rotation.x += roll / r; if (g.reel) g.reel.rotation.x += roll * 0.9; }
       if (g.riders) for (const n of g.riders) { n.root.visible = d < 45; const far = d > 14; if (n.root.visible && n.far !== far) { n.far = far; for (const m of n.hi) if (!m.userData.off) m.visible = !far; for (const m of n.lo) m.visible = far; } }
       if (g.driver && d < 90) { g.root.updateMatrixWorld(true); seatRider(g.driver, g.seat, g.root, SEAT_DROP); g.driver.speed(v.T.clip === 'pedal_cycle' ? v.v / 3.5 : 1); g.driver.updateAt(dt, d); }
       if (v.honk && d < 35) this.audio?.horn(v.kind, v.pos);
