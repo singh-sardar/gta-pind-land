@@ -4,6 +4,9 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+### New
+- Keep a borrowed vehicle for days: ask for today, until tomorrow evening, three days or a week. Longer loans need more trust and, brought back on time, earn more of it. The loan survives sleep and closing the game.
+
 ## 0.8.0 · 2027-01-01
 
 ### New

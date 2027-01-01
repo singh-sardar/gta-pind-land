@@ -16,14 +16,26 @@ import { has } from './assets.js';
 /** Fiducia del pind dopo una variazione: può scendere sotto zero (chiacchiere), mai oltre 100. */
 export const bump = (trust, n) => Math.max(-30, Math.min(100, trust + n));
 /** Risposta a chi chiede un mezzo: 'yes' (tre ore), 'evening' (entro le 19) o 'no'. roll in 0-1; bus, camion e trattori si prestano meno. */
-export function answer(trust, roll, big = false) { const s = 30 + trust + roll * 40 - (big ? 30 : 0); return s >= 55 ? 'yes' : s >= 30 ? 'evening' : 'no'; }
-/** Ora assoluta (giorno·24 + ora) entro cui riportarlo. Preso senza permesso: il padrone lo rivuole entro due ore. */
-export function due(day, clock, how) { const now = day * 24 + clock; return how === 'evening' ? day * 24 + Math.max(19, clock + 1.5) : now + (how === 'yes' ? 3 : 2); }
+const score = (trust, roll, big) => 30 + trust + roll * 40 - (big ? 30 : 0);
+export function answer(trust, roll, big = false) { const s = score(trust, roll, big); return s >= 55 ? 'yes' : s >= 30 ? 'evening' : 'no'; }
+/** Durate del prestito chiesto: need = punteggio minimo perché il padrone dica sì, days = giorni fino alle 19, d = fiducia alla restituzione puntuale, forget = ore di ritardo prima che se lo vada a riprendere. */
+export const LOANS = {
+  today: { need: 0, days: 0, d: 2, forget: 6, label: ['Just for today', 'ਬੱਸ ਅੱਜ ਲਈ'] },
+  tomorrow: { need: 60, days: 1, d: 3, forget: 12, label: ['Until tomorrow evening', 'ਕੱਲ੍ਹ ਸ਼ਾਮ ਤੱਕ'] },
+  three: { need: 70, days: 3, d: 4, forget: 24, label: ['For three days', 'ਤਿੰਨ ਦਿਨਾਂ ਲਈ'] },
+  week: { need: 85, days: 7, d: 6, forget: 48, label: ['For a week', 'ਇੱਕ ਹਫ਼ਤੇ ਲਈ'] },
+};
+/** Il padrone presta il mezzo per questa durata? Stesso roll della risposta: chi ha detto "solo stasera" non dice "una settimana". */
+export const lends = (trust, roll, len) => score(trust, roll, false) >= LOANS[len].need;
+/** Ora assoluta (giorno·24 + ora) entro cui riportarlo. Preso senza permesso: il padrone lo rivuole entro due ore. Prestiti lunghi: alle 19 del giorno pattuito. */
+export function due(day, clock, how, len = 'today') { const now = day * 24 + clock, n = LOANS[len].days; return n ? (day + n) * 24 + 19 : how === 'evening' ? day * 24 + Math.max(19, clock + 1.5) : now + (how === 'yes' ? 3 : 2); }
+/** La scadenza a parole: solo l'ora se è oggi, altrimenti anche il giorno (come "Day 12" nelle statistiche). */
+export const by = (due, day) => { const d = Math.floor(due / 24), h = hhmm(due % 24); return d === day ? [`by ${h}`, `${h} ਤੱਕ`, `${h} tak`] : [`by ${h} on day ${d}`, `ਦਿਨ ${d} ਨੂੰ ${h} ਤੱਕ`, `din ${d} nu ${h} tak`]; };   // en, ਪੰਜਾਬੀ, romanised
 /** Uso minimo perché la restituzione conti: metri guidati e secondi alla guida. */
 export const USE = { m: 250, s: 60 };
 /** Fiducia guadagnata o persa alla restituzione. asked: con permesso; hits: urti forti; dist, secs: quanto lo si è davvero usato (riportarlo subito non vale niente). */
-export function verdict({ asked, due, now, hits = 0, dist = 0, secs = 0 }) { const late = now > due, damaged = hits > 0, used = dist >= USE.m && secs >= USE.s; return { late, damaged, used, d: (late ? (asked ? -2 : -1) : used ? (asked ? 2 : 1) : 0) - Math.min(3, hits) }; }
-export const TAKE = -5, ABANDON = -4, FORGET = 6;   // preso senza chiedere; padrone che se lo va a riprendere, FORGET ore dopo la scadenza
+export function verdict({ asked, due, now, hits = 0, dist = 0, secs = 0, len = 'today' }) { const late = now > due, damaged = hits > 0, used = dist >= USE.m && secs >= USE.s; return { late, damaged, used, d: (late ? (asked ? -2 : -1) : used ? (asked ? LOANS[len].d : 1) : 0) - Math.min(3, hits) }; }
+export const TAKE = -5, ABANDON = -4;   // preso senza chiedere; padrone che se lo va a riprendere (LOANS[len].forget ore dopo la scadenza)
 
 /* Guida per tipo: velocità massima (m/s), accelerazione, frenata, passo (m), sterzo massimo (rad), distanza della telecamera. */
 export const HANDLING = {
@@ -98,7 +110,9 @@ export class Lend {
   constructor(g, traffic, audio) {
     this.g = g; this.traffic = traffic; this.audio = audio; this.deal = null; this.waving = null;
     this.rides = parked.filter(([k]) => traffic.can(k)).map(([kind, x, z, a], i) => { const r = new Ride(kind, traffic.make(kind, false), audio); r.place(x, z, a); const [name, c] = OWNERS[i % OWNERS.length]; r.owner = { name, x, z, call: CALL[c], actor: this.person(c, r) }; return r; });
-    const s = g.save.lend; if (s) { g.save.lend = null; this.note = s; }   // un prestito lasciato a metà torna al padrone, con una nota
+    const s = g.save.lend, r = this.rides[s?.i];
+    if (r && r.kind === s.kind) { r.place(s.x, s.z, s.a); this.deal = { ride: r, owner: r.owner, actor: null, body: null, view: null, asked: !!s.asked, len: LOANS[s.len] ? s.len : 'today', due: s.due, dist: s.dist ?? 0, secs: s.secs ?? 0 }; }   // un mezzo parcheggiato resta in prestito anche dopo aver chiuso il gioco
+    else if (s) { g.save.lend = null; this.note = s; }   // uno del traffico torna al padrone, con una nota
   }
   now() { return this.g.save.day * 24 + this.g.save.clock; }
   /** Il padrone in piedi accanto al suo mezzo parcheggiato, dove aspetta anche che glielo si riporti. Creato all'avvio: i materiali si scaldano col resto. */
@@ -118,12 +132,12 @@ export class Lend {
     if (!d) return;
     const late = this.now() - d.due;
     if (late > 0 && !d.warned) { d.warned = true; g.ui.toast(t([`${d.owner.name[0]} is waiting for the ${NAMES[d.ride.kind][0]}!`, `${d.owner.name[1]} ${NAMES[d.ride.kind][1]} ਉਡੀਕ ਰਿਹਾ ਹੈ!`]), 5000); }
-    if (late > FORGET && d.ride !== current) { g.ui.toast(t([`${d.owner.name[0]} came and took the ${NAMES[d.ride.kind][0]} back himself. Word spreads in the pind.`, `${d.owner.name[1]} ਆਪ ਆ ਕੇ ${NAMES[d.ride.kind][1]} ਲੈ ਗਿਆ। ਪਿੰਡ ’ਚ ਗੱਲ ਫੈਲ ਗਈ।`]), 6000); this.close(); g.trust(ABANDON); }
+    if (late > LOANS[d.len].forget && d.ride !== current) { g.ui.toast(t([`${d.owner.name[0]} came and took the ${NAMES[d.ride.kind][0]} back himself. Word spreads in the pind.`, `${d.owner.name[1]} ਆਪ ਆ ਕੇ ${NAMES[d.ride.kind][1]} ਲੈ ਗਿਆ। ਪਿੰਡ ’ਚ ਗੱਲ ਫੈਲ ਗਈ।`]), 6000); this.close(); g.trust(ABANDON); }
   }
   /** Segno sulla mappa: dove riportarlo. */
   stop() { const d = this.deal, o = d?.owner; return o ? { x: o.x, z: o.z, r: 9, name: [`Return the ${NAMES[d.ride.kind][0]}`, `${NAMES[d.ride.kind][1]} ਮੋੜੋ`] } : null; }
   /** Riga sotto il tachimetro mentre lo si guida. */
-  hud(ride) { const d = this.deal; if (d?.ride !== ride) return ''; const late = this.now() > d.due; return `<br><span style="font-size:13px${late ? ';color:#ff8a70' : ''}">${t([`Back to ${d.owner.name[0]} by ${hhmm(d.due % 24)}`, `${hhmm(d.due % 24)} ਤੱਕ ${d.owner.name[1]} ਨੂੰ ਮੋੜੋ`])}${late ? t([' · late', ' · ਲੇਟ']) : ''}</span>`; }
+  hud(ride) { const d = this.deal; if (d?.ride !== ride) return ''; const late = this.now() > d.due; return `<br><span style="font-size:13px${late ? ';color:#ff8a70' : ''}">${t((w => [`Back to ${d.owner.name[0]} ${w[0]}`, `${w[1]} ${d.owner.name[1]} ਨੂੰ ਮੋੜੋ`])(by(d.due, this.g.save.day)))}${late ? t([' · late', ' · ਲੇਟ']) : ''}</span>`; }
   /** Interazioni (E) a piedi. mount(ride): sale sul mezzo (main.js). */
   actions(mount, idle) {
     this.mount = mount; const self = this;
@@ -148,8 +162,17 @@ export class Lend {
     const pick = await ui.say([v ? line(owner, 'Haan ji, ki gall ae?', 'Yes, what is it?', 'ਹਾਂ ਜੀ, ਕੀ ਗੱਲ ਏ?', choices) : line(YOU, `Eh ${owner[0]} da ${veh[0]} ae.`, `This is ${owner[0]}’s ${veh[0]}.`, `ਇਹ ${owner[1]} ਦਾ ${veh[1]} ਏ।`, choices)]);
     const release = () => { if (v) this.traffic.stop(v, false); };
     if (pick === 'ask') {
-      const a = answer(g.save.trust, Math.random(), handling(kind).big);
-      await ui.say([line(YOU, `${call[2]}, ${veh[0]} de do thodi der layi?`, `${call[0]}, could I borrow your ${veh[0]} for a while?`, `${call[1]}, ${veh[1]} ਦੇ ਦਿਓ ਥੋੜ੍ਹੀ ਦੇਰ ਲਈ?`), {
+      const roll = Math.random(), a = answer(g.save.trust, roll, handling(kind).big);
+      await ui.say([line(YOU, `${call[2]}, ${veh[0]} de do thodi der layi?`, `${call[0]}, could I borrow your ${veh[0]} for a while?`, `${call[1]}, ${veh[1]} ਦੇ ਦਿਓ ਥੋੜ੍ਹੀ ਦੇਰ ਲਈ?`)]);
+      // Solo i mezzi parcheggiati si tengono per giorni: chi passa in strada ha da andare, e bus e camion sono in servizio.
+      const len = a === 'no' || v ? 'today' : await ui.say([line(owner, 'Haan, par kinni der layi?', 'Yes, but for how long?', 'ਹਾਂ, ਪਰ ਕਿੰਨੀ ਦੇਰ ਲਈ?', Object.entries(LOANS).map(([k, l]) => [l.label, k]))]);
+      if (len !== 'today') {
+        const ok = lends(g.save.trust, roll, len), w = by(due(g.save.day, g.save.clock, a, len), g.save.day);
+        await ui.say([ok ? line(owner, `Theek ae, rakh lai. Bas dhyaan naal chalayin, te ${w[2]} mod dayin.`, `All right, keep it. Just ride carefully, and bring it back ${w[0]}.`, `ਠੀਕ ਏ, ਰੱਖ ਲੈ। ਬੱਸ ਧਿਆਨ ਨਾਲ ਚਲਾਈਂ, ਤੇ ${w[1]} ਮੋੜ ਦੇਈਂ।`)
+          : line(owner, 'Enne din nahi puttar. Aj layi lai ja, baaki fer dekhange.', 'Not for that long. Take it for today, we’ll see about more another time.', 'ਇੰਨੇ ਦਿਨ ਨਹੀਂ ਪੁੱਤਰ। ਅੱਜ ਲਈ ਲੈ ਜਾ, ਬਾਕੀ ਫੇਰ ਵੇਖਾਂਗੇ।')]);
+        if (ok) return this.open(ride, v, owner, true, a, len);
+      }
+      await ui.say([{
         yes: line(owner, 'Lai ja puttar, par dhyaan naal. Teen ghante ch mod dayin.', 'Take it, but carefully. Bring it back within three hours.', 'ਲੈ ਜਾ ਪੁੱਤਰ, ਪਰ ਧਿਆਨ ਨਾਲ। ਤਿੰਨ ਘੰਟੇ ’ਚ ਮੋੜ ਦੇਈਂ।'),
         evening: line(owner, 'Lai ja, par shaam nu sat vaje tak wapas kar dayin.', 'Take it, but have it back by seven this evening.', 'ਲੈ ਜਾ, ਪਰ ਸ਼ਾਮ ਨੂੰ ਸੱਤ ਵਜੇ ਤੱਕ ਵਾਪਸ ਕਰ ਦੇਈਂ।'),
         no: line(owner, 'Na puttar, aj mainu aap lorh ae. Fer kade.', 'No, I need it myself today. Another time.', 'ਨਾ ਪੁੱਤਰ, ਅੱਜ ਮੈਨੂੰ ਆਪ ਲੋੜ ਏ। ਫੇਰ ਕਦੇ।') }[a]]);
@@ -162,22 +185,24 @@ export class Lend {
     release();
   }
   /** Comincia il prestito: il mezzo del traffico esce dal traffico e chi guidava scende e aspetta lì. */
-  open(ride, v, name, asked, how) {
+  open(ride, v, name, asked, how, len = 'today') {
     const g = this.g; let owner, actor = null, body = null;
     if (v) {
       const view = this.traffic.take(v); ride = new Ride(v.kind, view, this.audio); ride.place(v.pos.x, v.pos.z, v.a); actor = view.driver; view.driver = null;
       const f = ride.fwd, k = ride.T.hw + 0.9; actor.pos.set(ride.pos.x + f.z * k, 0, ride.pos.z - f.x * k); actor.root.rotation.set(0, ride.heading - Math.PI / 2, 0); actor.play('idle', 0.3); actor.root.visible = true;
       body = { x: actor.pos.x, z: actor.pos.z, r: 0.3, h: 1.7, ref: { person: actor } }; movers.add(body); owner = { name, x: actor.pos.x, z: actor.pos.z };
     } else owner = ride.owner;
-    this.deal = { ride, owner, actor, body, view: v ? ride.view : null, asked, due: due(g.save.day, g.save.clock, how), dist: 0, secs: 0 };
-    g.save.lend = { kind: ride.kind, owner: name, due: this.deal.due }; g.persist();
-    g.ui.toast(t([`Bring it back to ${name[0]} by ${hhmm(this.deal.due % 24)}. Marked on the map (M).`, `${hhmm(this.deal.due % 24)} ਤੱਕ ${name[1]} ਨੂੰ ਮੋੜ ਦਿਓ। ਨਕਸ਼ੇ ’ਤੇ ਲੱਗ ਗਿਆ (M)।`]), 6000);
+    this.deal = { ride, owner, actor, body, view: v ? ride.view : null, asked, len, due: due(g.save.day, g.save.clock, how, len), dist: 0, secs: 0 };
+    this.keep(); const w = by(this.deal.due, g.save.day);
+    g.ui.toast(t([`Bring it back to ${name[0]} ${w[0]}. Marked on the map (M).`, `${w[1]} ${name[1]} ਨੂੰ ਮੋੜ ਦਿਓ। ਨਕਸ਼ੇ ’ਤੇ ਲੱਗ ਗਿਆ (M)।`]), 6000);
     this.mount?.(ride); return ride;
   }
   /** Sceso dal mezzo: vicino al padrone è restituito. */
+  /** Salva il prestito; per un mezzo parcheggiato anche dove lo si è lasciato, così sopravvive alla chiusura del gioco. */
+  keep() { const d = this.deal, r = d.ride, i = d.view ? null : this.rides.indexOf(r); this.g.save.lend = { kind: r.kind, owner: d.owner.name, due: d.due, asked: d.asked, len: d.len, i, x: r.pos.x, z: r.pos.z, a: r.heading, dist: d.dist, secs: d.secs }; this.g.persist(); }
   async parked(ride) {
-    const d = this.deal, g = this.g; if (d?.ride !== ride || Math.hypot(ride.pos.x - d.owner.x, ride.pos.z - d.owner.z) > 9) return;
-    const r = verdict({ asked: d.asked, due: d.due, now: this.now(), hits: ride.hits, dist: d.dist, secs: d.secs }), o = d.owner.name;
+    const d = this.deal, g = this.g; if (d?.ride !== ride) return; if (Math.hypot(ride.pos.x - d.owner.x, ride.pos.z - d.owner.z) > 9) return this.keep();
+    const r = verdict({ asked: d.asked, due: d.due, now: this.now(), hits: ride.hits, dist: d.dist, secs: d.secs, len: d.len }), o = d.owner.name;
     await g.ui.say([...(d.asked ? [] : [line(YOU, 'Maafi ji, galti ho gayi. Agge ton puchh ke lavanga.', 'Sorry ji, my mistake. Next time I’ll ask first.', 'ਮਾਫ਼ੀ ਜੀ, ਗ਼ਲਤੀ ਹੋ ਗਈ। ਅੱਗੇ ਤੋਂ ਪੁੱਛ ਕੇ ਲਵਾਂਗਾ।')]),
       r.late ? line(o, 'Bada late kar ditta, main udeekda hi reh gaya.', 'Very late. I was left waiting.', 'ਬੜਾ ਲੇਟ ਕਰ ਦਿੱਤਾ, ਮੈਂ ਉਡੀਕਦਾ ਹੀ ਰਹਿ ਗਿਆ।') : !r.used ? line(o, 'Hune hi mod laya? Chal, koi gall nahi.', 'Back already? Well, no matter.', 'ਹੁਣੇ ਹੀ ਮੋੜ ਲਿਆਇਆ? ਚੱਲ, ਕੋਈ ਗੱਲ ਨਹੀਂ।') : line(o, 'Shabash, vele sir mod ditta. Fer lorh hove taan das dayin.', 'Well done, back on time. Ask again whenever you need it.', 'ਸ਼ਾਬਾਸ਼, ਵੇਲੇ ਸਿਰ ਮੋੜ ਦਿੱਤਾ। ਫੇਰ ਲੋੜ ਹੋਵੇ ਤਾਂ ਦੱਸ ਦੇਈਂ।'),
       ...(r.damaged ? [line(o, 'Te eh chot kithon laggi? Dhyaan rakhya kar.', 'And where did this dent come from? Be more careful.', 'ਤੇ ਇਹ ਸੱਟ ਕਿੱਥੋਂ ਲੱਗੀ? ਧਿਆਨ ਰੱਖਿਆ ਕਰ।')] : [])]);

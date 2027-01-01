@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null };
-const { answer, due, verdict, bump, TAKE, USE, handling, HANDLING, NAMES } = await import('../src/borrow.js');
+const { answer, due, verdict, bump, TAKE, USE, handling, HANDLING, NAMES, LOANS, lends, by } = await import('../src/borrow.js');
 const { TYPES } = await import('../src/traffic.js');
 
 test('la risposta dipende dalla fiducia: chi è stimato riceve un sì, chi ha fama di prendere senza chiedere un no', () => {
@@ -21,6 +21,27 @@ test('scadenza della restituzione', () => {
   assert.equal(due(3, 10, 'evening'), 3 * 24 + 19);
   assert.equal(due(3, 18.5, 'evening'), 3 * 24 + 20);    // chiesto tardi: almeno un'ora e mezza
   assert.equal(due(3, 23, 'take'), 4 * 24 + 1);           // passa la mezzanotte
+  assert.equal(due(3, 10, 'yes', 'tomorrow'), 4 * 24 + 19);
+  assert.equal(due(3, 10, 'yes', 'three'), 6 * 24 + 19);
+  assert.equal(due(3, 22, 'yes', 'week'), 10 * 24 + 19);
+  assert.deepEqual(by(3 * 24 + 13, 3).slice(0, 2), ['by 13:00', '13:00 ਤੱਕ']);
+  assert.equal(by(12 * 24 + 19, 10)[0], 'by 19:00 on day 12');
+});
+
+test('prestiti lunghi: servono più fiducia, rendono più fiducia, il padrone aspetta di più', () => {
+  const order = Object.keys(LOANS);
+  assert.deepEqual(order, ['today', 'tomorrow', 'three', 'week']);
+  for (let i = 1; i < order.length; i++) { const [a, b] = [LOANS[order[i - 1]], LOANS[order[i]]]; assert.ok(b.need > a.need && b.d > a.d && b.forget > a.forget && b.days > a.days); }
+  assert.ok(lends(0, 0, 'today') && lends(0, 0.9, 'tomorrow') && !lends(0, 0.9, 'week'));
+  assert.ok(lends(50, 0.2, 'week'));
+  // Chi si sente dire "solo fino a stasera" non ottiene mai giorni.
+  for (let trust = -30; trust <= 100; trust += 5) for (const r of [0, 0.3, 0.7, 0.99]) if (answer(trust, r) !== 'yes') assert.ok(!lends(trust, r, 'tomorrow'));
+  const u = { asked: true, dist: USE.m, secs: USE.s, due: 500, now: 499 };
+  assert.equal(verdict({ ...u, len: 'today' }).d, 2);
+  assert.equal(verdict({ ...u, len: 'week' }).d, 6);
+  assert.equal(verdict({ ...u, len: 'week', hits: 2 }).d, 4);
+  assert.equal(verdict({ ...u, len: 'week', now: 501 }).d, -2);   // in ritardo resta negativo
+  assert.equal(verdict({ ...u, len: 'week', dist: 0 }).d, 0);     // riportato senza usarlo
 });
 
 test('fiducia alla restituzione: puntuale sale, in ritardo o ammaccato scende un poco', () => {
