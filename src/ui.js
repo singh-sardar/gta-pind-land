@@ -22,15 +22,16 @@ export const ui = {
   /** Dialogo: in inglese mostra il punjabi traslitterato con sottotitolo, in punjabi solo il gurmukhi. */
   async say(lines) {
     const d = $('dialog'), box = d.querySelector('.choices');
-    this.talking = true; d.hidden = false; let answer;
+    this.talking = true; d.hidden = false; let answer, skip = false;
     for (const { who, roman, en, gur, choices } of lines) {
+      if (skip && !choices) continue;   // Backspace skips the talk, never a choice
       const pa = getLang() === 'pa';
       d.children[0].textContent = tr(who); d.children[1].textContent = pa ? gur : roman; d.children[2].textContent = pa ? '' : en; box.replaceChildren();
       d.querySelector('small').hidden = !!choices;
       await wait(120);
       const v = await new Promise(res => {
         const done = v => { removeEventListener('keydown', key); d.onclick = null; res(v); };
-        const key = e => { if (e.repeat) return; if (choices) { const c = choices[+e.key - 1]; if (c && !c[2]) done(c[1]); } else if (['KeyE', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); done(); } };
+        const key = e => { if (e.repeat) return; if (choices) { const c = choices[+e.key - 1]; if (c && !c[2]) done(c[1]); } else if (['KeyE', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); done(); } else if (e.code === 'Backspace') { e.preventDefault(); skip = true; done(); } };
         addEventListener('keydown', key);
         if (choices) choices.forEach(([t, val, off], i) => { const b = document.createElement('button'); b.textContent = `${i + 1}. ${tr(t)}`; b.disabled = !!off; b.onclick = e => { e.stopPropagation(); done(val); }; box.append(b); });
         else d.onclick = () => done();
@@ -59,7 +60,7 @@ export const ui = {
     draw();
     $('d-step').textContent = tr(['Pick a style and a colour. Then stop the needle in the green zone for every wrap.', 'ਸਟਾਈਲ ਤੇ ਰੰਗ ਚੁਣੋ। ਫਿਰ ਹਰ ਲੜ ਲਈ ਸੂਈ ਨੂੰ ਹਰੇ ਹਿੱਸੇ ਵਿੱਚ ਰੋਕੋ।']);
     $('d-track').hidden = true; go.textContent = tr(['Start tying', 'ਸ਼ੁਰੂ ਕਰੋ']); go.focus();
-    let quit = false, halt = null; const leave = document.createElement('button'); leave.textContent = tr(['Cancel', 'ਰਹਿਣ ਦਿਓ']); leave.onclick = () => { quit = true; halt?.(); }; go.after(leave);   // Annulla: si esce con la dastar di prima
+    let quit = false, halt = null; const leave = document.createElement('button'); leave.textContent = tr(['Cancel', 'ਰਹਿਣ ਦਿਓ']); leave.onclick = () => { quit = true; halt?.(); }; go.after(leave); const back = e => { if (e.code === 'Backspace' && !e.repeat) { e.preventDefault(); leave.onclick(); } }; addEventListener('keydown', back);   // Annulla: si esce con la dastar di prima
     await new Promise(r => { go.onclick = halt = r; });
     $('d-style').replaceChildren(); $('d-color').replaceChildren(); $('d-track').hidden = quit; go.textContent = tr(['Stop (Space)', 'ਰੋਕੋ (ਸਪੇਸ)']);
     const started = !quit; if (started) tying?.(true, style, color); let clean = 0;
@@ -73,7 +74,7 @@ export const ui = {
       if (p >= z && p <= z + w) { clean++; sound('good'); tying?.(true, style, color, i + 1); } else { sound('bad'); $('d-step').textContent = tr(['Phir ton! A fold slipped, do this wrap again.', 'ਫਿਰ ਤੋਂ! ਪੇਚ ਖਿਸਕ ਗਿਆ, ਇਹ ਲੜ ਦੁਬਾਰਾ।']); await wait(1100); i--; clean -= 0.5; }
       await wait(180);
     }
-    leave.remove(); baaj?.(false); root.hidden = true;
+    leave.remove(); removeEventListener('keydown', back); baaj?.(false); root.hidden = true;
     if (quit) { preview(current.style, current.color); if (started) await tying?.(false, current.style, current.color); await wait(60); this.talking = false; return null; }
     await tying?.(false, style, color); await wait(60); this.talking = false;
     return { style, color, clean };
@@ -88,7 +89,8 @@ export const ui = {
       $('d-color').replaceChildren(...COLORS.map((c, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', `${tr(['Colour', 'ਰੰਗ'])} ${i + 1}`); b.style.background = c; b.className = c === cloth ? 'sel' : ''; b.onclick = () => { cloth = c; draw(); }; return b; }));
       preview(outfit, cloth);
     };
-    draw(); go.focus(); await new Promise(r => { go.onclick = r; }); $('d-style').replaceChildren(); $('d-color').replaceChildren(); root.hidden = true; $('d-title').textContent = title; await wait(60); this.talking = false; return { outfit, cloth };
+    const back = e => { if (e.code === 'Backspace' && !e.repeat) { e.preventDefault(); ({ outfit, cloth } = current); preview(outfit, cloth); go.onclick(); } };   // Backspace: keep what you had on
+    draw(); go.focus(); addEventListener('keydown', back); await new Promise(r => { go.onclick = r; }); removeEventListener('keydown', back); $('d-style').replaceChildren(); $('d-color').replaceChildren(); root.hidden = true; $('d-title').textContent = title; await wait(60); this.talking = false; return { outfit, cloth };
   },
 
   /** Hatti dei vestiti: scegli, provi addosso (preview), compri (pay → messaggio [en, pa]). Finisce con "Leave". */
@@ -101,21 +103,23 @@ export const ui = {
       go.disabled = owned(sel); go.textContent = go.disabled ? tr(['Already yours', 'ਪਹਿਲਾਂ ਹੀ ਤੁਹਾਡਾ']) : `${tr(['Buy', 'ਖ਼ਰੀਦੋ'])} ₹${cost(sel)}`; preview(sel.k);
     };
     go.onclick = () => { $('d-step').textContent = tr(pay(sel)); draw(); (go.disabled ? leave : go).focus(); };
-    draw(); go.focus(); await new Promise(r => { leave.onclick = r; });
+    const back = e => { if (e.code === 'Backspace' && !e.repeat) { e.preventDefault(); leave.onclick(); } };
+    draw(); go.focus(); addEventListener('keydown', back); await new Promise(r => { leave.onclick = r; }); removeEventListener('keydown', back);
     go.onclick = null; go.disabled = false; leave.remove(); $('d-style').replaceChildren(); $('d-step').textContent = ''; root.hidden = true; $('d-title').textContent = title; await wait(60); this.talking = false;
   },
 
   /** Ballo a ritmo: premi la freccia giusta quando il cerchio si chiude. `beat()` = battito attuale della musica. Ritorna 0-1. */
   async dance(beat, onHit) {
     const root = $('dance'), KEYS = [['ArrowUp', 'KeyW', '↑'], ['ArrowLeft', 'KeyA', '←'], ['ArrowDown', 'KeyS', '↓'], ['ArrowRight', 'KeyD', '→']], ring = root.querySelector('i'), sym = root.querySelector('b'), msg = root.querySelector('p');
-    root.hidden = false; this.talking = true; msg.textContent = tr(['Press the arrow when the ring closes', 'ਚੱਕਰ ਬੰਦ ਹੋਣ ’ਤੇ ਤੀਰ ਦੱਬੋ']); let score = 0; const N = 16, start = Math.ceil(beat()) + 4;
-    for (let i = 0; i < N; i++) {
+    root.hidden = false; this.talking = true; msg.textContent = tr(['Press the arrow when the ring closes · Backspace to stop', 'ਚੱਕਰ ਬੰਦ ਹੋਣ ’ਤੇ ਤੀਰ ਦੱਬੋ · ਰੋਕਣ ਲਈ Backspace']); let score = 0, quit = false; const N = 16, start = Math.ceil(beat()) + 4;
+    for (let i = 0; i < N && !quit; i++) {
       const at = start + i * 2, k = KEYS[Math.floor(Math.random() * 4)]; sym.textContent = k[2];
       const got = await new Promise(res => {
-        const key = e => { if (e.repeat) return; const n = KEYS.findIndex(q => q[0] === e.code || q[1] === e.code); if (n >= 0) { e.preventDefault(); end(KEYS[n] === k ? Math.abs(beat() - at) : 9); } }; let raf;
+        const key = e => { if (e.repeat) return; if (e.code === 'Backspace') { e.preventDefault(); quit = true; return end(9); } const n = KEYS.findIndex(q => q[0] === e.code || q[1] === e.code); if (n >= 0) { e.preventDefault(); end(KEYS[n] === k ? Math.abs(beat() - at) : 9); } }; let raf;
         const end = v => { removeEventListener('keydown', key); cancelAnimationFrame(raf); res(v); }, tick = () => { const left = at - beat(); ring.style.transform = `scale(${1 + Math.max(0, left) * 0.9})`; ring.style.opacity = left > 2 ? 0 : 1; if (left < -0.45) end(9); else raf = requestAnimationFrame(tick); };
         addEventListener('keydown', key); tick();
       });
+      if (quit) break;
       const p = got < 0.16 ? 1 : got < 0.4 ? 0.6 : 0; score += p; msg.textContent = p === 1 ? 'Balle balle!' : p ? 'Shaava!' : tr(['Off the beat', 'ਤਾਲ ਖੁੰਝ ਗਈ']); root.dataset.r = p === 1 ? 'a' : p ? 'b' : 'c'; onHit(p);
       while (beat() < at + 0.5) await wait(16);
     }
@@ -149,7 +153,7 @@ export const ui = {
     this._map = c;
   },
   /** Mappa intera: clic o elenco scelgono la meta; `pick(meta|null)` restituisce il percorso. */
-  async fullMap({ x, z, heading, target, back, places, path, pick }) {
+  async fullMap({ x, z, heading, target, back, mine, places, path, pick }) {
     const d = $('bigmap'), el = (k, text) => { const e = document.createElement(k); if (text) e.textContent = text; return e; }; this.talking = true; d.hidden = false; document.exitPointerLock?.();
     const c = el('canvas'), S = c.width = c.height = 1280, k = S / WORLD, g = c.getContext('2d'), px = v => (v + WORLD / 2) * k, info = el('p'), side = el('aside'), ul = el('ul'); let route = path, goal = null; info.setAttribute('role', 'status'); c.setAttribute('aria-label', tr(['Map', 'ਨਕਸ਼ਾ']));
     const dot = (p, col, r = 9) => { g.fillStyle = col; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(px(p.x), px(p.z), r, 0, 7); g.fill(); g.stroke(); };
@@ -157,12 +161,12 @@ export const ui = {
       g.drawImage(this._map, 0, 0, S, S); if (route) { g.save(); g.scale(k, k); g.translate(WORLD / 2, WORLD / 2); this.trail(g, route.pts, 4); g.restore(); }
       g.font = '600 19px "Avenir Next","Segoe UI","Gurmukhi MN",sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round';
       for (const p of places) { dot(p, p.open ? '#fbf3e2' : '#8c8371', 6); g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.75)'; g.fillStyle = '#fff'; g.strokeText(p.name, px(p.x), px(p.z) - 12); g.fillText(p.name, px(p.x), px(p.z) - 12); }
-      if (goal) dot(goal, '#38b6ff'); if (back) dot(back, '#38b6ff', 11); if (target) dot(target, '#f2b705', 12);
+      if (goal) dot(goal, '#38b6ff'); if (mine) this.car(g, px(mine.x), px(mine.z), 2); if (back) dot(back, '#38b6ff', 11); if (target) dot(target, '#f2b705', 12);
       g.save(); g.translate(px(x), px(z)); g.scale(1.9, 1.9); this.arrow(g, heading); g.restore();
       info.textContent = route ? `${tr(['Follow the blue line', 'ਨੀਲੀ ਲਕੀਰ ਨਾਲ ਤੁਰੋ'])}: ${Math.round(route.length)} m` : tr(['Click the map or choose a place.', 'ਨਕਸ਼ੇ ’ਤੇ ਕਲਿੱਕ ਕਰੋ ਜਾਂ ਥਾਂ ਚੁਣੋ।']);
     };
     const go = p => { goal = p; route = pick(p); draw(); }, item = (text, f) => { const li = el('li'), b = el('button', text); b.onclick = f; li.append(b); ul.append(li); return b; };
-    if (target) item('★ ' + tr(['Mission', 'ਮਿਸ਼ਨ']), () => go({ x: target.x, z: target.z, mission: true })); if (back) item('◆ ' + tr(back.name), () => go({ x: back.x, z: back.z })); for (const p of places) item(p.name, () => go(p)); item(tr(['Clear the route', 'ਰਾਹ ਮਿਟਾਓ']), () => go(null));
+    if (target) item('★ ' + tr(['Mission', 'ਮਿਸ਼ਨ']), () => go({ x: target.x, z: target.z, mission: true })); if (back) item('◆ ' + tr(back.name), () => go({ x: back.x, z: back.z })); if (mine) item('■ ' + tr(mine.name), () => go({ x: mine.x, z: mine.z })); for (const p of places) item(p.name, () => go(p)); item(tr(['Clear the route', 'ਰਾਹ ਮਿਟਾਓ']), () => go(null));
     c.onclick = e => { const r = c.getBoundingClientRect(), f = v => (v - 0.5) * WORLD; go({ x: f((e.clientX - r.left - 2) / (r.width - 4)), z: f((e.clientY - r.top - 2) / (r.height - 4)) }); };
     const close = el('button', tr(['Close (M)', 'ਬੰਦ ਕਰੋ (M)'])); side.append(el('h2', tr(['Map', 'ਨਕਸ਼ਾ'])), info, ul, close); d.replaceChildren(c, side); draw(); ul.querySelector('button').focus();
     await new Promise(r => { const key = e => { if (['KeyM', 'Escape'].includes(e.code) && !e.repeat) { e.preventDefault(); end(); } }, end = () => { removeEventListener('keydown', key); r(); }; addEventListener('keydown', key); close.onclick = end; });
@@ -193,11 +197,14 @@ export const ui = {
     if (s.next && !s.hints?.length) { g.strokeStyle = '#f2b705'; g.setLineDash([2, 3]); g.lineWidth = 1.2; g.beginPath(); g.moveTo(px(x), pz(z)); g.lineTo(px(s.next.x), pz(s.next.z)); g.stroke(); g.setLineDash([]); g.fillStyle = '#f2b705'; g.strokeStyle = '#000'; g.beginPath(); g.arc(px(s.next.x), pz(s.next.z), 4.5, 0, 7); g.fill(); g.stroke(); }
     g.translate(px(x), pz(z)); g.scale(0.9, 0.9); this.arrow(g, heading); g.restore();
   },
-  map(x, z, heading, target, path, back) {
+  /** Your last vehicle: a green rounded square with a white wheel line. */
+  car(g, x, y, k = 1) { g.save(); g.translate(x, y); g.scale(k, k); g.fillStyle = '#3fae5a'; g.strokeStyle = '#000'; g.lineWidth = 1.2; g.beginPath(); g.roundRect(-5, -4, 10, 8, 2.5); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.fillRect(-3, 1, 6, 1.4); g.restore(); },
+  map(x, z, heading, target, path, back, mine) {
     const g = $('map').getContext('2d'), k = 1.05; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 190, 190); g.setTransform(k, 0, 0, k, 95 - x * k, 95 - z * k);
     g.drawImage(this._map, -WORLD / 2, -WORLD / 2, WORLD, WORLD); if (path) this.trail(g, path.pts, 3.4); g.setTransform(1, 0, 0, 1, 95, 95);
     if (target) { let dx = (target.x - x) * k, dz = (target.z - z) * k; const d = Math.hypot(dx, dz); if (d > 82) { dx *= 82 / d; dz *= 82 / d; } g.fillStyle = '#f2b705'; g.strokeStyle = '#000'; g.beginPath(); g.arc(dx, dz, 5.5, 0, 7); g.fill(); g.stroke(); }
     if (back) { let dx = (back.x - x) * k, dz = (back.z - z) * k; const d = Math.hypot(dx, dz); if (d > 82) { dx *= 82 / d; dz *= 82 / d; } g.fillStyle = '#38b6ff'; g.strokeStyle = '#000'; g.save(); g.translate(dx, dz); g.rotate(Math.PI / 4); g.fillRect(-4.5, -4.5, 9, 9); g.strokeRect(-4.5, -4.5, 9, 9); g.restore(); }   // dove riportare il mezzo in prestito
+    if (mine) { let dx = (mine.x - x) * k, dz = (mine.z - z) * k; const d = Math.hypot(dx, dz); if (d > 82) { dx *= 82 / d; dz *= 82 / d; } this.car(g, dx, dz); }
     this.arrow(g, heading);
   },
 };

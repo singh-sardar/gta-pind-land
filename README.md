@@ -42,12 +42,14 @@ If the game stutters: Settings → Graphics → Smooth.
 | Shift | run | C | walk slowly |
 | E | talk, use, climb on; hold in the field to work | F | pick up, put down; on the tractor, raise or lower the implement |
 | Click | strike, throw | Q | block |
-| X | squat | Space | jump, brake |
+| X | squat | Space | jump, climb up, vault a low wall; brake, and drift while steering |
 | V | first or third person | G | hitch the implement; on foot, soti and talwar once learned |
 | P | phone | M | map and navigator |
 | N | vehicle music | J | places discovered |
 | H | horn | Esc | pause and settings |
-| T | change the weather | | |
+| T | change the weather | Backspace | stop what you are doing |
+| K | music on or off | L | next song |
+| B or middle button | hold to look behind | Y | torch, at night |
 
 ## Development version
 
