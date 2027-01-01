@@ -22,6 +22,8 @@ const LOD_AT = 13, SHADOW_AT = 26, BOUND = new THREE.Sphere(new THREE.Vector3(0,
 /** I pantaloni si disegnano 6 cm più indietro: quando il ginocchio si alza non bucano la kurta. */
 const pushed = new WeakMap(), back = Fn(() => { const clip = cameraProjectionMatrix.mul(vec4(positionView, 1)), b = cameraProjectionMatrix.mul(vec4(positionView.xy, positionView.z.sub(0.06), 1)); return vec4(clip.xy, b.z.div(b.w).mul(clip.w), clip.w); })();
 const behind = m => { if (!/pajama|salwar|jeans|chadra/.test(m.name) || m.userData.behind) return m; if (!pushed.has(m)) { const n = toNode(m); n.vertexNode = back; n.userData.behind = true; pushed.set(m, n); } return pushed.get(m); };
+/** Characters get no cast shadows on themselves (arms on the kurta, acne at a low sun): they cast on the ground only; userData.person masks them out of contact shadows in post.js, which dims them in shade from the shadow map read past their body. */
+export const unshaded = o => o.traverse(m => { if (m.isMesh) { m.receiveShadow = false; m.userData.person = true; } });
 export class Actor {
   static all = new Set();   // per il riscaldamento degli shader prima di giocare
   constructor(name, scene) {
@@ -37,7 +39,7 @@ export class Actor {
       const m = new THREE.SkinnedMesh(o.geometry, o.material); m.bind(skeleton, o.bindMatrix); m.boundingSphere = BOUND; m.castShadow = true; m.visible = false; this.lo.push(m);
     });
     for (const m of this.lo) if (!m.parent) this.body.add(m);
-    this.root.add(this.body); scene.add(this.root);
+    this.root.add(this.body); unshaded(this.root); scene.add(this.root);
     // Le clip portano il bacino all'altezza del giocatore (0.971): chi è più alto o più basso si sposta, così i piedi toccano terra.
     this.root.updateMatrixWorld(true); this.scale = this.body.scale.y; const hip = this.bone(/^pelvis$/); if (hip) this.body.position.y = hip.getWorldPosition(new THREE.Vector3()).y - this.root.getWorldPosition(new THREE.Vector3()).y - 0.971 * this.scale;
     this.mixer = new THREE.AnimationMixer(this.body); this.actions = {}; this.current = null; this.skip = 0;
@@ -177,7 +179,7 @@ function wrap(actor, kind) {
   const pts = [[R + (kind === 'shawl' ? 0.13 : 0.03), hem], [R, sh - 0.1], [R * 0.82, sh + 0.03], [0.085, neck.y + 0.03]].map(([x, y]) => new THREE.Vector2(x, y));
   const geo = new THREE.LatheGeometry(pts, 40, W.gap / 2, Math.PI * 2 - W.gap).scale(1, 1, 0.7).translate((l.x + r.x) / 2, 0, (l.z + r.z) / 2 + 0.04);
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: 'cloth_wool', map: woolMap(W.rib), roughness: kind === 'jacket' ? 0.6 : 1, side: THREE.DoubleSide }));
-  m.castShadow = true; actor.root.add(m); chest.attach(m); return m;
+  m.castShadow = true; unshaded(m); actor.root.add(m); chest.attach(m); return m;
 }
 
 /*  Bagno alla motor: sotto i vestiti il modello ha solo testa, mani e piedi; per il bagno people.py esporta il corpo
@@ -220,7 +222,7 @@ export function setDastar(actor, style, color, under = null) {
   const c = new THREE.Color(color), light = c.r * 0.3 + c.g * 0.6 + c.b * 0.1 > 0.22, worn = actor.worn ??= {};
   for (const k in worn) worn[k].visible = false;
   for (const k of [...(/^dastar_(?!dumalla)/.test(style) ? [style, 'fifty'] : [style]), ...(under && under !== style && has(under) ? [under] : [])]) {
-    const d = worn[k] ??= (o => { head.add(o); o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.userData.worn = true; m.castShadow = true; (actor.hats ??= []).push(m); if (k !== 'fifty') reveal(actor, head, m); } }); return o; })(model(k).clone());
+    const d = worn[k] ??= (o => { head.add(o); o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.userData.worn = true; m.castShadow = true; unshaded(m); (actor.hats ??= []).push(m); if (k !== 'fifty') reveal(actor, head, m); } }); return o; })(model(k).clone());
     d.visible = true; d.traverse(m => { if (m.isMesh && /^dastar_/.test(m.material.name)) m.material.color.set(k !== 'fifty' ? color : light ? '#7a1022' : '#f2b705'); });   // fifty a contrasto
   }
   for (const k in worn) revealDastar(actor, k, 2);   // tutte intere; tying() fa crescere quella nuova giro per giro

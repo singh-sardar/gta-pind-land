@@ -43,12 +43,12 @@ class Pool {
       if (leaf && !geometry.attributes.uv1) geometry.setAttribute('uv1', new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count * 2), 2));
       if (gpu) {   // istanze scelte e compattate dal compute (gpucull.js): una Mesh con disegno indiretto
         const m = new THREE.Mesh(gpu.cull.indirect(geometry, gpu.pool), fromStorage(leaf ? windy(material, amount, flat) : material, gpu.cull.matrices, gpu.cull.base(gpu.pool)));
-        m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; m.layers.set(layer);
+        m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; m.layers.set(layer); m.userData.soft = leaf;
         scene.add(m); return m;
       }
       const im = new THREE.InstancedMesh(geometry, leaf ? windy(material, amount, flat) : material, capacity);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      im.frustumCulled = false; im.castShadow = shadow; im.receiveShadow = true; im.count = 0;
+      im.frustumCulled = false; im.castShadow = shadow; im.receiveShadow = true; im.count = 0; im.userData.soft = leaf;   // leaf and crop cards: no contact shadows, light AO (post.js)
       im.layers.set(layer);
       scene.add(im);
       return im;

@@ -48,7 +48,7 @@ export class Post {
     this.shadowTex = texture(noShadow);
     this.U = {
       invProj: uniform(camera.projectionMatrixInverse), invView: uniform(camera.matrixWorld),
-      density: uniform(0.01), fog: uniform(0), far: uniform(110), sm0: uniform(new THREE.Matrix4()), sm1: uniform(new THREE.Matrix4()), c0: uniform(0), c1: uniform(0), sunView: uniform(new THREE.Vector3()), hasShadow: uniform(0),
+      density: uniform(0.01), fog: uniform(0), far: uniform(110), sm0: uniform(new THREE.Matrix4()), sm1: uniform(new THREE.Matrix4()), c0: uniform(0), c1: uniform(0), sunView: uniform(new THREE.Vector3()), hasShadow: uniform(0), sunK: uniform(0),
       sunCol: uniform(new THREE.Color()), exposure: uniform(1), sat: uniform(1.08), contrast: uniform(1.06), vig: uniform(0.2), lift: uniform(new THREE.Color(0, 0, 0)), gain: uniform(new THREE.Color(1, 1, 1)),
     };
     this.pipeline = new RenderPipeline(renderer); this.pipeline.outputColorTransform = false;   // gamma e curva li fa il grading
@@ -78,8 +78,9 @@ export class Post {
     const sp = this.scenePass = pass(this.scene, camera, { samples: hi ? 4 : 2 }); sp.setResolutionScale(this.res ?? 1);
     // Normali solo da chi scrive la profondità: sprite, polvere e fumo (depthWrite false) scrivono alpha 0 e con la fusione del
     // materiale lasciano la normale opaca sotto, altrimenti GTAO e SSR li scuriscono in dischi e quadrati.
-    const solid = Fn(b => float(b.material?.depthWrite === false ? 0 : 1))();
-    sp.setMRT(mrt({ output, normal: vec4(packNormalToRGB(normalView), 1).mul(solid) }).setBlendMode('normal', new BlendMode(THREE.MaterialBlending)));
+    // Alpha 0.5 = characters (unshaded() in actors.js), 0.75 = leaf and crop cards: no contact shadows and lighter AO there, or arms speckle the kurta and dense cards speckle canopies and fields.
+    const solid = Fn(b => float(b.material?.depthWrite === false ? 0 : 1))(), who = Fn(b => float(b.object?.userData.person ? 0.5 : b.object?.userData.soft ? 0.75 : 1))();
+    sp.setMRT(mrt({ output, normal: vec4(packNormalToRGB(normalView).mul(solid), solid.mul(who)) }).setBlendMode('normal', new BlendMode(THREE.MaterialBlending)));
     sp.getTexture('normal').type = THREE.UnsignedByteType;   // normali impacchettate in RGB: 8 bit bastano
     const color = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), nTex = sp.getTextureNode('normal');
     // .rgb: sull'alpha c'è 1, e un vec4 nel dot con un vec3 aggiungeva +1 (il filtro "solo facce al sole" passava ovunque)
@@ -98,7 +99,7 @@ export class Post {
     const contact = this.contact = hi ? Object.assign(new ContactNode(depth, camera, U.sunView), { normal }) : null;
     if (contact) { contact.resolutionScale = 0.5; contact.maxDistance.value = 0.3; contact.thickness.value = 0.12; this.fx.push(contact); }
     this.pipeline.outputNode = Fn(() => {
-      const u = uv(), d = depth.sample(u).x, p = getViewPosition(u, d, U.invProj), dist = length(p).toVar(), px = color.sample(u);
+      const u = uv(), d = depth.sample(u).x, p = getViewPosition(u, d, U.invProj).toVar(), dist = length(p).toVar(), px = color.sample(u);
       const c = px.rgb.toVar();
       if (ssrPass) {
         const refl = px.a.oneMinus(), s = ssrPass.getTextureNode().sample(u), n = nAt(u);
@@ -106,9 +107,20 @@ export class Post {
         c.assign(mix(c, s.rgb, s.a.mul(refl).mul(f).mul(exp(dist.mul(-0.012))).clamp(0, 1)));
       }
       const clearAir = exp(U.fog.mul(dist).pow(2).negate()).toVar();   // l'AO scurisce il colore già nebbioso: nella dhund le chiome lontane diventavano puntinate
-      c.mulAssign(mix(1, aoPass.getTextureNode().sample(u).r, clearAir.mul(0.85)));
+      const tag = nTex.sample(u).a, soft = smoothstep(0.1, 0.3, tag).mul(smoothstep(0.95, 0.85, tag)), person = smoothstep(0.35, 0.45, tag).mul(smoothstep(0.65, 0.55, tag));   // soft: characters and foliage
+      c.mulAssign(mix(1, aoPass.getTextureNode().sample(u).r, clearAir.mul(mix(0.85, 0.55, soft))));
+      // Characters get no shadow map on themselves; here they still dim under a roof or a tree: the shadow map is read 0.8 m
+      // toward the sun, past their own arms and body, with 4 taps for a soft edge, and sun-facing cloth drops to about the sky fill.
+      If(person.greaterThan(0.01).and(U.hasShadow.greaterThan(0.5)), () => {
+        const lit = float(0).toVar();
+        for (const [ox, oy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+          const q = p.add(U.sunView.mul(0.8)).add(vec3(ox * 0.12, oy * 0.12, 0)), z = q.z.negate(), w = U.invView.mul(vec4(q, 1)), s = select(z.lessThan(U.c0), U.sm0.mul(w), U.sm1.mul(w));
+          lit.addAssign(select(z.greaterThanEqual(U.c1), 1, this.shadowTex.sample(vec2(s.x, s.y.oneMinus())).compare(s.z.sub(0.0008))));
+        }
+        c.mulAssign(mix(1, 0.45, lit.mul(0.25).oneMinus().mul(U.sunK).mul(person).mul(smoothstep(0, 0.4, dot(nAt(u), U.sunView)))));
+      });
       // solo da vicino (lontano il raggio è sotto il pixel) e solo sulle facce al sole: quelle in ombra propria le scurisce già la luce
-      if (contact) c.mulAssign(mix(1, contact.getTextureNode().sample(u).r, smoothstep(18, 6, dist).mul(smoothstep(0.1, 0.4, dot(nAt(u), U.sunView)))));
+      if (contact) c.mulAssign(mix(1, contact.getTextureNode().sample(u).r, smoothstep(18, 6, dist).mul(smoothstep(0.1, 0.4, dot(nAt(u), U.sunView))).mul(soft.oneMinus())));
       if (volTex) c.addAssign(U.sunCol.mul(volTex.sample(u).r).mul(0.08));   // raggi appena percepibili: a piena forza, controsole, la foschia sbiancava tutto il quadro
       c.addAssign(bloomPass.getTextureNode().sample(u).rgb);
       c.assign(acesFilmicToneMapping(c, U.exposure.mul(0.6)));   // la curva di three divide per 0.6: lo stesso ACES di prima
@@ -131,7 +143,7 @@ export class Post {
     // Fuori da 'high' le ombre si ridisegnano un fotogramma sì e uno no.
     this.n = (this.n ?? 0) + 1; sun.shadow.autoUpdate = this.quality === 'high'; if (this.n % 2) sun.shadow.needsUpdate = true;
     const sh = sun.shadow, map = sh.map?.depthTexture;
-    U.hasShadow.value = map && this.quality !== 'low' ? 1 : 0;
+    U.hasShadow.value = map && this.quality !== 'low' ? 1 : 0; U.sunK.value = THREE.MathUtils.clamp((sun.intensity - 0.25) / 0.75, 0, 1);
     if (map) { this.shadowTex.value = map; U.sm0.value.copy(sh.getMatrix(0)); U.sm1.value.copy(sh.getMatrix(1)); U.c0.value = sh._cascadeData[0].y; U.c1.value = sh._cascadeData[1].y; }
     if (this.contact) {   // al chiaro di luna (o sotto nuvole fitte) il sole non disegna ombre nette: niente passi nel raggio
       const k = THREE.MathUtils.clamp((sun.intensity - 0.25) / 0.75, 0, 1); this.contact.shadowIntensity.value = 0.5 * k; this.contact.quality.value = k > 0 ? 0.5 : 0;
