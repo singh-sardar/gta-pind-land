@@ -109,4 +109,5 @@ The gurdwara loudspeakers play Japji Sahib at dawn. To use recordings you own or
 - Japji Sahib recitation: [JapjiSahib.ogg](https://commons.wikimedia.org/wiki/File:JapjiSahib.ogg) by Hari Singh, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), unmodified file, filtered live in the game.
 - Animations: Quaternius Universal Animation Library 1 and 2, CC0.
 - The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Details in [LICENSES.txt](assets-src/anims/LICENSES.txt).
+- Vehicle models: Kenney Car Kit and a motorcycle by AliceCassie, CC0. Details in [CREDITS.md](CREDITS.md).
 - Engine: [three.js](https://threejs.org), MIT.

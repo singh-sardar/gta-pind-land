@@ -913,7 +913,7 @@ const musicLevel = () => g.party ? THREE.MathUtils.clamp(9 / Math.max(9, dist(PL
 
 /* ---- Telecamera ---- */
 const look = new THREE.Vector3(), camPos = new THREE.Vector3(), dir = new THREE.Vector3(), want = new THREE.Vector3();
-const camUp = new THREE.Vector3(), ROOF = { bus: 3.1, truck: 3.2, tempu: 2.2, auto: 1.8, tractor: 2.3, ganna: 2.3, grain: 2.3, rikshaw: 1.9, car: 1.5, jeep: 1.95, pickup: 1.75, combine: 3.5 };   // tetto dei mezzi in prestito: la telecamera guarda sopra
+const camUp = new THREE.Vector3(), ROOF = { bus: 3.1, truck: 3.2, tempu: 2.2, auto: 1.8, tractor: 2.3, ganna: 2.3, grain: 2.3, rikshaw: 1.9, car: 1.5, jeep: 1.95, pickup: 1.75, combine: 3.5, sports: 1.45, suv: 1.85, van: 2.1, delivery: 2.8 };   // tetto dei mezzi in prestito: la telecamera guarda sopra
 let talkGap = 0, camDist = 3.4, camLift = 0, snap = true, firstPerson = localStorage.getItem('pind-fp') === '1';
 const behind = () => keys.has('KeyB') || keys.has('Mouse1');   // hold to look back over the shoulder
 /** In prima persona il corpo non si disegna ma continua a proiettare l'ombra. */
@@ -1101,7 +1101,7 @@ async function init() {
   manager.onProgress = (_, n, tot) => { $('load').firstElementChild.style.width = `${n / tot * 100}%`; if (!g.titleShot) $('b-play').textContent = n < tot ? t(['Loading', 'ਲੋਡ ਹੋ ਰਿਹਾ']) + ` ${Math.round(n / tot * 100)}%` : t(['Preparing the pind…', 'ਪਿੰਡ ਤਿਆਰ ਹੋ ਰਿਹਾ…']); };
   const TIPS = [['Doaba is the land between the Beas and the Sutlej.', 'ਦੁਆਬਾ ਬਿਆਸ ਤੇ ਸਤਲੁਜ ਦੇ ਵਿਚਕਾਰਲੀ ਧਰਤੀ ਹੈ।'], ['Winter rain helps the wheat. April storms flatten it.', 'ਸਿਆਲ ਦਾ ਮੀਂਹ ਕਣਕ ਲਈ ਚੰਗਾ, ਵਿਸਾਖ ਦਾ ਝੱਖੜ ਮਾੜਾ।'], ['Music plays only from your phone or a vehicle. The rest is nature.', 'ਗਾਣੇ ਸਿਰਫ਼ ਫ਼ੋਨ ਜਾਂ ਗੱਡੀ ’ਤੇ। ਬਾਕੀ ਸਭ ਕੁਦਰਤ।'], ['Press J to see which places you still have to discover.', 'J ਦੱਬ ਕੇ ਵੇਖੋ ਕਿਹੜੀਆਂ ਥਾਂਵਾਂ ਲੱਭਣੀਆਂ ਬਾਕੀ ਨੇ।'], ['Hold E in your field to work it by hand.', 'ਹੱਥੀਂ ਵਾਹੀ ਲਈ ਆਪਣੇ ਖੇਤ ਵਿੱਚ E ਦੱਬੀ ਰੱਖੋ।']]; let tip = Math.floor(Math.random() * TIPS.length); const showTip = () => { $('tip').textContent = t(TIPS[tip++ % TIPS.length]); }; showTip(); const tips = setInterval(showTip, 4000);
   preloadGround(); audio.prepare();   // the audio graph is built while the main thread waits for downloads
-  const [clips, colliders, anims] = await Promise.all([loadModels(['buildings', 'props', 'trees', 'crops', 'vehicles', 'traffic', 'animals', 'people', 'places', 'dastars', 'anims']), fetch('models/buildings-colliders.json').then(r => r.json()).catch(() => ({})), fetch('models/anims.json').then(r => r.json()).catch(() => ({}))]); lap('models');
+  const [clips, colliders, anims] = await Promise.all([loadModels(['buildings', 'props', 'trees', 'crops', 'vehicles', 'traffic', 'kit', 'animals', 'people', 'places', 'dastars', 'anims']), fetch('models/buildings-colliders.json').then(r => r.json()).catch(() => ({})), fetch('models/anims.json').then(r => r.json()).catch(() => ({}))]); lap('models');
  
   weather = new Weather(scene, audio); weather.onChange = k => { if (playing) ui.toast(t(KINDS[k].name)); g.refreshStats(); };
   ground = await createGround(g.farm, weather.u.rain); lap('ground'); khalaView = createKhala(scene, ground.group.children[0].material, g.khala); hintMarks = new HintMarks(scene); village = createVillage(scene, colliders, camera); lap('village'); lamps = createNightLights(scene); estate = new Estate(scene, g); canopy = createCanopy(); scene.add(ground.group, canopy.mesh);

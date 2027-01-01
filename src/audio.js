@@ -19,6 +19,11 @@ export const ENGINES = {
   jeep: { cyl: 4, stroke: 4, idle: 720, max: 4000, body: 150, knock: 0.45, vol: 0.42, top: 17, gears: 5, ref: 3.5, cull: 100, tyre: 1.3, horn: 'car' },
   pickup: { cyl: 4, stroke: 4, idle: 700, max: 3800, body: 135, knock: 0.6, vol: 0.45, top: 15, gears: 5, ref: 4, cull: 100, tyre: 1.2, horn: 'car' },
   car: { cyl: 4, stroke: 4, idle: 800, max: 6000, body: 200, knock: 0.1, vol: 0.3, top: 20, gears: 5, ref: 3, cull: 80, tyre: 1, horn: 'car' },
+  sports: { cyl: 6, stroke: 4, idle: 900, max: 7500, body: 180, knock: 0.05, vol: 0.4, top: 30, gears: 6, ref: 3.5, cull: 110, tyre: 1.1, horn: 'car' },
+  suv: { cyl: 4, stroke: 4, idle: 720, max: 4200, body: 140, knock: 0.5, vol: 0.42, top: 20, gears: 5, ref: 3.5, cull: 100, tyre: 1.3, horn: 'car' },
+  van: { cyl: 4, stroke: 4, idle: 750, max: 4500, body: 160, knock: 0.3, vol: 0.38, top: 17, gears: 5, ref: 3.5, cull: 100, tyre: 1.2, horn: 'car' },
+  delivery: { cyl: 4, stroke: 4, idle: 650, max: 3200, body: 120, knock: 0.7, vol: 0.5, top: 15, gears: 5, ref: 5, cull: 120, tyre: 1.4, horn: 'air' },
+  superbike: { cyl: 4, stroke: 4, idle: 1400, max: 12000, body: 280, knock: 0, vol: 0.4, top: 33, gears: 6, ref: 3, cull: 100, tyre: 0.6, horn: 'moto' },
   cycle: { cyl: 0, vol: 0, ref: 1.5, cull: 25, tyre: 0.45, top: 6, gears: 1, horn: 'bell' },
   rikshaw: { cyl: 0, vol: 0, ref: 1.5, cull: 25, tyre: 0.55, top: 5, gears: 1, horn: 'bell' },
 };

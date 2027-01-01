@@ -52,10 +52,16 @@ export const HANDLING = {
   jeep: { top: 17, acc: 3.2, brake: 7.5, wb: 2.45, steer: 0.55, cam: 6.5, x4: true, clip: 'drive' },   // x4: fango e campi la frenano meno
   combine: { top: 5, acc: 0.9, brake: 3, wb: 3.2, steer: 0.55, cam: 14, big: true, rear: true, clip: 'drive' },   // rear: sterza con le ruote dietro
   pickup: { top: 15, acc: 2.6, brake: 7, wb: 2.9, steer: 0.52, cam: 7.5, clip: 'drive' },
+  // kit.glb; hi: share of the steering left at top speed (default 0.35, two wheels 0.12), lower on the fast ones so they stay calm
+  sports: { top: 30, acc: 6.5, brake: 10, wb: 2.24, steer: 0.5, hi: 0.2, cam: 6.2, clip: 'drive' },
+  suv: { top: 20, acc: 3.6, brake: 7.5, wb: 2.24, steer: 0.55, cam: 6.8, x4: true, clip: 'drive' },
+  van: { top: 17, acc: 2.8, brake: 7, wb: 2.66, steer: 0.52, cam: 7.2, clip: 'drive' },
+  delivery: { top: 15, acc: 2, brake: 6, wb: 3.08, steer: 0.5, cam: 9, clip: 'drive' },
+  superbike: { top: 33, acc: 8, brake: 12, wb: 1.4, steer: 0.6, hi: 0.07, cam: 4.8, two: true, mount: 'bike', clip: 'ride_bike' },
 };
 const ALIAS = { ganna: 'tractor', grain: 'tractor' };
 export const handling = kind => HANDLING[ALIAS[kind] ?? kind] ?? HANDLING.tempu;
-export const NAMES = { motorcycle: ['motorcycle', 'ਮੋਟਰਸਾਈਕਲ'], scooter: ['scooter', 'ਸਕੂਟਰ'], cycle: ['cycle', 'ਸਾਈਕਲ'], rikshaw: ['rickshaw', 'ਰਿਕਸ਼ਾ'], auto: ['auto', 'ਆਟੋ'], tempu: ['tempo', 'ਟੈਂਪੂ'], tractor: ['tractor', 'ਟਰੈਕਟਰ'], ganna: ['tractor', 'ਟਰੈਕਟਰ'], grain: ['tractor', 'ਟਰੈਕਟਰ'], truck: ['truck', 'ਟਰੱਕ'], bus: ['bus', 'ਬੱਸ'], car: ['car', 'ਕਾਰ'], jeep: ['jeep', 'ਜੀਪ'], pickup: ['pickup', 'ਪਿਕਅੱਪ'], combine: ['combine', 'ਕੰਬਾਈਨ'] };
+export const NAMES = { motorcycle: ['motorcycle', 'ਮੋਟਰਸਾਈਕਲ'], scooter: ['scooter', 'ਸਕੂਟਰ'], cycle: ['cycle', 'ਸਾਈਕਲ'], rikshaw: ['rickshaw', 'ਰਿਕਸ਼ਾ'], auto: ['auto', 'ਆਟੋ'], tempu: ['tempo', 'ਟੈਂਪੂ'], tractor: ['tractor', 'ਟਰੈਕਟਰ'], ganna: ['tractor', 'ਟਰੈਕਟਰ'], grain: ['tractor', 'ਟਰੈਕਟਰ'], truck: ['truck', 'ਟਰੱਕ'], bus: ['bus', 'ਬੱਸ'], car: ['car', 'ਕਾਰ'], jeep: ['jeep', 'ਜੀਪ'], pickup: ['pickup', 'ਪਿਕਅੱਪ'], combine: ['combine', 'ਕੰਬਾਈਨ'], sports: ['sports car', 'ਸਪੋਰਟਸ ਕਾਰ'], suv: ['SUV', 'ਐੱਸਯੂਵੀ'], van: ['van', 'ਵੈਨ'], delivery: ['delivery van', 'ਡਿਲਿਵਰੀ ਵੈਨ'], superbike: ['sports bike', 'ਸਪੋਰਟਸ ਬਾਈਕ'] };
 /* Padroni dei mezzi parcheggiati (stanno in casa lì vicino) e come si chiamano gli autisti del traffico. */
 const CALL = { kisaan: ['Chacha ji', 'ਚਾਚਾ ਜੀ', 'Chacha ji'], bapu: ['Bapu ji', 'ਬਾਪੂ ਜੀ', 'Bapu ji'], yaar: ['Veere', 'ਵੀਰੇ', 'Veere'], munda: ['Veere', 'ਵੀਰੇ', 'Veere'], taya: ['Taya ji', 'ਤਾਇਆ ਜੀ', 'Taya ji'], bhaji: ['Bhaji', 'ਭਾਜੀ', 'Bhaji'] };
 const MODEL = { kisaan: 'kisaan', taya: 'bapu', yaar: 'munda', bhaji: 'munda', bapu: 'bapu' };   // modelli già usati dagli autisti del traffico
@@ -90,7 +96,7 @@ export class Ride {
     const H = this.H, gas = this.driven ? input.y : 0, max = H.top * (H.x4 ? Math.sqrt(ground.drag) : ground.drag); this.gas = gas; this.braking = this.driven && !!input.brake; this.hit = null;
     if (gas) { const goal = gas > 0 ? max : -2.2, k = Math.sign(goal) !== Math.sign(this.speed) && Math.abs(this.speed) > 0.3 ? H.brake : H.acc * (1 - 0.6 * Math.abs(this.speed) / H.top); this.speed += THREE.MathUtils.clamp(goal * Math.abs(gas) - this.speed, -k * dt, k * dt); }
     if (!gas || input.brake) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), (input.brake ? H.brake : this.driven ? 1.4 : 6) * dt);
-    const v = Math.abs(this.speed), lim = THREE.MathUtils.lerp(H.steer, H.steer * (H.two ? 0.12 : 0.35), Math.min(1, v / H.top));
+    const v = Math.abs(this.speed), lim = THREE.MathUtils.lerp(H.steer, H.steer * (H.hi ?? (H.two ? 0.12 : 0.35)), Math.min(1, v / H.top));
     this.steer = THREE.MathUtils.damp(this.steer, (this.driven ? input.x : 0) * lim, H.big ? 2.5 : 5, dt);
     const yaw = this.speed * Math.tan(this.steer) / H.wb * (0.3 + 0.7 * (H.x4 ? Math.sqrt(ground.grip) : ground.grip)); this.lean = THREE.MathUtils.damp(this.lean, H.two ? leanFor(this.speed, yaw) : 0, 5, dt);
     if (v > 0.01) {
@@ -114,7 +120,7 @@ export class Lend {
   /** g: stato del gioco (save, ui, trust, persist, player); traffic: TrafficView. */
   constructor(g, traffic, audio) {
     this.g = g; this.traffic = traffic; this.audio = audio; this.deal = null; this.waving = null;
-    this.rides = parked.filter(([k]) => traffic.can(k)).map(([kind, x, z, a, who], i) => { const r = new Ride(kind, traffic.make(kind, false), audio); r.place(x, z, a); const [name, c] = who ?? OWNERS[i % OWNERS.length]; r.owner = { name, x, z, call: CALL[c], actor: this.person(c, r) }; return r; });
+    this.rides = parked.filter(([k]) => traffic.can(k)).map(([kind, x, z, a, who], i) => { const r = new Ride(kind, traffic.make(kind, false), audio); r.place(x, z, a); const [name, c, say] = who ?? OWNERS[i % OWNERS.length]; r.owner = { name, x, z, call: CALL[c], say, actor: this.person(c, r) }; return r; });
     const s = g.save.lend, r = this.rides[s?.i];
     if (r && r.kind === s.kind) { r.place(s.x, s.z, s.a); this.deal = { ride: r, owner: r.owner, actor: null, body: null, view: null, asked: !!s.asked, len: LOANS[s.len] ? s.len : 'today', due: s.due, dist: s.dist ?? 0, secs: s.secs ?? 0 }; }   // un mezzo parcheggiato resta in prestito anche dopo aver chiuso il gioco
     else if (s) { g.save.lend = null; this.note = s; }   // uno del traffico torna al padrone, con una nota
@@ -164,7 +170,7 @@ export class Lend {
     const g = this.g, ui = g.ui, kind = ride?.kind ?? v.kind, veh = NAMES[kind], who = v ? v.view.who : null, call = v ? CALL[who] ?? CALL.yaar : ride.owner.call, owner = ride ? ride.owner.name : [call[0], call[1]];
     const duty = v && handling(kind).big;   // bus e camion con l'autista in servizio: si può solo chiedere
     const choices = [[[`Ask to borrow the ${veh[0]}`, `${veh[1]} ਮੰਗੋ`], 'ask'], ...(duty ? [] : [[['Take it without asking', 'ਬਿਨਾਂ ਪੁੱਛੇ ਲੈ ਜਾਓ'], 'take']]), [['Never mind', 'ਰਹਿਣ ਦਿਓ'], 'no']];
-    const pick = await ui.say([v ? line(owner, 'Haan ji, ki gall ae?', 'Yes, what is it?', 'ਹਾਂ ਜੀ, ਕੀ ਗੱਲ ਏ?', choices) : line(YOU, `Eh ${owner[0]} da ${veh[0]} ae.`, `This is ${owner[0]}’s ${veh[0]}.`, `ਇਹ ${owner[1]} ਦਾ ${veh[1]} ਏ।`, choices)]);
+    const pick = await ui.say([...(ride?.owner.say ? [line(owner, ...ride.owner.say)] : []), v ? line(owner, 'Haan ji, ki gall ae?', 'Yes, what is it?', 'ਹਾਂ ਜੀ, ਕੀ ਗੱਲ ਏ?', choices) : line(YOU, `Eh ${owner[0]} da ${veh[0]} ae.`, `This is ${owner[0]}’s ${veh[0]}.`, `ਇਹ ${owner[1]} ਦਾ ${veh[1]} ਏ।`, choices)]);
     const release = () => { if (v) this.traffic.stop(v, false); };
     if (pick === 'ask') {
       const roll = Math.random(), a = answer(g.save.trust, roll, handling(kind).big);
