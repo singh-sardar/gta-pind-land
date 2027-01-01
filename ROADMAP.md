@@ -6,11 +6,11 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Gurdwara Sahib and Nihangs: sarovar, bigger langar, joda ghar, horses, chhauni, Hola Mohalla, sewa missions; gatka lessons that change with your level
 - [ ] New game screenshots in the README
 
 ## To do
 
+- [ ] Ride and lead the horses at the chhauni
 - [ ] Load faster still: pre-transcode textures at build time (about 14 s of CPU), fewer distinct materials to cut the 10–12 s shader build
 - [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
 - [ ] Bodies have weight and volume, not a skeleton under empty skin
@@ -43,8 +43,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Playable kabaddi
 
 ### Gurdwara Sahib, Nihangs and gatka
-- [ ] More Nihang life: horses, a proper chhauni building, dialogue with each Singh and daily routines
-- [ ] Hola Mohalla style gathering: gatka displays, horse riding, langar and sewa
 
 ### Day and night, the rhythm of the pind
 - [ ] The pind lives by the clock: milking and tea at dawn, school and fields by day, sath in the afternoon, cattle coming home, rehras and dinner in the evening, manjas on the roof in summer
@@ -106,7 +104,6 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 - [ ] Some NPCs give you extra missions
 - [ ] Earn money with many different activities
 - [ ] Jaggo mission with men, women and children singing and dancing, walking naturally, music, and boliyan you can sing: a lively crowd, not a still scene
-- [ ] Gatka progress: keep learning new moves and new shastar; more realistic clashes and impact during learning
 
 ### Polish
 - [ ] Bhangra and gidha with more steps
@@ -116,6 +113,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Nihangs: 8-level gatka ladder (each visit teaches the next level, repeats vary), chhauni with walls, nishan sahib and a stable with horses, named Singhs with daily routines, Hola Mohalla in Vaisakh
 - [x] Gurdwara Sahib: sarovar with parikrama, joda ghar with taps, bigger langar kitchen; shoes off, wash and head covered before entering; joda ghar and cooking sewa, never paid
 - [x] Controls: Backspace cancels, B looks behind, K/L music, Space climbs and vaults (and drifts in vehicles), marker for your last vehicle, Y torch at night, the arm presses the motor switch
 - [x] New vehicles: village car, 4x4 jeep, pickup and combine harvester (Jeeta's, at the dera; cuts a bought plot in 1 h); all in traffic with drivers you can wave down, parked with owners, each with its own engine
