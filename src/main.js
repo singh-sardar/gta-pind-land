@@ -572,7 +572,8 @@ function riding(dt) {
 function borrowRide(r) { lent = r; mode = 'borrow'; r.driven = true; r.soft = ground.softAt; board(r.H.mount && `mount_${r.H.mount}`, () => player.play(clip(r.H.clip, 'drive'), 0)); lookIdle = 9; ui.toast(t(['W/S drive, A/D steer, Space brake, H horn, E get off', 'W/S ਚਲਾਓ, A/D ਮੋੜੋ, ਸਪੇਸ ਬ੍ਰੇਕ, H ਹਾਰਨ, E ਉੱਤਰੋ'])); }
 function borrowing(dt) {
   const r = lent, H = r.H, busy = boarding || ui.talking || quests.busy; const inR = busy ? { x: 0, y: 0, brake: true } : { x: axis('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'), y: axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), brake: keys.has('Space') }, slides = !H.two && !H.pedal && !H.big;
-  if (slides && drifting(r, inR)) inR.brake = !(inR.hand = true);   // the handbrake slides the rear instead of stopping r.update(dt, inR, soilAt(r.pos)); if (slides) drift(r, dt, inR);
+  if (slides && drifting(r, inR)) inR.brake = !(inR.hand = true);   // the handbrake slides the rear instead of stopping
+  r.update(dt, inR, soilAt(r.pos)); if (slides) drift(r, dt, inR);
   if (r.hit) crash(r.hit, H.big ? 8000 : H.two ? 160 : 1200);
   r.seat.getWorldPosition(seatPos); seatRider(player, r.seat, r.obj, SEAT_DROP); if (boarding) r.speed = 0; else if (H.pedal) player.speed(Math.max(0.2, Math.abs(r.speed) / 3.5));
   if (!busy) { if (pressed.has('KeyE')) { if (Math.abs(r.speed) > 1) ui.toast(t(['Stop first.', 'ਪਹਿਲਾਂ ਰੁਕੋ।'])); else { const o = r.obj.worldToLocal(seatPos.clone()); return board(H.mount && `dismount_${H.mount}`, () => { stepOff(r, H.two ? 0.5 : r.T.hw + 0.5, o.z + 0.06); lent = null; g.lend.parked(r); }); } } if (pressed.has('KeyH')) audio.horn(r.kind, r.pos); if (pressed.has('KeyN') && !H.pedal) stereo(); }

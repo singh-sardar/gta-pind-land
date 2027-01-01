@@ -32,6 +32,9 @@ What changed in each release of Gta Pind Land. Newest first.
 - Before the darbar you leave your shoes at the joda ghar by the entrance, wash your hands and feet at the tap and cover your head (the dastar already does; a woman draws her chunni over it, and there are rumals in the basket). A sevadar politely reminds you of what is missing. Your jutti wait on the rack where you can see them, and you collect them on the way out.
 - More sewa at the gurdwara, never paid, only trust and a kind word: hand the sangat's shoes back at the joda ghar, roll and cook rotis at the tawa and stir the dal in the deg of the bigger langar kitchen, besides serving the pangat and washing the dishes.
 
+### Fixed
+- Borrowed vehicles move again when driven.
+
 ## 0.8.0 · 2027-01-01
 
 ### New
