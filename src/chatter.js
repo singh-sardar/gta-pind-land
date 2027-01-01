@@ -15,6 +15,7 @@ const WHEN = {
   rich: c => c.money >= 100000, poor: c => c.money < 1000, trusted: c => c.trust >= 25, stranger: c => c.trust < 5, land: c => c.fields > 0, job: c => !!c.job,
   sewa: c => !!c.sewa, wed: c => !!c.wed, gatka: c => !!c.gatka, girl: c => !!c.girl, boy: c => c.girl === false, sath: c => c.place === 'sath',
   crowd: (c, w) => !KNOWN.includes(w.type),
+  backed: c => (c.sp?.backers?.length ?? 0) >= 3 && !c.sp?.won, sarpanch: c => !!c.sp?.won, lost: c => (c.sp?.lost ?? 0) > 0 && !c.sp?.won,
 };
 
 const ALL = [];
@@ -306,6 +307,16 @@ scene('n', 'gatka', ['Ustad ji dasde si, tu roz {aaunda|aaundi} ain.', 'Ustad ji
   ['Har vaar kujh nawa sikhaunde ne.', 'Every time they teach something new.', 'ਹਰ ਵਾਰ ਕੁਝ ਨਵਾਂ ਸਿਖਾਉਂਦੇ ਨੇ।'], ['Ehi gatka ae. Sau vaar ikko vaar, te har vaar nawa.', 'That is gatka. The same strike a hundred times, and new every time.', 'ਇਹੀ ਗਤਕਾ ਏ। ਸੌ ਵਾਰ ਇੱਕੋ ਵਾਰ, ਤੇ ਹਰ ਵਾਰ ਨਵਾਂ।']);
 scene('n', 'night', ['Rehras ho gayi, hun Sohila te neend.', 'Rehras is done; now Sohila and sleep.', 'ਰਹਿਰਾਸ ਹੋ ਗਈ, ਹੁਣ ਸੋਹਿਲਾ ਤੇ ਨੀਂਦ।'],
   ['Changa ji, rabb rakha.', 'Good, ji. God keep you.', 'ਚੰਗਾ ਜੀ, ਰੱਬ ਰਾਖਾ।'], ['Chardi kala ch reh.', 'Stay in chardi kala.', 'ਚੜ੍ਹਦੀ ਕਲਾ ’ਚ ਰਹਿ।']);
+
+/* ---- La saga: la reputazione apre battute nuove ---- */
+scene('ef', 'backed', ['Sath ch kehnde ne, agli chona ch tera naa aauna chahida.', 'At the sath they say your name should be in the next election.', 'ਸੱਥ ’ਚ ਕਹਿੰਦੇ ਨੇ, ਅਗਲੀਆਂ ਚੋਣਾਂ ’ਚ ਤੇਰਾ ਨਾਂ ਆਉਣਾ ਚਾਹੀਦਾ।'],
+  ['Main taan kisaan haan ji.', 'I’m just a farmer, ji.', 'ਮੈਂ ਤਾਂ ਕਿਸਾਨ ਹਾਂ ਜੀ।'], ['Tera Bapu vi kisaan si. Sarpanch vi.', 'Your Bapu was a farmer too. And sarpanch.', 'ਤੇਰਾ ਬਾਪੂ ਵੀ ਕਿਸਾਨ ਸੀ। ਸਰਪੰਚ ਵੀ।']);
+scene('bgyf', 'sarpanch', ['Sat Sri Akal, sarpanch sahib! Saadi gali vi yaad rakhna.', 'Sat Sri Akal, sarpanch sahib! Remember our gali too.', 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ, ਸਰਪੰਚ ਸਾਹਿਬ! ਸਾਡੀ ਗਲੀ ਵੀ ਯਾਦ ਰੱਖਣਾ।'],
+  ['Baithak ch aayo, gall likh lavange.', 'Come to the sitting, we’ll write it down.', 'ਬੈਠਕ ’ਚ ਆਇਓ, ਗੱਲ ਲਿਖ ਲਵਾਂਗੇ।'], ['Sarpanch likhda vi ae! Eh taan navi gall ae.', 'A sarpanch who writes things down! That’s new.', 'ਸਰਪੰਚ ਲਿਖਦਾ ਵੀ ਏ! ਇਹ ਤਾਂ ਨਵੀਂ ਗੱਲ ਏ।']);
+scene('ebs', 'sarpanch', ['Kursi te baith ke vi pair mitti ch ne. Changa lagda.', 'Even on the chair your feet are in the soil. That is good to see.', 'ਕੁਰਸੀ ’ਤੇ ਬੈਠ ਕੇ ਵੀ ਪੈਰ ਮਿੱਟੀ ’ਚ ਨੇ। ਚੰਗਾ ਲੱਗਦਾ।'],
+  ['Bapu ji di sikhya ae.', 'That’s Bapu ji’s teaching.', 'ਬਾਪੂ ਜੀ ਦੀ ਸਿੱਖਿਆ ਏ।'], ['Sikhya vi, te Bebe diyan rotiyan vi.', 'The teaching, and Bebe’s rotis too.', 'ਸਿੱਖਿਆ ਵੀ, ਤੇ ਬੇਬੇ ਦੀਆਂ ਰੋਟੀਆਂ ਵੀ।']);
+scene('efb', 'lost', ['Haar gaya taan ki hoya. Pind tainu bhulleya nahi.', 'So you lost, what of it. The pind hasn’t forgotten you.', 'ਹਾਰ ਗਿਆ ਤਾਂ ਕੀ ਹੋਇਆ। ਪਿੰਡ ਤੈਨੂੰ ਭੁੱਲਿਆ ਨਹੀਂ।'],
+  ['Kamm karda rahanga ji.', 'I’ll keep working, ji.', 'ਕੰਮ ਕਰਦਾ ਰਹਾਂਗਾ ਜੀ।'], ['Ehi taan gall ae. Agli vaari vote tera.', 'That’s the thing. Next time my vote is yours.', 'ਇਹੀ ਤਾਂ ਗੱਲ ਏ। ਅਗਲੀ ਵਾਰੀ ਵੋਟ ਤੇਰੀ।']);
 
 export const SCENES = ALL;
 

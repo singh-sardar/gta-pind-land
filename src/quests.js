@@ -1,4 +1,4 @@
-import { story } from './story.js';
+import { story, saga } from './story.js';
 import { FIELD, MSP } from './farm.js';
 import { PLACES } from './layout.js';
 import { audio } from './audio.js';
@@ -8,11 +8,15 @@ import { t, who } from './i18n.js';
 const mid = { x: FIELD.x + FIELD.w / 2, z: FIELD.z + FIELD.h / 2 };
 const CORNER = { x: FIELD.x + 4, z: FIELD.z + FIELD.h - 4 };
 const NEED = 0.85, CORNER_CELLS = 45, OUTAGE = 25;
-export const NAMES = { me: ['You', 'ਤੂੰ'], bebe: ['Bebe', 'ਬੇਬੇ'], bapu: ['Bapu ji', 'ਬਾਪੂ ਜੀ'], yaar: ['Jeeta', 'ਜੀਤਾ'], arhtiya: ['Lala ji', 'ਲਾਲਾ ਜੀ'], rani: ['Rani', 'ਰਾਣੀ'], taya: ['Taya Kartar', 'ਤਾਇਆ ਕਰਤਾਰ'], chacha: ['Chacha Nihala', 'ਚਾਚਾ ਨਿਹਾਲਾ'], ustad: ['Nihang ustad', 'ਨਿਹੰਗ ਉਸਤਾਦ'], bibi: ['Bibi Gurdev Kaur', 'ਬੀਬੀ ਗੁਰਦੇਵ ਕੌਰ'] };
+export const NAMES = { me: ['You', 'ਤੂੰ'], bebe: ['Bebe', 'ਬੇਬੇ'], bapu: ['Bapu ji', 'ਬਾਪੂ ਜੀ'], yaar: ['Jeeta', 'ਜੀਤਾ'], arhtiya: ['Lala ji', 'ਲਾਲਾ ਜੀ'], rani: ['Rani', 'ਰਾਣੀ'], taya: ['Taya Kartar', 'ਤਾਇਆ ਕਰਤਾਰ'], chacha: ['Chacha Nihala', 'ਚਾਚਾ ਨਿਹਾਲਾ'], ustad: ['Nihang ustad', 'ਨਿਹੰਗ ਉਸਤਾਦ'], bibi: ['Bibi Gurdev Kaur', 'ਬੀਬੀ ਗੁਰਦੇਵ ਕੌਰ'],
+  jinda: ['Sardar Joginder Singh (Jinda)', 'ਸਰਦਾਰ ਜੋਗਿੰਦਰ ਸਿੰਘ (ਜਿੰਦਾ)'], balwant: ['Sarpanch Balwant Singh', 'ਸਰਪੰਚ ਬਲਵੰਤ ਸਿੰਘ'], masterji: ['Masterji', 'ਮਾਸਟਰ ਜੀ'], jagtar: ['Jagtar', 'ਜਗਤਾਰ'], gurmeet: ['Gurmeet', 'ਗੁਰਮੀਤ'] };
 
 /** Battuta: chi, punjabi traslitterato, inglese, gurmukhi, scelte facoltative. */
 export const line = (who, roman, en, gur, choices) => ({ who: NAMES[who], roman, en: girl && who !== 'me' ? toHer(en) : en, gur, choices });
 const girl = who === 'f', toHer = s => s.replace(/\bmy boy\b/g, 'my girl').replace(/\bson\b/g, 'dear').replace(/\bbrother\b/g, 'sister').replace(/\bhandsome\b/g, 'lovely').replace(/\bproper sardar\b/g, 'proper sardarni').replace(/\bmy lion\b/g, 'my lioness');
+/** Battuta di chi non ha un nome in NAMES (saga.js): who = [en, pa], l = [traslitterato, inglese, gurmukhi]. */
+export const voice = (name, [roman, en, gur], choices) => ({ who: name, roman, en: girl ? toHer(en) : en, gur, choices });
+
 const C1 = ['Getting up', 'ਪਿੰਡ ਦੀ ਸਵੇਰ'], C2 = ['Sowing', 'ਬਿਜਾਈ'], C3 = ['The motor', 'ਮੋਟਰ'], C4 = ['The missing buffalo', 'ਮੱਝ ਗਵਾਚ ਗਈ'], C5 = ['Vaisakhi', 'ਵਿਸਾਖੀ'], C6 = ['Pind', 'ਪਿੰਡ'], C7 = ['Jeeta’s wedding', 'ਜੀਤੇ ਦਾ ਵਿਆਹ'], C8 = ['Kaddu time', 'ਕੱਦੂ ਟਾਈਮ'], K = ['A farming year', 'ਖੇਤੀ ਦਾ ਸਾਲ'];
 
 /** Trolley e mandi: uguali per la prima Vaisakhi e per ogni anno di kheti. */
@@ -134,7 +138,7 @@ export const steps = [
 ];
 
 /** Mauj karo apre ogni anno nuovo; l'anno di kheti finisce alla mandi e torna lì. */
-const MAUJ_AT = steps.findIndex(s => s.ch === C6), KHETI_AT = steps.findIndex(s => s.ch === K);
+const MAUJ_AT = steps.findIndex(s => s.ch === C6), MAUJ = steps[MAUJ_AT], KHETI_AT = steps.findIndex(s => s.ch === K);
 
 /** Chiacchiere quando la missione non richiede quella persona. */
 export const CHATTER = {
@@ -152,16 +156,25 @@ if (girl) for (const s of steps) if (s.on === 'dastar') Object.assign(s, { title
 
 export class Quests {
   constructor(g, start = 0) { this.g = g; this.i = Math.min(Math.max(0, start | 0), steps.length - 1); this.busy = false; }
-  get step() { return steps[this.i]; }
-  show() { const s = this.step; ui.quest(t(s.ch), t(s.title), t(s.text)); ui.progress(s.progress ? s.progress(this.g) : null); }
+  /** The saga (story.js) takes the quest box while the main line is at "Mauj karo". */
+  get inSaga() { return steps[this.i] === MAUJ && !!this.g.save.story && saga[this.g.save.saga | 0] != null; }
+  get main() { return steps[this.i]; }
+  get step() { return this.inSaga ? saga[this.g.save.saga | 0] : steps[this.i]; }
+  /** True if the current step (or "Mauj karo" under the saga) waits for this event. */
+  wants(ev) { return this.step.on === ev || (this.inSaga && MAUJ.on === ev); }
+  show() { const s = this.step, hint = this.inSaga && s.on !== 'sleep' ? ' ' + t(['(Sleeping on the manji by day starts a new sowing season.)', '(ਦਿਨੇ ਮੰਜੀ ’ਤੇ ਸੌਣ ਨਾਲ ਨਵੀਂ ਬਿਜਾਈ ਸ਼ੁਰੂ ਹੁੰਦੀ।)']) : ''; ui.quest(t(s.ch), t(s.title), t(s.text) + hint); ui.progress(s.progress ? s.progress(this.g) : null); }
   begin() { this.step.enter?.(this.g); this.show(); }
-  async finish() {
-    if (this.busy) return; this.busy = true;
-    try { await this.step.done?.(this.g); } finally { this.busy = false; }
-    this.i = this.g.jump ?? this.i + 1; this.g.jump = undefined; while ((this.g.save.wed && steps[this.i].ch === C7) || (this.g.save.story && story.includes(steps[this.i]))) this.i++;
-    audio.ui('good'); this.begin(); this.g.persist();
+  async finish(main = false) {
+    if (this.busy) return; this.busy = true; const g = this.g, inSaga = this.inSaga && !main, s = inSaga ? this.step : steps[this.i];
+    try { await s.done?.(g); if (inSaga && s.year) await MAUJ.done(g); } finally { this.busy = false; }
+    if (inSaga) {
+      const sp = g.save.sp ??= {}, n = g.save.saga | 0; if (!s.loop) sp.high = Math.max(sp.high ?? 0, n + 1);
+      g.save.saga = g.sjump ?? n + 1; g.sjump = undefined; if (g.jump != null) { this.i = g.jump; g.jump = undefined; }
+    } else { this.i = g.jump ?? this.i + 1; g.jump = undefined; }
+    while ((g.save.wed && steps[this.i].ch === C7) || (g.save.story && story.includes(steps[this.i]))) this.i++;
+    audio.ui('good'); this.begin(); g.persist();
   }
   /** Ritorna true se l'evento serviva alla missione. */
-  emit(ev) { if (this.busy || this.step.on !== ev) return false; this.finish(); return true; }
+  emit(ev) { if (this.busy) return false; if (this.step.on === ev) { this.finish(); return true; } if (this.inSaga && MAUJ.on === ev) { this.finish(true); return true; } return false; }
   update() { if (this.busy) return; const s = this.step; if (s.progress && !this.g.side()) ui.progress(s.progress(this.g)); if (s.tick?.(this.g)) this.finish(); }
 }

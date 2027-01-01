@@ -1,11 +1,12 @@
 import { t } from './i18n.js';
 import { LEVELS } from './beats.js';
+import { ACTS } from './saga.js';
 
-/*  Progressi. Pesi su 100: missioni e storia fanno metà del gioco, i luoghi un quinto, terre e casa un quinto, il resto fiducia, gatka e sewa. */
-const WEIGHT = { missions: 30, story: 20, places: 20, land: 10, house: 10, trust: 5, gatka: 3, sewa: 2 };
+/*  Progressi. Pesi su 100: missioni e storia (il primo capitolo più i sette atti della saga, 2 ciascuno) fanno metà del gioco, i luoghi un quinto, terre e casa un quinto, il resto fiducia, gatka e sewa. */
+const WEIGHT = { missions: 30, story: 6, act: 2, places: 20, land: 10, house: 10, trust: 5, gatka: 3, sewa: 2 };
 
-/** `data` = { steps, story, spots, plots, upgrades }, gli elenchi del gioco. Ritorna { rows: [{ id, name, done, total }], percent }. */
-export function progress(save, { steps, story, spots, plots, upgrades }) {
+/** `data` = { steps, story, saga, spots, plots, upgrades }, gli elenchi del gioco. Ritorna { rows: [{ id, name, done, total }], percent }. */
+export function progress(save, { steps, story, saga = [], spots, plots, upgrades }) {
   const s = save ?? {}, first = steps.indexOf(story[0]), last = first + story.length, found = Array.isArray(s.found) ? s.found : [], land = s.land ?? {};
   // finito l'anno `step` torna indietro: restano `story` (tutto fatto) e `wed` (fatto fino alle nozze). L'ultimo passo è il gioco libero e non conta.
   const at = s.story ? last : Math.max(+s.step || 0, s.wed ? first : 0);
@@ -18,6 +19,8 @@ export function progress(save, { steps, story, spots, plots, upgrades }) {
     ['trust', ['Trust of the pind', 'ਪਿੰਡ ਦਾ ਭਰੋਸਾ'], s.trust, 100],
     ['gatka', ['Gatka levels', 'ਗਤਕੇ ਦੇ ਪੱਧਰ'], s.gatka, LEVELS.length],
     ['sewa', ['Sewa in the langar', 'ਲੰਗਰ ਦੀ ਸੇਵਾ'], s.sewa ? 1 : 0, 1],
+    // the saga: an act is done step by step; `high` = furthest saga step finished (loops and the losing path don't count)
+    ...ACTS.map((name, k) => { const mine = saga.map((x, i) => [x, i]).filter(([x]) => x.act === k && !x.loop); return ['act', name, mine.filter(([, i]) => i < (+s.sp?.high || 0)).length, mine.length]; }).filter(r => r[3]),
   ].map(([id, name, done, total]) => ({ id, name, done: Math.min(total, Math.max(0, +done || 0)), total }));
   const sum = rows.reduce((n, r) => n + WEIGHT[r.id] * r.done / r.total, 0);
   return { rows, percent: rows.every(r => r.done === r.total) ? 100 : Math.min(99, Math.floor(sum + 1e-9)) };   // 100 solo quando è davvero tutto fatto

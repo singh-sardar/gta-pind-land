@@ -32,7 +32,7 @@ test('chiacchiere: tutti rispondono a ogni ora, uomo o donna, e ogni scelta ha u
 });
 test('chiacchiere: ogni scena è raggiungibile', () => {
   const base = { hour: 12, season: 2, weather: 'clear', money: 2e5, trust: 50, fields: 3, job: {}, sewa: 1, wed: 1, gatka: 1, girl: true, place: 'sath' }, hit = new Set();
-  for (const type of TYPES) for (const hour of [2, 6, 12]) for (const season of [0, 1, 2]) for (const weather of ['clear', 'dhund', 'storm', 'breeze']) for (const x of [{}, { girl: false, trust: 0, money: 0 }]) pool({ type }, { ...base, hour, season, weather, ...x }).forEach(i => hit.add(i));
+  for (const type of TYPES) for (const hour of [2, 6, 12]) for (const season of [0, 1, 2]) for (const weather of ['clear', 'dhund', 'storm', 'breeze']) for (const x of [{}, { girl: false, trust: 0, money: 0 }, { sp: { backers: [1, 2, 3] } }, { sp: { won: 1 } }, { sp: { lost: 1 } }]) pool({ type }, { ...base, hour, season, weather, ...x }).forEach(i => hit.add(i));
   assert.deepEqual(SCENES.filter((_, i) => !hit.has(i)).map(s => s.lines[0][1]), []);
 });
 test('chiacchiere: nome e carattere restano gli stessi e i nomi non si ripetono', () => {

@@ -42,7 +42,7 @@ import { Farm, FIELD, Khala, cropHealth, Wear, trample, soil, WET } from './farm
 import { createKhala } from './khala.js';
 import { toWorld, PLACES, POND, fieldAt, plots, props, spots, trees, animals, CROPS, canopySlot } from './layout.js';
 import { Quests, CHATTER, NAMES, steps } from './quests.js';
-import { story } from './story.js';
+import { story, saga } from './story.js';
 import { chat, persona } from './chatter.js';
 import { progress, drawProgress } from './progress.js';
 import { t, who, setLang, applyStatic } from './i18n.js';
@@ -259,7 +259,7 @@ let lent = null;                                                   // mezzo in p
 const onBike = () => mode === 'ride', vehicle = () => onBike() ? g.bike : lent ?? g.tractor;
 /** Chiacchiera con chiunque: la memoria delle scene sentite sta nel salvataggio. */
 async function chatter(p) {
-  await ui.chat(chat(p, { hour: save.clock, day: save.day, season: save.season, weather: weather.kind, trust: save.trust, money: save.money, girl: who === 'f', job: save.job, sewa: save.sewa, wed: save.wed, gatka: save.gatka, fields: Object.keys(save.land ?? {}).length, place: dist(PLACES.sath) < 12 ? 'sath' : '' }, save.chat ??= {})); g.persist();
+  await ui.chat(chat(p, { hour: save.clock, day: save.day, season: save.season, weather: weather.kind, trust: save.trust, money: save.money, girl: who === 'f', job: save.job, sewa: save.sewa, wed: save.wed, gatka: save.gatka, sp: save.sp, fields: Object.keys(save.land ?? {}).length, place: dist(PLACES.sath) < 12 ? 'sath' : '' }, save.chat ??= {})); g.persist();
 }
 const folk = () => [...crowd.list, ...(g.langar ? [...g.langar.eaters, g.langar.cook, g.langar.door] : []), ...(g.gatka?.list ?? [])];
 const someone = () => { const l = folk(), n = nearest(l, n => n.pos); n.who ??= persona(l.indexOf(n), n.kind ?? 'sevadar'); return n; };
@@ -272,7 +272,7 @@ function startJob(j) { save.job = j; audio.ui('good'); ui.toast(t(['Destination 
 function handOver() {
   const j = save.job, d = deliver(j); g.hold(1.1, clip('namaste', 'idle'), 0.3); save.money += d.money; audio.ui('good');
   ui.toast(`+₹${d.money} · ` + t(!d.over ? ['Next door!', 'ਅਗਲਾ ਘਰ!'] : d.inTime ? ['On time, with a tip. Well done.', 'ਵੇਲੇ ਸਿਰ, ਨਾਲ ਬਖ਼ਸ਼ੀਸ਼। ਸ਼ਾਬਾਸ਼।'] : ['A bit late, but delivered.', 'ਥੋੜ੍ਹਾ ਲੇਟ, ਪਰ ਪਹੁੰਚ ਗਿਆ।']));
-  if (d.over) { save.job = null; nav = path = null; quests.show(); } else { nav = { mission: true }; navT = 0; } g.refreshStats(); g.persist();
+  if (d.over) { save.jobsDone = (save.jobsDone | 0) + 1; save.job = null; nav = path = null; quests.show(); } else { nav = { mission: true }; navT = 0; } g.refreshStats(); g.persist();
 }
 const CANS = { x: 66.7, z: 43.2 };
 let jobT = 0;
@@ -294,7 +294,7 @@ const interactions = [
   { at: () => CLOTH_SHOP(), r: 1.6, label: ['Clothes shop: winter wear', 'ਕੱਪੜਿਆਂ ਦੀ ਹੱਟੀ: ਸਿਆਲ ਦੇ ਕੱਪੜੇ'], when: () => save.clock > 7 && save.clock < 20, act: clothShop },
   { at: () => g.spots.starter, r: 1.7, press: 1.2, label: () => g.pump ? t(['Switch the motor off', 'ਮੋਟਰ ਬੰਦ ਕਰੋ']) : t(['Start the motor', 'ਮੋਟਰ ਚਲਾਓ']), act() { audio.click(); if (quests.emit('starter')) return; if (g.outage > 0) return ui.toast(t(['Batti nahi haigi. No power.', 'ਬੱਤੀ ਨਹੀਂ ਹੈਗੀ।'])); if (quests.step.filling) return ui.toast(t(['Wait, the field isn’t full yet.', 'ਰੁਕ, ਖੇਤ ਹਾਲੇ ਭਰਿਆ ਨਹੀਂ।'])); g.setPump(!g.pump); } },
   { at: () => g.spots.tank, r: 2.6, label: ['Bathe at the motor', 'ਮੋਟਰ ’ਤੇ ਨਹਾਓ'], act: bathe },
-  { at: () => g.spots.bed, r: 1.8, label: ['Sleep on the manji', 'ਮੰਜੀ ’ਤੇ ਸੌਂਵੋ'], when: () => quests.step.on === 'sleep' && !night(), act: () => quests.emit('sleep') },
+  { at: () => g.spots.bed, r: 1.8, label: ['Sleep on the manji', 'ਮੰਜੀ ’ਤੇ ਸੌਂਵੋ'], when: () => quests.wants('sleep') && !night(), act: () => quests.emit('sleep') },
   { at: () => g.spots.bed, r: 1.8, label: ['Sleep until dawn', 'ਸਵੇਰ ਤੱਕ ਸੌਂਵੋ'], when: night, act: () => ui.fade(t(['The crickets sing you to sleep.', 'ਬੀਂਡਿਆਂ ਦੀ ਲੋਰੀ ’ਚ ਨੀਂਦ ਆ ਗਈ।']), () => { if (save.clock > 12) save.day++; save.clock = 5.6; g.refreshStats(); g.persist(); }, 2400) },
   { at: () => g.spots.gurdwara, r: 3, label: ['Matha tek (pay respects)', 'ਮੱਥਾ ਟੇਕੋ'], act: async () => { if (!quests.emit('gurdwara')) await ui.fade(t(['You bow before the palki and sit a while with the sangat.', 'ਪਾਲਕੀ ਅੱਗੇ ਮੱਥਾ ਟੇਕਿਆ ਤੇ ਕੁਝ ਚਿਰ ਸੰਗਤ ’ਚ ਬੈਠੇ।']), null, 2200); } },
   { at: () => g.spots.shop, r: 2.2, label: ['Buy a pinni (₹20)', 'ਪਿੰਨੀ ਲਓ (₹20)'], act() { if (save.money < 20) return ui.toast(t(['No money, no pinni.', 'ਪੈਸੇ ਨਹੀਂ, ਪਿੰਨੀ ਨਹੀਂ।'])); save.money -= 20; g.refreshStats(); audio.ui('good'); ui.toast([t(['Desi ghee. Worth every rupee.', 'ਦੇਸੀ ਘਿਓ। ਪੈਸੇ ਵਸੂਲ।']), t(['One pinni and all worries are gone.', 'ਇੱਕ ਪਿੰਨੀ ਤੇ ਸਭ ਫ਼ਿਕਰ ਖ਼ਤਮ।']), t(['Shopkeeper: “No credit today, brother.”', 'ਦੁਕਾਨਦਾਰ: “ਅੱਜ ਉਧਾਰ ਬੰਦ ਹੈ ਵੀਰੇ।”'])][Math.floor(Math.random() * 3)]); } },
@@ -1175,7 +1175,7 @@ $('b-saves').onclick = () => {
 };
 $('b-prog').onclick = () => {
   const r = $('settings'); if (quests && (quests.started || saved)) g.persist();
-  drawProgress(r, progress(save, { steps, story, spots, plots, upgrades: UPGRADES }), () => { panel(false); $('b-prog').focus(); });
+  drawProgress(r, progress(save, { steps, story, saga, spots, plots, upgrades: UPGRADES }), () => { panel(false); $('b-prog').focus(); });
   r.hidden = false; $('t-main').hidden = true; r.querySelector('button').focus();
 };
 $('b-new').onclick = () => { if (confirm(t(['Erase your progress and start over?', 'ਸਾਰੀ ਤਰੱਕੀ ਮਿਟਾ ਕੇ ਮੁੜ ਸ਼ੁਰੂ ਕਰੀਏ?']))) { localStorage.removeItem(KEY); location.reload(); } };
