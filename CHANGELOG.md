@@ -4,6 +4,9 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+### Fixed
+- No more shadow speckles on people, tree leaves and crops: people and animals cast their shadows on the ground and walls but no longer get shadows on themselves, so the dots under the arms of the kurta are gone; under a roof, a verandah or a tree they still turn darker, without the speckles. Leaves and crops skip the contact shadows, and the ambient shading on them is softer.
+
 ## 0.10.0 · 2027-01-01
 
 ### New

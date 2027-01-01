@@ -1,4 +1,4 @@
-import { Actor } from './actors.js';
+import { Actor, unshaded } from './actors.js';
 import { ui } from './ui.js';
 import { t } from './i18n.js';
 import { has, spawn } from './assets.js';
@@ -33,7 +33,7 @@ const UP = new THREE.Vector3(0, 1, 0), BOX = new THREE.Box3(), QR = new THREE.Qu
 function matka(n) {
   const head = n.bone(/^head$/); if (!head || !has('matka')) return false;
   const o = spawn('matka'); BOX.setFromObject(o); const h = BOX.max.y - BOX.min.y, k = 0.3 / Math.max(h, 0.05);   // ~30 cm, come una gagar d'ottone o di creta
-  const pot = new THREE.Group(); o.scale.setScalar(k); o.position.y = -BOX.min.y * k; pot.add(o); o.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  const pot = new THREE.Group(); o.scale.setScalar(k); o.position.y = -BOX.min.y * k; pot.add(o); o.traverse(m => { if (m.isMesh) m.castShadow = true; }); unshaded(o);
   n.root.updateMatrixWorld(true); head.add(pot);
   // Sopra il cranio, in verticale rispetto al corpo: la posa del momento fa da riferimento, poi la testa la porta con sé.
   pot.position.copy(head.worldToLocal(head.getWorldPosition(new THREE.Vector3()).addScaledVector(UP, 0.2 * n.scale)));
