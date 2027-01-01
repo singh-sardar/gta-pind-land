@@ -4,6 +4,9 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+### Fixed
+- Trees, shrubs and crops no longer look see-through and full of dots. Leaf and crop edges are now smoothed by the graphics card (alpha-to-coverage), so they are clean at the edges and solid inside. The far wheat and mustard no longer break into a band of random pixels where they meet the real plants: they blend in smoothly. When the camera goes into a canopy, whole leaves move out of the way instead of a dotted screen pattern.
+
 ## 0.11.0 · 2027-01-01
 
 ### New
