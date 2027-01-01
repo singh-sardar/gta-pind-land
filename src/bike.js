@@ -8,6 +8,7 @@ import { uniform } from 'three/tsl';
 import { reach, turn } from './motor.js';
 
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
+const BODY = [[0.8, 0.22], [0.3, 0.3], [-0.5, 0.3]];   // [distanza dall'origine lungo il mezzo, raggio]: muso con la ruota, serbatoio, sella e ruota dietro
 const MAX_LEAN = 35 * Math.PI / 180, UP = new THREE.Vector3(0, 1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3();
 /** Piega di equilibrio in curva: tan(lean) = v²/(g·r) = v·ω/g, con un tetto da gomme di strada. */
 export const leanFor = (v, yawRate) => THREE.MathUtils.clamp(Math.atan(v * yawRate / 9.8), -MAX_LEAN, MAX_LEAN);
@@ -39,7 +40,8 @@ export class Bike {
       this.course = (this.course ?? this.heading) + angle(this.heading - (this.course ?? this.heading)) * Math.min(1, dt * 30 * ground.grip ** 3);
       this.slip = angle(this.heading - this.course); if (Math.abs(this.slip) > 0.35 && v > 3) this.speed -= Math.sign(this.speed) * Math.min(v, 5 * dt);   // sliding sideways scrubs speed
       const f = this.fwd, p = this.pos, dir = new THREE.Vector3(Math.sin(this.course), 0, Math.cos(this.course)); p.addScaledVector(dir, this.speed * dt);
-      for (const o of [0.6, -0.5]) { const c = { x: p.x + f.x * o, z: p.z + f.z * o }, x = c.x, z = c.z, h = collide(c, 0.32, 0, this); if (h) { const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz) || 1; p.x += dx; p.z += dz; const into = Math.max(0, -(dx * f.x + dz * f.z) / d * Math.sign(this.speed)); this.hit = { c: h, x: c.x - dx / d * 0.32, z: c.z - dz / d * 0.32, dx: -dx / d, dz: -dz / d, speed: v * into }; if (!h.ref?.thing) this.speed *= 1 - into * 0.9; } }
+      // Sagoma stretta e lunga: la ruota davanti arriva a 1 m dall'origine, quindi un cerchio piccolo sul muso (un palo non entra più nel cerchione), uno sul serbatoio, uno dietro.
+      for (const [o, r] of BODY) { const c = { x: p.x + f.x * o, z: p.z + f.z * o }, x = c.x, z = c.z, h = collide(c, r, 0, this); if (h) { const dx = c.x - x, dz = c.z - z, d = Math.hypot(dx, dz) || 1; p.x += dx; p.z += dz; const into = Math.max(0, -(dx * f.x + dz * f.z) / d * Math.sign(this.speed)); this.hit = { c: h, x: c.x - dx / d * r, z: c.z - dz / d * r, dx: -dx / d, dz: -dz / d, speed: v * into }; if (!h.ref?.thing) this.speed *= 1 - into * 0.9; } }
     }
     if (v <= 0.01) this.course = this.heading;
     for (const w of this.wheels) w.rotation.x += this.speed * dt / 0.325; if (this.fork) this.fork.rotation.y = THREE.MathUtils.clamp(this.steer * 1.4, -0.6, 0.6);   // blocco dello sterzo ~35°: le mani ci arrivano

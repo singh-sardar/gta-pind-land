@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { meshesOf, has } from './assets.js';
-import { attribute, cameraViewMatrix, cos, dFdx, dFdy, dot, log2, materialColor, materialOpacity, materialRoughness, max, mix, normalViewGeometry, normalize, positionGeometry, positionLocal, select, sin, texture, textureSize, uv, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraViewMatrix, cos, hash as tslHash, length, positionView, screenCoordinate, smoothstep, dFdx, dFdy, dot, log2, materialColor, materialOpacity, materialRoughness, max, mix, normalViewGeometry, normalize, positionGeometry, positionLocal, select, sin, texture, textureSize, uv, vec3, vec4 } from 'three/tsl';
 import { sky } from './weather.js';
 import { toNode } from './tsl.js';
 import { fieldAt, trees, farTrees, CROPS } from './layout.js';
@@ -24,6 +24,8 @@ export function windy(material, amount, flat = false) {
   m.roughnessNode = mix(materialRoughness, 0.38, sky.uWet.mul(0.8));
   // L'alpha si rinforza con la distanza, altrimenti le foglie sottili spariscono.
   if (m.map) { const t = uv().mul(textureSize(texture(m.map), 0)), a = dFdx(t), b = dFdy(t); m.opacityNode = materialOpacity.mul(max(0, log2(max(dot(a, a), dot(b, b))).mul(0.5)).mul(0.6).add(1)); }
+  // Chioma vicino alla telecamera: le foglie entro 2 m si diradano a retino, così la telecamera fra i rami vede il giocatore e non un muro verde.
+  if (m.map && /leaves/i.test(material.name) && !flat) m.opacityNode = m.opacityNode.mul(select(smoothstep(0.6, 2.2, length(positionView)).greaterThan(tslHash(screenCoordinate.x.add(screenCoordinate.y.mul(719)))), 1, 0));
   // Foglie a due facce: niente inversione della normale sul retro, altrimenti metà pianta diventa nera.
   m.normalNode = flat ? normalize(mix(normalViewGeometry, cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz, 0.8)) : normalViewGeometry;
   return m;

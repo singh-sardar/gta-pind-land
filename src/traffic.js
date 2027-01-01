@@ -191,6 +191,7 @@ export class Traffic {
 }
 
 /* ---- Grafica: modelli in pool, autista seduto, ruote che girano ---- */
+const PASSENGERS = ['bebe', 'yaar', 'bapu', 'munda', 'kudi', 'kisaan'], BUS_SEATS = [[0.85, 0.28], [-0.92, -0.44], [0.29, -1.16], [0.85, -1.88], [-0.92, -2.6], [0.85, -3.32]];   // [x, y] dei sedili in traffic.py
 const DRIVERS = ['yaar', 'munda', 'kisaan', 'bapu'], SEAT_DROP = 0.5, LOD = 45, dir = new THREE.Vector3(), box = new THREE.Box3(), size = new THREE.Vector3();
 export class TrafficView extends Traffic {
   /** lamps: village.findLamps, che accende i fari con il buio. */
@@ -210,7 +211,18 @@ export class TrafficView extends Traffic {
     if (T.load) { g.tr = spawn('trolley'); if (T.load === 'ganna') g.tr.add(spawn('ganna_load')); const h = g.tr.getObjectByName('trolley_grain'); if (h) h.visible = T.load === 'grain'; g.tr.position.y = 0.45; this.scene.add(g.tr); }
     for (const o of [hi, g.tr]) o?.traverse(w => { if (/wheel/.test(w.name) && !/steer|lod/.test(w.name) && !/wheel/.test(w.parent?.name ?? '')) g.wheels.push({ w, r: Math.max(0.15, box.setFromObject(w).getSize(size).y / 2) }); if (!g.seat && /(^|_)seat$/.test(w.name)) g.seat = w; });
     const who = rider && g.seat && [DRIVERS[this.made++ % DRIVERS.length], 'yaar', 'player'].find(has); if (who) { g.who = who; g.driver = new Actor(who, this.scene); g.driver.play(T.clip, 0); }
+    if (rider && kind === 'bus' && g.seat) g.riders = this.passengers(g);
     this.scene.add(root); this.lamps?.(root); if (g.tr) this.lamps?.(g.tr); return g;
+  }
+  /** Passeggeri seduti nel bus, visti dai finestrini: posa ferma (una sola volta nel mixer), versione leggera da lontano, niente ombre.
+      Sedili in traffic.py (Blender: x di lato, y in avanti); il sedile dell'autista (.62, 2.70) dice come sono girati gli assi. */
+  passengers(g) {
+    g.root.updateMatrixWorld(true); const s = g.root.worldToLocal(g.seat.getWorldPosition(new THREE.Vector3())), kx = Math.sign(s.x) || 1, kz = Math.sign(s.z) || 1;
+    return BUS_SEATS.map(([x, y], i) => {
+      const who = [PASSENGERS[(this.made + i) % PASSENGERS.length], 'yaar', 'player'].find(has); if (!who) return null;
+      const n = new Actor(who, this.scene); g.root.add(n.root); n.pos.set(kx * x, s.y - SEAT_DROP, kz * y); n.root.rotation.set(0, 0, 0);
+      for (const k of ['sit_chair', 'sit', 'drive']) if (!n.current?.startsWith('sit')) n.play(k, 0); n.mixer.update(0.4 + i * 0.37); n.far = null; for (const m of [...n.hi, ...n.lo]) m.castShadow = false; n.root.visible = false; return n;
+    }).filter(Boolean);
   }
   update(dt, player, camera, hour, season) {
     const me = this.me; camera.getWorldDirection(dir); me.x = camera.position.x; me.z = camera.position.z; me.dx = dir.x; me.dz = dir.z; this.tick(Math.min(dt, 0.1), me, hour, season);
@@ -220,6 +232,7 @@ export class TrafficView extends Traffic {
       g.root.position.set(p.x, 0, p.z); g.root.rotation.set(0, v.a, v.T.hw < 0.5 ? -v.lean : 0); if (g.tr) { g.tr.position.x = v.tx; g.tr.position.z = v.tz; g.tr.rotation.y = v.ta; }
       if (g.lo) { const far = d > LOD; g.lo.visible = far; g.hi.visible = !far; }
       if (d < 70) for (const { w, r } of g.wheels) w.rotation.x += roll / r;
+      if (g.riders) for (const n of g.riders) { n.root.visible = d < 45; const far = d > 14; if (n.root.visible && n.far !== far) { n.far = far; for (const m of n.hi) if (!m.userData.off) m.visible = !far; for (const m of n.lo) m.visible = far; } }
       if (g.driver && d < 90) { g.root.updateMatrixWorld(true); seatRider(g.driver, g.seat, g.root, SEAT_DROP); g.driver.speed(v.T.clip === 'pedal_cycle' ? v.v / 3.5 : 1); g.driver.updateAt(dt, d); }
       if (v.honk && d < 35) this.audio?.horn(v.kind, v.pos);
     }

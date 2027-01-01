@@ -1,7 +1,7 @@
 import { Actor } from './actors.js';
 import { ui } from './ui.js';
 import { t } from './i18n.js';
-import { has } from './assets.js';
+import { has, spawn } from './assets.js';
 import { floorAt } from './village.js';
 import { collide, movers } from './physics.js';
 import { gaitScale } from './gait.js';
@@ -28,9 +28,21 @@ export const cast = n => [n, BASE[n], 'player'].find(k => k && has(k));
 
 const WOMAN = /kudi|chachi|bebe/, OLD = /sevadar|bapu|bebe/, FR = new THREE.Frustum(), M = new THREE.Matrix4(), S = new THREE.Sphere();
 const FAR = 100;   // oltre, nella foschia, una persona è pochi pixel: costava uno scheletro e 3-4 disegni a testa
+const UP = new THREE.Vector3(0, 1, 0), BOX = new THREE.Box3(), QR = new THREE.Quaternion(), QB = new THREE.Quaternion();
+/** Chi "porta" porta davvero: la matka in equilibrio sulla testa (le mani sui fianchi della clip carry), legata all'osso head. false se manca. */
+function matka(n) {
+  const head = n.bone(/^head$/); if (!head || !has('matka')) return false;
+  const o = spawn('matka'); BOX.setFromObject(o); const h = BOX.max.y - BOX.min.y, k = 0.3 / Math.max(h, 0.05);   // ~30 cm, come una gagar d'ottone o di creta
+  const pot = new THREE.Group(); o.scale.setScalar(k); o.position.y = -BOX.min.y * k; pot.add(o); o.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  n.root.updateMatrixWorld(true); head.add(pot);
+  // Sopra il cranio, in verticale rispetto al corpo: la posa del momento fa da riferimento, poi la testa la porta con sé.
+  pot.position.copy(head.worldToLocal(head.getWorldPosition(new THREE.Vector3()).addScaledVector(UP, 0.2 * n.scale)));
+  pot.quaternion.copy(head.getWorldQuaternion(QB).invert().multiply(n.root.getWorldQuaternion(QR))); pot.scale.setScalar(1 / head.getWorldScale(new THREE.Vector3()).y);
+  n.load = pot; return true;
+}
 export class Crowd {
   constructor(scene, clips) {
-    this.clips = clips; this.list = FOLK.map(([src, x, z, a, anim, path]) => { const n = new Actor(cast(src), scene); n.kind = src; n.pos.set(x, floorAt(x, z), z); n.root.rotation.y = a; n.home = a; n.anim = this.pick(anim); n.path = path; n.v = 0; n.pace = 1.05 + Math.random() * 0.3; n.play(n.anim, 0); n.body = { x, z, r: 0.28, h: 1.7, ref: { person: n } }; movers.add(n.body); return n; });
+    this.clips = clips; this.list = FOLK.map(([src, x, z, a, anim, path]) => { const n = new Actor(cast(src), scene); n.kind = src; n.pos.set(x, floorAt(x, z), z); n.root.rotation.y = a; n.home = a; n.anim = this.pick(anim); n.path = path; n.v = 0; n.pace = 1.05 + Math.random() * 0.3; n.play(n.anim, 0); if (anim === 'carry' && !matka(n)) n.anim = this.pick('walk'); n.body = { x, z, r: 0.28, h: 1.7, ref: { person: n } }; movers.add(n.body); return n; });   // matka prima: n.body poi diventa il corpo delle collisioni
   }
   /** Il passo vero di chi si muove (clip con avanzamento in anims.json): chi porta usa carry_walk, le donne walk_f, chi ha fretta trotta. */
   gait(n, v) { const c = this.clips, f = WOMAN.test(n.kind); return v > 1.8 && c.jog ? (f && c.jog_f ? 'jog_f' : 'jog') : n.anim === 'carry' && c.carry_walk ? 'carry_walk' : f && c.walk_f ? 'walk_f' : 'walk'; }

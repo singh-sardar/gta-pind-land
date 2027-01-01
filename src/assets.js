@@ -46,7 +46,11 @@ function wetten(src) {
 const matCache = new Map();
 // Linear mean of the diff texture: people's far LOD bakes only the base colour, so the near cloth must average to that same colour.
 const MEAN = { cotton_jersey: [0.539, 0.404, 0.337] };
+// worn_plaster_wall has big dark peel patches that read as camouflage on every wall and pillar: plaster walls use the calm painted
+// plaster instead, with a tint that keeps the old mean colour (linear means of the two diff maps). Chipped corners stay in the geometry.
+const ALIAS = { worn_plaster_wall: ['painted_plaster_wall', [0.183 / 0.407, 0.156 / 0.366, 0.112 / 0.352]] };
 export function photoMaterial(id, color = new THREE.Color(1, 1, 1), src = {}) {
+  if (ALIAS[id]) { color = color.clone().multiply(new THREE.Color(...ALIAS[id][1])); id = ALIAS[id][0]; }
   if (MEAN[id]) color = color.clone().multiply(new THREE.Color(...MEAN[id].map(c => 1 / c)));
   const vc = !!src.vertexColors, key = `${id}|${vc}|${color.toArray().map(c => c.toFixed(2))}|${src.side ?? 0}`;
   if (!matCache.has(key)) {
