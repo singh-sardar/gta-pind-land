@@ -16,11 +16,13 @@ export const ENGINES = {
   truck: { cyl: 6, stroke: 4, idle: 600, max: 2200, body: 105, knock: 0.7, vol: 0.6, top: 12, gears: 5, ref: 6, cull: 140, tyre: 1.5, whine: 28, horn: 'air' },
   bus: { cyl: 6, stroke: 4, idle: 620, max: 2300, body: 115, knock: 0.6, vol: 0.6, top: 13, gears: 5, ref: 6, cull: 140, tyre: 1.5, whine: 30, horn: 'air' },
   combine: { cyl: 6, stroke: 4, idle: 800, max: 2200, body: 100, knock: 0.8, vol: 0.7, top: 5, gears: 2, ref: 7, cull: 160, tyre: 1, whine: 18, horn: 'air' },
+  jeep: { cyl: 4, stroke: 4, idle: 720, max: 4000, body: 150, knock: 0.45, vol: 0.42, top: 17, gears: 5, ref: 3.5, cull: 100, tyre: 1.3, horn: 'car' },
+  pickup: { cyl: 4, stroke: 4, idle: 700, max: 3800, body: 135, knock: 0.6, vol: 0.45, top: 15, gears: 5, ref: 4, cull: 100, tyre: 1.2, horn: 'car' },
   car: { cyl: 4, stroke: 4, idle: 800, max: 6000, body: 200, knock: 0.1, vol: 0.3, top: 20, gears: 5, ref: 3, cull: 80, tyre: 1, horn: 'car' },
   cycle: { cyl: 0, vol: 0, ref: 1.5, cull: 25, tyre: 0.45, top: 6, gears: 1, horn: 'bell' },
   rikshaw: { cyl: 0, vol: 0, ref: 1.5, cull: 25, tyre: 0.55, top: 5, gears: 1, horn: 'bell' },
 };
-const ALIAS = { ganna: 'tractor', grain: 'tractor', bike: 'bullet', moto: 'motorcycle', jeep: 'car' };
+const ALIAS = { ganna: 'tractor', grain: 'tractor', bike: 'bullet', moto: 'motorcycle' };
 export const profile = kind => ENGINES[ALIAS[kind] ?? kind] ?? ENGINES.car;
 /** Colpi di scarico al secondo per giri 0-1 (0.2 = minimo; sotto il minimo il motore si sta spegnendo). */
 export const firing = (p, r) => { const rpm = r < 0.2 ? p.idle * r / 0.2 : p.idle + (p.max - p.idle) * (Math.min(1, r) - 0.2) / 0.8; return rpm / 60 * p.cyl * 2 / p.stroke; };

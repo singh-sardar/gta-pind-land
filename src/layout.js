@@ -187,7 +187,8 @@ export const props = [
   ['signboard', 5.4, 72, 0], ['sack_pile', 27, 168, 0], ['sack_pile', 27, 184, 1.57], ['sack_pile', 38, 187, 0.4], ['grain_heap', 33, 170, 0], ['grain_heap', 37, 178, 1], ['grain_heap', 30, 179, 2],
 ];
 /** Mezzi parcheggiati: si chiedono al padrone o si prendono senza permesso (borrow.js). */
-export const parked = [['cycle', -7.7, -5.6, 0.2], ['cycle', 37.3, 9.6, 0.05], ['motorcycle', -34.3, 10.8, -1.3], ['tempu', 24, 489.4, Math.PI / 2], ['scooter', -16, 487, -Math.PI / 2]];   // posti liberi: niente cespugli, scale o muri attorno, si parte subito
+export const parked = [['cycle', -7.7, -5.6, 0.2], ['cycle', 37.3, 9.6, 0.05], ['motorcycle', -34.3, 10.8, -1.3], ['tempu', 24, 489.4, Math.PI / 2], ['scooter', -16, 487, -Math.PI / 2],
+  ['car', 34, 489.4, Math.PI / 2], ['jeep', 8.5, 200, 0], ['pickup', 20.5, 170, 0], ['combine', 201, 350, Math.PI / 2, [['Jeeta', 'ਜੀਤਾ'], 'yaar']]];   // Jeeta’s combine at his dera (quests.js)   // utilitaria all'adda, jeep davanti al dhaba, pickup che carica alla mandi   // posti liberi: niente cespugli, scale o muri attorno, si parte subito
 
 /* Oggetti leggeri: si spingono, si sollevano, si rompono. [tipo, x, z, angolo] */
 export const loose = [

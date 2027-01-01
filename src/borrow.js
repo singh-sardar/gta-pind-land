@@ -48,10 +48,14 @@ export const HANDLING = {
   tractor: { top: 8.5, acc: 1.9, brake: 6, wb: 2.05, steer: 0.62, cam: 7, mount: 'tractor', clip: 'drive' },
   truck: { top: 13, acc: 1.3, brake: 4.5, wb: 4.2, steer: 0.5, cam: 12, big: true, clip: 'drive' },
   bus: { top: 13, acc: 1.2, brake: 4.5, wb: 5, steer: 0.48, cam: 13, big: true, clip: 'drive' },
+  car: { top: 19, acc: 3.6, brake: 8, wb: 2.2, steer: 0.58, cam: 6, clip: 'drive' },
+  jeep: { top: 17, acc: 3.2, brake: 7.5, wb: 2.45, steer: 0.55, cam: 6.5, x4: true, clip: 'drive' },   // x4: fango e campi la frenano meno
+  combine: { top: 5, acc: 0.9, brake: 3, wb: 3.2, steer: 0.55, cam: 14, big: true, rear: true, clip: 'drive' },   // rear: sterza con le ruote dietro
+  pickup: { top: 15, acc: 2.6, brake: 7, wb: 2.9, steer: 0.52, cam: 7.5, clip: 'drive' },
 };
 const ALIAS = { ganna: 'tractor', grain: 'tractor' };
 export const handling = kind => HANDLING[ALIAS[kind] ?? kind] ?? HANDLING.tempu;
-export const NAMES = { motorcycle: ['motorcycle', 'ਮੋਟਰਸਾਈਕਲ'], scooter: ['scooter', 'ਸਕੂਟਰ'], cycle: ['cycle', 'ਸਾਈਕਲ'], rikshaw: ['rickshaw', 'ਰਿਕਸ਼ਾ'], auto: ['auto', 'ਆਟੋ'], tempu: ['tempo', 'ਟੈਂਪੂ'], tractor: ['tractor', 'ਟਰੈਕਟਰ'], ganna: ['tractor', 'ਟਰੈਕਟਰ'], grain: ['tractor', 'ਟਰੈਕਟਰ'], truck: ['truck', 'ਟਰੱਕ'], bus: ['bus', 'ਬੱਸ'] };
+export const NAMES = { motorcycle: ['motorcycle', 'ਮੋਟਰਸਾਈਕਲ'], scooter: ['scooter', 'ਸਕੂਟਰ'], cycle: ['cycle', 'ਸਾਈਕਲ'], rikshaw: ['rickshaw', 'ਰਿਕਸ਼ਾ'], auto: ['auto', 'ਆਟੋ'], tempu: ['tempo', 'ਟੈਂਪੂ'], tractor: ['tractor', 'ਟਰੈਕਟਰ'], ganna: ['tractor', 'ਟਰੈਕਟਰ'], grain: ['tractor', 'ਟਰੈਕਟਰ'], truck: ['truck', 'ਟਰੱਕ'], bus: ['bus', 'ਬੱਸ'], car: ['car', 'ਕਾਰ'], jeep: ['jeep', 'ਜੀਪ'], pickup: ['pickup', 'ਪਿਕਅੱਪ'], combine: ['combine', 'ਕੰਬਾਈਨ'] };
 /* Padroni dei mezzi parcheggiati (stanno in casa lì vicino) e come si chiamano gli autisti del traffico. */
 const CALL = { kisaan: ['Chacha ji', 'ਚਾਚਾ ਜੀ', 'Chacha ji'], bapu: ['Bapu ji', 'ਬਾਪੂ ਜੀ', 'Bapu ji'], yaar: ['Veere', 'ਵੀਰੇ', 'Veere'], munda: ['Veere', 'ਵੀਰੇ', 'Veere'], taya: ['Taya ji', 'ਤਾਇਆ ਜੀ', 'Taya ji'], bhaji: ['Bhaji', 'ਭਾਜੀ', 'Bhaji'] };
 const MODEL = { kisaan: 'kisaan', taya: 'bapu', yaar: 'munda', bhaji: 'munda', bapu: 'bapu' };   // modelli già usati dagli autisti del traffico
@@ -66,6 +70,7 @@ export class Ride {
     const T = TYPES[kind]; this.kind = kind; this.T = T; this.H = handling(kind); this.view = view; this.obj = view.root; this.seat = view.seat ?? view.root; this.audio = audio;
     Object.assign(this, { heading: 0, speed: 0, steer: 0, lean: 0, rpm: 0, gas: 0, driven: false, hits: 0, ta: 0 }); this.soft = () => 0; this.obj.rotation.order = 'YXZ'; this.obj.visible = true; if (view.tr) view.tr.visible = true;
     if (view.lo) { view.lo.visible = false; view.hi.visible = true; }
+    this.front = this.H.two ? [] : view.wheels.filter(({ w }) => (this.H.rear ? /_wheel_r/ : /_wheel_f/).test(w.name)); for (const { w } of this.front) w.rotation.order = 'YXZ';   // ruote davanti che sterzano (prima il giro, poi la sterzata)
     const n = Math.max(1, Math.ceil((T.f + T.b - 2 * T.hw) / (T.hw * 1.2)));   // cerchi lungo il mezzo, come nel traffico
     this.offs = Array.from({ length: n + 1 }, (_, i) => T.f - T.hw - (T.f + T.b - 2 * T.hw) * i / n);
     this.bodies = [...this.offs.map(o => ({ o })), ...(view.tr ? [-T.hw, -BED / 2, T.hw - BED].map(o => ({ o, t: true })) : [])].map(b => ({ ...b, x: 0, z: 0, r: T.hw, h: 1.6, ref: this }));
@@ -82,12 +87,12 @@ export class Ride {
     this.obj.updateMatrixWorld(true);
   }
   update(dt, input, ground = FIRM) {
-    const H = this.H, gas = this.driven ? input.y : 0, max = H.top * ground.drag; this.gas = gas; this.braking = this.driven && !!input.brake; this.hit = null;
+    const H = this.H, gas = this.driven ? input.y : 0, max = H.top * (H.x4 ? Math.sqrt(ground.drag) : ground.drag); this.gas = gas; this.braking = this.driven && !!input.brake; this.hit = null;
     if (gas) { const goal = gas > 0 ? max : -2.2, k = Math.sign(goal) !== Math.sign(this.speed) && Math.abs(this.speed) > 0.3 ? H.brake : H.acc * (1 - 0.6 * Math.abs(this.speed) / H.top); this.speed += THREE.MathUtils.clamp(goal * Math.abs(gas) - this.speed, -k * dt, k * dt); }
     if (!gas || input.brake) this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), (input.brake ? H.brake : this.driven ? 1.4 : 6) * dt);
     const v = Math.abs(this.speed), lim = THREE.MathUtils.lerp(H.steer, H.steer * (H.two ? 0.12 : 0.35), Math.min(1, v / H.top));
     this.steer = THREE.MathUtils.damp(this.steer, (this.driven ? input.x : 0) * lim, H.big ? 2.5 : 5, dt);
-    const yaw = this.speed * Math.tan(this.steer) / H.wb * (0.3 + 0.7 * ground.grip); this.lean = THREE.MathUtils.damp(this.lean, H.two ? leanFor(this.speed, yaw) : 0, 5, dt);
+    const yaw = this.speed * Math.tan(this.steer) / H.wb * (0.3 + 0.7 * (H.x4 ? Math.sqrt(ground.grip) : ground.grip)); this.lean = THREE.MathUtils.damp(this.lean, H.two ? leanFor(this.speed, yaw) : 0, 5, dt);
     if (v > 0.01) {
       this.heading += yaw * dt; const f = this.fwd, p = this.pos; p.addScaledVector(f, this.speed * dt);
       for (const o of this.offs) {
@@ -96,7 +101,7 @@ export class Ride {
         this.hit = { c: h, x: c.x - dx / d * this.T.hw, z: c.z - dz / d * this.T.hw, dx: -dx / d, dz: -dz / d, speed: v * into }; if (!h.ref?.thing) { if (v * into > 3) this.hits++; this.speed *= 1 - into * 0.9; }
       }
     }
-    for (const { w, r } of this.view.wheels) w.rotation.x += this.speed * dt / r;
+    for (const { w, r } of this.view.wheels) w.rotation.x += this.speed * dt / r; for (const { w } of this.front) w.rotation.y = this.H.rear ? -this.steer : this.steer; if (this.view.reel) this.view.reel.rotation.x += Math.abs(this.speed) * dt * 0.9;
     this.rpm = THREE.MathUtils.damp(this.rpm, this.driven ? 0.25 + 0.6 * Math.min(1, v / H.top) + Math.abs(gas) * 0.15 : 0, 4, dt);
     this.sync(this.speed * dt);
     if (this.driven) this.audio?.engine(this, this.kind, this.pos.x, this.pos.z, this.speed, { load: Math.abs(gas) * 0.7, brake: this.braking, heading: this.heading, soft: this.soft(this.pos.x, this.pos.z), wet: sky.uWet.value, trolley: !!this.view.tr, pri: 2 });
@@ -109,7 +114,7 @@ export class Lend {
   /** g: stato del gioco (save, ui, trust, persist, player); traffic: TrafficView. */
   constructor(g, traffic, audio) {
     this.g = g; this.traffic = traffic; this.audio = audio; this.deal = null; this.waving = null;
-    this.rides = parked.filter(([k]) => traffic.can(k)).map(([kind, x, z, a], i) => { const r = new Ride(kind, traffic.make(kind, false), audio); r.place(x, z, a); const [name, c] = OWNERS[i % OWNERS.length]; r.owner = { name, x, z, call: CALL[c], actor: this.person(c, r) }; return r; });
+    this.rides = parked.filter(([k]) => traffic.can(k)).map(([kind, x, z, a, who], i) => { const r = new Ride(kind, traffic.make(kind, false), audio); r.place(x, z, a); const [name, c] = who ?? OWNERS[i % OWNERS.length]; r.owner = { name, x, z, call: CALL[c], actor: this.person(c, r) }; return r; });
     const s = g.save.lend, r = this.rides[s?.i];
     if (r && r.kind === s.kind) { r.place(s.x, s.z, s.a); this.deal = { ride: r, owner: r.owner, actor: null, body: null, view: null, asked: !!s.asked, len: LOANS[s.len] ? s.len : 'today', due: s.due, dist: s.dist ?? 0, secs: s.secs ?? 0 }; }   // un mezzo parcheggiato resta in prestito anche dopo aver chiuso il gioco
     else if (s) { g.save.lend = null; this.note = s; }   // uno del traffico torna al padrone, con una nota
