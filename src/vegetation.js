@@ -78,6 +78,8 @@ const SEASON_CROPS = [
   ['wheat_green', 'mustard', 'berseem', 'ganna_crop', 'aloo', 'gobhi', 'genda', 'grass_tall'],
   ['wheat_gold', 'makki', 'berseem', 'ganna_crop', 'makki', 'sunflower', 'genda', 'grass_tall'],
 ];
+/** Bought plots (estate.js): stubble when bare, then the crop grows; ripe wheat turns gold, the others show their flowering model. */
+const growing = f => f.grow < 0 ? 'wheat_stubble' : usable(f.crop === CROPS.wheat ? (f.grow >= 1 ? 'wheat_gold' : f.grow < 0.35 ? 'wheat_sprout' : 'wheat_green') : SEASON_CROPS[1][f.crop]);
 const STAND_IN = { grass_tall: 'grass_tuft' };             // finché un modello non esiste
 const usable = n => has(n) ? n : STAND_IN[n] ?? 'wheat_green';
 const RINGS = [{ cell: 0.5, from: 0, to: 12 }, { cell: 1, from: 12, to: 30 }, { cell: 2, from: 30, to: 58 }];
@@ -130,7 +132,8 @@ export class CropScatter {
       let name, sx = grow, sy = 0.86 + h * 0.28, a = h > 0.5 ? Math.PI : 0;
       if (wx > FIELD.x && wx < FIELD.x + FIELD.w && wz > FIELD.z && wz < FIELD.z + FIELD.h) { name = this.own(wx, wz); a += Math.PI / 2; } else {
         const f = fieldAt(wx, wz);
-        if (f) { name = names[f.crop]; if (name === 'wheat_green' && f.crop !== CROPS.wheat) sy *= 0.62; if (f.crop === CROPS.orchard && h > 0.6) continue; } else {
+        if (f?.grow !== undefined) { name = growing(f); sy *= 0.25 + 0.75 * Math.max(0, Math.min(1, f.grow)); }   // a bought plot: its own growth, not the season
+        else if (f) { name = names[f.crop]; if (name === 'wheat_green' && f.crop !== CROPS.wheat) sy *= 0.62; if (f.crop === CROPS.orchard && h > 0.6) continue; } else {
           const g = this.grassAt(wx, wz);
           if (g < 0.2 || h > g * 1.05) continue;
           const h2 = hash(wz + 91, wx - 37);
