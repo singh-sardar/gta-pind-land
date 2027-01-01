@@ -7,7 +7,6 @@ Updated with every push. `main` only holds playable versions.
 ## In progress
 
 - [ ] More vehicle models from open source (CC0) libraries, including fast ones
-- [ ] Horses: ride and lead them, better horse model
 
 ## To do
 
@@ -110,6 +109,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Horses: new long-legged horse with walk, trot and canter; borrow from Baba Bir Singh, lead by the reins, ride and tie back; Hola riders in the saddle; real petting with the hand on every animal; Rani runs to a nearer random khet
 - [x] Main story in 7 acts: coming home, the people's work, justice at the sath, shaping the pind, the campaign, election day (can be lost and retried), then endless sarpanch sittings, requests and projects
 - [x] README screenshots retaken with the current graphics, plus combine, jeep, car, sarovar, langar, gatka, chhauni and night
 - [x] Nihangs: 8-level gatka ladder (each visit teaches the next level, repeats vary), chhauni with walls, nishan sahib and a stable with horses, named Singhs with daily routines, Hola Mohalla in Vaisakh
