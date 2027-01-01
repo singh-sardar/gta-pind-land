@@ -84,13 +84,15 @@ const growing = f => f.grow < 0 ? 'wheat_stubble' : usable(BOUGHT[f.crop] === 'w
 const STAND_IN = { grass_tall: 'grass_tuft' };             // finché un modello non esiste
 const usable = n => has(n) ? n : STAND_IN[n] ?? 'wheat_green';
 const RINGS = [{ cell: 0.5, from: 0, to: 12 }, { cell: 1, from: 12, to: 30 }, { cell: 2, from: 30, to: 58 }];
-// Anelli annidati: le piante dei passi grossi sono un sottoinsieme di quelle fini (stesso punto del mondo), quindi al confine
-// le fini in più si rimpiccioliscono fino a sparire mentre le grosse crescono. Niente cambio netto che segue la camera.
+// Anelli annidati: le piante dei passi grossi sono un sottoinsieme di quelle fini (stesso punto del mondo). Ogni pianta fine se ne va
+// alla sua distanza (dal suo hash), così il diradamento è sparso e non un cerchio che segue la camera; le grosse crescono piano
+// su molti metri, così i ricalcoli ogni 0.6 m non fanno pulsare un anello.
 const ss = (x, a, b) => THREE.MathUtils.smoothstep(x, a, b);
-/** Livello di una pianta a (x, z) relativi a un centro pari: 2 se sta anche sul passo di 2 m, 1 su quello di 1 m, 0 solo fine. Fattori { v: visibile 0-1, grow } alla distanza d. */
-export function ringBlend(x, z, d) {
-  const lvl = x % 2 === 0 && z % 2 === 0 ? 2 : x % 1 === 0 && z % 1 === 0 ? 1 : 0, t1 = ss(d, 7.5, 10.5), t2 = ss(d, 24.5, 28.5);
-  return lvl === 0 ? { v: 1 - t1, grow: 1 } : lvl === 1 ? { v: 1 - t2, grow: 1 + t1 } : { v: 1, grow: 1 + t1 + 0.3 * t2 };
+/** Livello di una pianta a (x, z) relativi a un centro pari: 2 se sta anche sul passo di 2 m, 1 su quello di 1 m, 0 solo fine. h: hash della pianta 0-1. Fattori { v: visibile 0-1, grow } alla distanza d. */
+export function ringBlend(x, z, d, h = 0.5) {
+  const lvl = x % 2 === 0 && z % 2 === 0 ? 2 : x % 1 === 0 && z % 1 === 0 ? 1 : 0, g = 1 + 0.8 * ss(d, 4, 24);
+  const cut = [7 + 4 * h, 23 + 6 * h, 49 + 8 * h][lvl];   // dentro il bordo del proprio anello (12, 30, 58 m meno lo scatto di 1 m)
+  return { v: 1 - ss(d, cut - 0.8, cut), grow: lvl === 0 ? 1 : lvl === 1 ? g : g + 0.3 * ss(d, 22, 40) };
 }
 
 export class CropScatter {
@@ -127,8 +129,7 @@ export class CropScatter {
       if (from && x >= -from && x < from && z >= -from && z < from) { x = from - cell; continue; }
       const wx = cx + x + 0.25, wz = cz + z + 0.25, vx = wx - cp.x, vz = wz - cp.z, d = Math.hypot(vx, vz);
       if (d > 5 && (vx * dx + vz * dz) / d < cosHalf) continue;
-      const { v, grow } = ringBlend(x, z, d); if (v < 0.04) continue;
-      const h = hash(wx, wz);
+      const h = hash(wx, wz), { v, grow } = ringBlend(x, z, d, hash(wz - 13, wx + 7)); if (v < 0.04) continue;
       let fade = v;
       let name, sx = grow, sy = 0.86 + h * 0.28, a = h > 0.5 ? Math.PI : 0;
       if (wx > FIELD.x && wx < FIELD.x + FIELD.w && wz > FIELD.z && wz < FIELD.z + FIELD.h) { name = this.own(wx, wz); a += Math.PI / 2; } else {

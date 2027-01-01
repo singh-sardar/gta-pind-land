@@ -4,6 +4,10 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+### Fixed
+- The brown dots floating in front of the houses were the door bulbs, dark and with nothing holding them: each now hangs from a small bracket on the wall, pale glass by day and warm at night.
+- Walking over grass no longer shows a ring around you where the grass keeps changing: each tuft thins out at its own distance and the far ones grow slowly, instead of all at once.
+
 ## 0.9.0 · 2027-01-01
 
 ### New

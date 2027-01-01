@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
-import { color, float } from 'three/tsl';
+import { color, float, vec3, mix, attribute } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sky } from './weather.js';
 import { houses, poleLines, PLACES, DIM, toWorld } from './layout.js';
 
@@ -9,11 +10,11 @@ import { houses, poleLines, PLACES, DIM, toWorld } from './layout.js';
     Il numero di luci non cambia mai (spente = intensità 0): se cambiasse, three ricompilerebbe ogni materiale illuminato. */
 const WARM = new THREE.Color(1, 0.6, 0.28), POOL = 2;
 
-/** Punti luce: [x, y, z, forza della PointLight]. Puro, testabile senza GPU. */
+/** Punti luce: [x, y, z, forza della PointLight, yaw del muro o palo verso la lampadina]. Puro, testabile senza GPU. */
 export function lampSpots() {
   const out = [];
-  for (const h of houses) { const [w, d] = DIM[h.kind]; const p = toWorld(h, -w * 0.22, d / 2 + 0.14); out.push([p.x, 2.7, p.z, 1]); }   // sopra la porta, sul fronte verso il gali
-  for (const line of poleLines) for (const [x, z] of line) if (Math.hypot(x, z) < 140) out.push([x + 0.2, 6.1, z, 1.6]);   // lampione sul palo, solo nell'abitato
+  for (const h of houses) { const [w, d] = DIM[h.kind]; const p = toWorld(h, -w * 0.22, d / 2 + 0.14); out.push([p.x, 2.7, p.z, 1, ((h.rot ?? 0) & 3) * Math.PI / 2]); }   // sopra la porta, sul fronte verso il gali
+  for (const line of poleLines) for (const [x, z] of line) if (Math.hypot(x, z) < 140) out.push([x + 0.2, 6.1, z, 1.6, Math.PI / 2]);   // lampione sul palo, solo nell'abitato
   return out;
 }
 /** Lampadine del portico del gurdwara (solo emissive, la PointLight usa il centro). */
@@ -27,11 +28,16 @@ export function createNightLights(scene) {
   const spots = lampSpots(), string = gurdwaraString(), gp = toWorld(PLACES.gurdwara, 0, 6);
   spots.push([gp.x, 3.4, gp.z, 2.2]);
   const k = float(0.12).add(sky.uLamp.mul(7));
-  const mat = new MeshBasicNodeMaterial(); mat.colorNode = color(WARM).mul(k);
-  const n = spots.length + string.length, bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), mat, n), m = new THREE.Matrix4();
-  spots.forEach(([x, y, z], i) => bulbs.setMatrixAt(i, m.makeScale(0.09, 0.13, 0.09).setPosition(x, y, z)));
-  string.forEach(([x, y, z], i) => bulbs.setMatrixAt(spots.length + i, m.makeScale(0.045, 0.045, 0.045).setPosition(x, y, z)));
-  bulbs.computeBoundingSphere(); bulbs.castShadow = bulbs.receiveShadow = false; bulbs.raycast = () => {}; scene.add(bulbs);
+  // glass 1 = vetro della lampadina (chiaro di giorno, caldo la sera), 0 = staffa e portalampada di ferro scuro
+  const mat = new MeshBasicNodeMaterial(); mat.colorNode = mix(vec3(0.1, 0.095, 0.09), mix(vec3(0.62, 0.62, 0.58), color(WARM).mul(k), sky.uLamp.min(1)), attribute('glass', 'float'));
+  const part = (g, glass) => { g = g.toNonIndexed(); g.deleteAttribute('uv'); g.setAttribute('glass', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(glass), 1)); return g; };
+  // In metri, muro a z = -0.14, lampadina all'origine: piastrina sul muro, braccio, portalampada, bulbo appeso.
+  const fixture = mergeGeometries([
+    part(new THREE.BoxGeometry(0.07, 0.07, 0.02).translate(0, 0.11, -0.13), 0), part(new THREE.BoxGeometry(0.022, 0.022, 0.14).translate(0, 0.11, -0.06), 0),
+    part(new THREE.CylinderGeometry(0.026, 0.03, 0.055, 8).translate(0, 0.072, 0), 0), part(new THREE.SphereGeometry(1, 8, 6).scale(0.05, 0.062, 0.05), 1)]);
+  const m = new THREE.Matrix4(), e = new THREE.Euler(), add = (geo, list, set) => { const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((s, i) => im.setMatrixAt(i, set(s))); im.computeBoundingSphere(); im.castShadow = im.receiveShadow = false; im.raycast = () => {}; scene.add(im); };
+  add(fixture, spots.slice(0, -1), ([x, y, z, , yaw]) => m.makeRotationFromEuler(e.set(0, yaw, 0)).setPosition(x, y, z));
+  add(part(new THREE.SphereGeometry(1, 8, 6), 1), [...string.map(p => [...p, 0.045]), [gp.x, 3.4, gp.z, 0.07]], ([x, y, z, r]) => m.makeScale(r, r, r).setPosition(x, y, z));   // fila del portico e la lampada al centro: solo bulbi
   const lights = Array.from({ length: POOL }, () => { const l = new THREE.PointLight(WARM, 0, 16, 2); l.at = null; l.k = 0; scene.add(l); return l; });
   let t = 0, near = [];
   return {
