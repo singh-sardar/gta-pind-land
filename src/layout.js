@@ -189,7 +189,14 @@ export const props = [
 ];
 /** Mezzi parcheggiati: si chiedono al padrone o si prendono senza permesso (borrow.js). */
 export const parked = [['cycle', -7.7, -5.6, 0.2], ['cycle', 37.3, 9.6, 0.05], ['motorcycle', -34.3, 10.8, -1.3], ['tempu', 24, 489.4, Math.PI / 2], ['scooter', -16, 487, -Math.PI / 2],
-  ['car', 34, 489.4, Math.PI / 2], ['jeep', 8.5, 200, 0], ['pickup', 20.5, 170, 0], ['combine', 201, 350, Math.PI / 2, [['Jeeta', 'ਜੀਤਾ'], 'yaar']]];   // Jeeta’s combine at his dera (quests.js)   // utilitaria all'adda, jeep davanti al dhaba, pickup che carica alla mandi   // posti liberi: niente cespugli, scale o muri attorno, si parte subito
+  ['car', 34, 489.4, Math.PI / 2], ['jeep', 8.5, 200, 0], ['pickup', 20.5, 170, 0], ['combine', 201, 350, Math.PI / 2, [['Jeeta', 'ਜੀਤਾ'], 'yaar']],
+  // kit.glb, each with its owner and what he says about it: the Adda show-off and the youth with the bike, the school van, the shop goods van,
+  // and the SUV Gurdev Kaur's son bought when he came home from Canada (story.js: her son lives there)
+  ['sports', -28, 489.4, -Math.PI / 2, [['Bunty', 'ਬੰਟੀ'], 'munda', ['Sunn engine di awaaz! Poore Adde nu pata lagda jad main aunda haan.', 'Hear that engine! The whole Adda knows when I arrive.', 'ਸੁਣ ਇੰਜਣ ਦੀ ਆਵਾਜ਼! ਪੂਰੇ ਅੱਡੇ ਨੂੰ ਪਤਾ ਲੱਗਦਾ ਜਦ ਮੈਂ ਆਉਂਦਾ ਹਾਂ।']]],
+  ['superbike', -35, 487.2, -Math.PI / 2, [['Sunny', 'ਸੰਨੀ'], 'munda', ['Bike hawa naal gallan kardi ae. Pind vich hauli, sarak te khulli.', 'This bike talks to the wind. Slow in the pind, open it up on the road.', 'ਬਾਈਕ ਹਵਾ ਨਾਲ ਗੱਲਾਂ ਕਰਦੀ ਏ। ਪਿੰਡ ਵਿੱਚ ਹੌਲੀ, ਸੜਕ ’ਤੇ ਖੁੱਲ੍ਹੀ।']]],
+  ['van', -62, 489.4, -Math.PI / 2, [['Master Gurnam', 'ਮਾਸਟਰ ਗੁਰਨਾਮ'], 'taya', ['Savere te dupehre bachean nu school chhadda haan. Vichkaar van vehli ae.', 'Mornings and afternoons I run the children to school. In between the van is free.', 'ਸਵੇਰੇ ਤੇ ਦੁਪਹਿਰੇ ਬੱਚਿਆਂ ਨੂੰ ਸਕੂਲ ਛੱਡਦਾ ਹਾਂ। ਵਿਚਕਾਰ ਵੈਨ ਵਿਹਲੀ ਏ।']]],
+  ['delivery', 66, 489.4, Math.PI / 2, [['Pinka', 'ਪਿੰਕਾ'], 'yaar', ['Adde diyan hattan layi saaman launda haan: atta, sabun, biscuit, sab kuch.', 'I bring stock for the Adda shops: flour, soap, biscuits, everything.', 'ਅੱਡੇ ਦੀਆਂ ਹੱਟਾਂ ਲਈ ਸਾਮਾਨ ਲਿਆਉਂਦਾ ਹਾਂ: ਆਟਾ, ਸਾਬਣ, ਬਿਸਕੁਟ, ਸਭ ਕੁਝ।']]],
+  ['suv', 8.5, 192.5, 0, [['Rajinder', 'ਰਾਜਿੰਦਰ'], 'bhaji', ['Eh Gurdev Kaur de munde di gaddi ae. Pichhle siyaale Canada ton aaya taan laiyi si. Agli vaari tak main chalaunda haan.', 'This is Gurdev Kaur’s son’s car. He bought it when he came from Canada last winter. Until his next visit I keep it running.', 'ਇਹ ਗੁਰਦੇਵ ਕੌਰ ਦੇ ਮੁੰਡੇ ਦੀ ਗੱਡੀ ਏ। ਪਿਛਲੇ ਸਿਆਲੇ ਕੈਨੇਡਾ ਤੋਂ ਆਇਆ ਤਾਂ ਲਈ ਸੀ। ਅਗਲੀ ਵਾਰੀ ਤੱਕ ਮੈਂ ਚਲਾਉਂਦਾ ਹਾਂ।']]]];   // Jeeta’s combine at his dera (quests.js)   // utilitaria all'adda, jeep davanti al dhaba, pickup che carica alla mandi   // posti liberi: niente cespugli, scale o muri attorno, si parte subito
 
 /* Oggetti leggeri: si spingono, si sollevano, si rompono. [tipo, x, z, angolo] */
 export const loose = [

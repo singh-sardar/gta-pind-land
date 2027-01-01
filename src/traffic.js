@@ -28,6 +28,12 @@ export const TYPES = {
   combine: { model: 'combine', hw: 1.15, f: 3.6, b: 3.2, v: 4.5, clip: 'drive', routes: FAR },
   pickup: { model: 'pickup', hw: 0.88, f: 2.47, b: 2.42, v: 11, clip: 'drive', routes: ['SS', 'SM', 'SE', 'ES', 'SW', 'WS'] },
   rikshaw: { model: 'rikshaw', hw: 0.6, f: 1.3, b: 1.3, v: 3.2, clip: 'pedal_cycle', routes: ['SS', 'P1', 'P2'] },
+  // open source models (kit.glb, CREDITS.md): the fast ones keep to the asphalt; vans go to the mandi and the school road, exotic ones are rare (weight)
+  sports: { model: 'sports', hw: 0.9, f: 2.12, b: 2.21, v: 14, clip: 'drive', routes: ['SS', 'SS', 'SE', 'ES', 'SW', 'WS'] },
+  suv: { model: 'suv', hw: 0.9, f: 2.12, b: 2.46, v: 12, clip: 'drive', routes: ['SS', 'SS', 'SE', 'ES', 'SW', 'WS', 'SM'] },
+  van: { model: 'van', hw: 0.9, f: 2.36, b: 2.45, v: 11, clip: 'drive', routes: ['SS', 'SM', 'SE', 'WS'] },
+  delivery: { model: 'delivery', hw: 1.05, f: 2.66, b: 3.51, v: 10, clip: 'drive', routes: ['SS', 'SM'] },
+  superbike: { model: 'superbike', hw: 0.4, f: 0.99, b: 1.08, v: 13, clip: 'ride_bike', routes: ['SS', 'SS', 'SE', 'ES', 'SW', 'WS'] },
 };
 const KIND = { asphalt: 1, dirt: 0.75, brick: 0.45 };
 
@@ -37,7 +43,7 @@ const bell = (h, c, w) => Math.exp(-(((h - c) / w) ** 2));
 export const density = h => Math.min(1, 0.04 + 0.92 * bell(h, 8, 1.8) + 0.96 * bell(h, 17.3, 1.8) + 0.5 * bell(h, 12.6, 3));
 export const target = h => Math.round(MAX * density(h));
 /** Peso di un tipo nella stagione (0 semina, 1 inverno, 2 Vaisakhi): d'inverno ganna, a Vaisakhi kanak. */
-export const weight = (type, season) => ({ ganna: [3, 7, 1], grain: [0.6, 0.2, 7], tractor: [2, 1, 2], bus: [1.4, 1.4, 1.4], truck: [1, 1.2, 2], combine: [0.5, 0, 1.6] }[type]?.[season] ?? { motorcycle: 2, cycle: 1.6 }[type] ?? 1);
+export const weight = (type, season) => ({ ganna: [3, 7, 1], grain: [0.6, 0.2, 7], tractor: [2, 1, 2], bus: [1.4, 1.4, 1.4], truck: [1, 1.2, 2], combine: [0.5, 0, 1.6] }[type]?.[season] ?? { motorcycle: 2, cycle: 1.6, sports: 0.35, superbike: 0.4, suv: 0.5, van: 1.2, delivery: 1 }[type] ?? 1);
 
 /* ---- Percorsi: vertici sull'asse stradale, spostati a sinistra, arrotondati e campionati ogni metro ---- */
 const S = [0, 574], E = [574, -5], W = [-574, -5], T = [0, 66], RE = [76, -5], RW = [-76, 6], ring = roads[0].pts;
