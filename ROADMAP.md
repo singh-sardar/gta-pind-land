@@ -6,6 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
+- [ ] Gurdwara Sahib and Nihangs: sarovar, bigger langar, joda ghar, horses, chhauni, Hola Mohalla, sewa missions; gatka lessons that change with your level
 - [ ] Controls: cancel an activity, look behind, music buttons, climb and vault, drifting, markers for your vehicles, a torch at night, pressing buttons with the arm
 - [ ] New game screenshots in the README
 
