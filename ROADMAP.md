@@ -128,6 +128,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Critic polish: dumalla, matka-carrying woman, plaster, steel almirah, camera collision with vehicles and canopy fade, bike vs poles, bus passengers
 - [x] Gurdwara fps and memory: pond reflection only up close, shadow-only village meshes, ground masks created once (texture memory 1059 to 387 MB), wet cloth and trolley loads compiled before Play
 - [x] Beards and nape: solid beard shells for the player and bearded NPCs, hair painted under every pagg and patka, hair shading without sky shine
 - [x] Borrow any vehicle (ask the owner, answer by trust, bring it back on time) or take it without asking (complaint, trust drops, apology on return); every traffic vehicle drivable with its own handling; traffic riders stay seated in turns

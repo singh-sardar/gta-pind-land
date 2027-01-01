@@ -17,6 +17,7 @@ What changed in each release of Gta Pind Land. Newest first.
 - Textures use half the graphics memory (KTX2 compression).
 
 ### Fixed
+- Polish: rounded dumalla, a woman carrying a matka on her head, painted plaster walls, a steel almirah, the camera no longer enters walls, canopies or the bus, bikes stop at poles, villagers ride in the buses.
 - Smoother around the gurdwara (41 to 50 fps) and half the texture memory; no more stutter at the first rain or when a loaded trolley appears.
 - Full, solid beards and hair at the nape for the player and bearded men; softer hair shading.
 - Nights are no longer black: moonlight, lit windows, bulbs on houses, poles and the gurdwara. Sunset and dusk are warm with orange, rose and violet skies. The gurdwara shows its plaster in the noon sun. No navy hole when rain starts, no grainy trees in dhund, no yellow discs in storms, no slowdown when the weather changes.
