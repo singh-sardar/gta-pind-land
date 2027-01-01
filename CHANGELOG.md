@@ -39,6 +39,7 @@ What changed in each release of Gta Pind Land. Newest first.
 - More sewa at the gurdwara, never paid, only trust and a kind word: hand the sangat's shoes back at the joda ghar, roll and cook rotis at the tawa and stir the dal in the deg of the bigger langar kitchen, besides serving the pangat and washing the dishes.
 
 ### Fixed
+- Borrowed vehicles and horses: getting off next to the owner no longer ends the loan; you hand it back with its own "Return it" action (or by tying the horse at its stall), so E by the owner means get on. Owners now wait a couple of metres to the side instead of where you get in. The Adda vehicles, a cycle and the combine are parked off the road. Villagers say ghoda and gaddi, cars are driven and horses ridden, the field board speaks as the Munshi ji, and crop estimates are rounded to ₹100.
 - Borrowed vehicles move again when driven.
 
 ## 0.8.0 · 2027-01-01

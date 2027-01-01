@@ -106,7 +106,7 @@ export class Estate {
   }
   pay(n) { const s = this.g.save; if (s.money < n) { ui.toast(t([`You need ${inr(n)}. Sell a harvest first.`, `${inr(n)} ਚਾਹੀਦੇ ਨੇ। ਪਹਿਲਾਂ ਫ਼ਸਲ ਵੇਚ।`])); audio.ui('bad'); return false; } s.money -= n; this.g.refreshStats(); audio.ui('good'); return true; }
   async visit(p) {
-    const s = this.g.save, who = ['Land', 'ਜ਼ਮੀਨ'];
+    const s = this.g.save, who = ['Munshi ji', 'ਮੁਨਸ਼ੀ ਜੀ'];   // the haveli munshi keeps the land accounts
     if (!this.owned(p)) {
       const ok = await ui.say([{ who, roman: 'Zameen vikau ae.', en: `This field costs ${inr(p.price)}. Sow it, harvest it and sell at the mandi, or hire hands at the haveli gate.`, gur: `ਇਹ ਖੇਤ ${inr(p.price)} ਦਾ ਹੈ। ਬੀਜੋ, ਵੱਢੋ ਤੇ ਮੰਡੀ ਵੇਚੋ, ਜਾਂ ਹਵੇਲੀ ਦੇ ਦਰਵਾਜ਼ੇ ’ਤੇ ਕਾਮੇ ਰੱਖੋ।`, choices: [[['Buy it', 'ਖ਼ਰੀਦ ਲਓ'], 1], [['Not now', 'ਹਾਲੇ ਨਹੀਂ'], 0]] }]);
       if (!ok || !this.pay(p.price)) return;
@@ -131,7 +131,8 @@ export class Estate {
       if (ok) await ui.fade(t(['The water runs down the khaal, kiara by kiara.', 'ਪਾਣੀ ਖਾਲ ’ਚੋਂ ਕਿਆਰੀ-ਕਿਆਰੀ ਤੁਰਦਾ।']), () => { finish(f, 'water', p.area); this.pass(TASK_HOURS.water); }, 1800);
     } else {
       const all = Object.keys(CROP_TABLE).map(Number), now_ = all.filter(c => inSeason(c, s.season)), later = all.filter(c => !inSeason(c, s.season));
-      const opts = now_.map(c => { const k = CROP_TABLE[c], v = pay(c, harvestQ({ crop: c, water: true }, p.area) * (k.rounds ?? 1), s.season), x = k.rounds ? [`, ${k.rounds} ${k.how === 'cotton' ? 'pickings' : 'cuttings'}`, `, ${k.rounds} ਵਾਰ`] : ['', '']; return [[`${CROP_NAMES[c][0]} (~${inr(v)}, ${k.hours / 24} days${x[0]})`, `${CROP_NAMES[c][1]} (~${inr(v)}, ${k.hours / 24} ਦਿਨ${x[1]})`], c]; });
+      const opts = now_.map(c => { const k = CROP_TABLE[c], v = Math.round(pay(c, harvestQ({ crop: c, water: true }, p.area) * (k.rounds ?? 1), s.season) / 100) * 100,   // an estimate: to the nearest ₹100
+        x = k.rounds ? [`, ${k.rounds} ${k.how === 'cotton' ? 'pickings' : 'cuttings'}`, `, ${k.rounds} ਵਾਰ`] : ['', '']; return [[`${CROP_NAMES[c][0]} (~${inr(v)}, ${k.hours / 24} days${x[0]})`, `${CROP_NAMES[c][1]} (~${inr(v)}, ${k.hours / 24} ਦਿਨ${x[1]})`], c]; });
       const off = later.map(c => { const k = CROP_TABLE[c], kind = k.sow.every(n => RABI.includes(n)) ? ['rabi', 'ਹਾੜ੍ਹੀ'] : k.sow.some(n => RABI.includes(n)) ? ['rabi or kharif', 'ਹਾੜ੍ਹੀ ਜਾਂ ਸਾਉਣੀ'] : ['kharif', 'ਸਾਉਣੀ']; return [[`${CROP_NAMES[c][0]}: ${kind[0]}, sow in ${k.sow.map(n => SEASON[n][0]).join(' or ')}`, `${CROP_NAMES[c][1]}: ${kind[1]}, ${k.sow.map(n => SEASON[n][1]).join(' ਜਾਂ ')} ’ਚ ਬੀਜੋ`], null, true]; });
       const intro = RABI.includes(s.season) ? [`It is ${SEASON[s.season][0]}, the rabi season. What shall we grow here?`, `${SEASON[s.season][1]} ਹੈ, ਹਾੜ੍ਹੀ ਦੀ ਰੁੱਤ। ਇੱਥੇ ਕੀ ਬੀਜੀਏ?`] : [`It is ${SEASON[s.season][0]}: the wheat is in and the kharif sowing begins. What shall we grow here?`, `${SEASON[s.season][1]} ਹੈ: ਕਣਕ ਸਾਂਭ ਲਈ, ਸਾਉਣੀ ਦੀ ਬਿਜਾਈ ਸ਼ੁਰੂ। ਇੱਥੇ ਕੀ ਬੀਜੀਏ?`];
       const crop = await ui.say([{ who, roman: 'Ki beejiye?', en: intro[0], gur: intro[1], choices: [...opts, [['Nothing for now', 'ਹਾਲੇ ਕੁਝ ਨਹੀਂ'], -1], ...off] }]);

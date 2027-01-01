@@ -63,6 +63,11 @@ const ALIAS = { ganna: 'tractor', grain: 'tractor' };
 export const handling = kind => HANDLING[ALIAS[kind] ?? kind] ?? HANDLING.tempu;
 export const NAMES = { motorcycle: ['motorcycle', 'ਮੋਟਰਸਾਈਕਲ'], scooter: ['scooter', 'ਸਕੂਟਰ'], cycle: ['cycle', 'ਸਾਈਕਲ'], rikshaw: ['rickshaw', 'ਰਿਕਸ਼ਾ'], auto: ['auto', 'ਆਟੋ'], tempu: ['tempo', 'ਟੈਂਪੂ'], tractor: ['tractor', 'ਟਰੈਕਟਰ'], ganna: ['tractor', 'ਟਰੈਕਟਰ'], grain: ['tractor', 'ਟਰੈਕਟਰ'], truck: ['truck', 'ਟਰੱਕ'], bus: ['bus', 'ਬੱਸ'], car: ['car', 'ਕਾਰ'], jeep: ['jeep', 'ਜੀਪ'], pickup: ['pickup', 'ਪਿਕਅੱਪ'], combine: ['combine', 'ਕੰਬਾਈਨ'], sports: ['sports car', 'ਸਪੋਰਟਸ ਕਾਰ'], suv: ['SUV', 'ਐੱਸਯੂਵੀ'], van: ['van', 'ਵੈਨ'], delivery: ['delivery van', 'ਡਿਲਿਵਰੀ ਵੈਨ'], superbike: ['sports bike', 'ਸਪੋਰਟਸ ਬਾਈਕ'] };
 NAMES.horse = ['horse', 'ਘੋੜਾ'];   // chhauni horses (horse.js): borrowed from Baba Bir Singh like any vehicle
+/** The word a villager says in romanised lines (gaddi, ghoda), and which ones are feminine (di/meri, ਦੀ/ਮੇਰੀ). Loanwords like tractor, bus, truck stay. */
+const SAY = { horse: 'ghoda', car: 'gaddi', suv: 'gaddi', sports: 'sports gaddi', cycle: 'saikal' }, FEM = new Set(['car', 'suv', 'sports', 'cycle', 'jeep', 'bus', 'van', 'delivery', 'combine', 'scooter']);
+export const roman = kind => SAY[kind] ?? NAMES[kind][0];
+/** da/di, mera/meri in romanised and Gurmukhi. */
+export const of = kind => FEM.has(kind) ? ['di', 'ਦੀ', 'meri', 'ਮੇਰੀ', 'ਆਪਣੀ'] : ['da', 'ਦਾ', 'mera', 'ਮੇਰਾ', 'ਆਪਣਾ'];
 /* Padroni dei mezzi parcheggiati (stanno in casa lì vicino) e come si chiamano gli autisti del traffico. */
 const CALL = { kisaan: ['Chacha ji', 'ਚਾਚਾ ਜੀ', 'Chacha ji'], bapu: ['Bapu ji', 'ਬਾਪੂ ਜੀ', 'Bapu ji'], yaar: ['Veere', 'ਵੀਰੇ', 'Veere'], munda: ['Veere', 'ਵੀਰੇ', 'Veere'], taya: ['Taya ji', 'ਤਾਇਆ ਜੀ', 'Taya ji'], bhaji: ['Bhaji', 'ਭਾਜੀ', 'Bhaji'] };
 const MODEL = { kisaan: 'kisaan', taya: 'bapu', yaar: 'munda', bhaji: 'munda', bapu: 'bapu' };   // modelli già usati dagli autisti del traffico
@@ -70,6 +75,8 @@ const OWNERS = [[['Gurmeet chacha', 'ਗੁਰਮੀਤ ਚਾਚਾ'], 'kisaan'
 const line = (who, roman, en, gur, choices) => ({ who, roman, en, gur, choices });
 const YOU = ['You', 'ਤੁਸੀਂ'];
 const norm = a => Math.atan2(Math.sin(a), Math.cos(a));
+/** The owner waits on the far side from where the player gets on and off (stepOff in main.js), 1.6 m out, towards the front, facing the vehicle. */
+function aside(a, r) { const f = r.fwd, k = -(r.T.hw + 1.6), o = r.T.f * 0.4; a.pos.set(r.pos.x + f.z * k + f.x * o, 0, r.pos.z - f.x * k + f.z * o); a.root.rotation.y = r.heading + Math.PI / 2; }
 
 /** Un mezzo che il giocatore può guidare: stessa interfaccia di Bike (pos, fwd, heading, speed, obj, driven, update). */
 export class Ride {
@@ -130,13 +137,13 @@ export class Lend {
   /** Il padrone in piedi accanto al suo mezzo parcheggiato, dove aspetta anche che glielo si riporti. Creato all'avvio: i materiali si scaldano col resto. */
   person(c, r) {
     const who = [MODEL[c], 'munda', 'yaar', 'player'].find(has); if (!who) return null;
-    const a = new Actor(who, this.traffic.scene), f = r.fwd, k = r.T.hw + 0.9; a.pos.set(r.pos.x + f.z * k, 0, r.pos.z - f.x * k); a.root.rotation.y = r.heading - Math.PI / 2; a.root.visible = false;
+    const a = new Actor(who, this.traffic.scene); aside(a, r); a.root.visible = false;
     collide(a.pos, 0.3, 0, null); movers.add({ x: a.pos.x, z: a.pos.z, r: 0.3, h: 1.7, ref: { person: a } }); return a;
   }
   /** Da chiamare ogni fotogramma; current: il mezzo che il giocatore guida ora (null a piedi). */
   update(dt, current, player) {
     const { g } = this;
-    if (this.note && g.ui) { const s = this.note, late = this.now() > s.due; this.note = null; g.ui.toast(t([`While you were away, ${s.owner[0]} took the ${NAMES[s.kind][0]} back.`, `ਤੁਹਾਡੇ ਪਿੱਛੋਂ ${s.owner[1]} ਆਪਣਾ ${NAMES[s.kind][1]} ਲੈ ਗਿਆ।`]), 6000); if (late) setTimeout(() => g.trust(-2), 6500); }
+    if (this.note && g.ui) { const s = this.note, late = this.now() > s.due; this.note = null; g.ui.toast(t([`While you were away, ${s.owner[0]} took the ${NAMES[s.kind][0]} back.`, `ਤੁਹਾਡੇ ਪਿੱਛੋਂ ${s.owner[1]} ${of(s.kind)[4]} ${NAMES[s.kind][1]} ਲੈ ਗਿਆ।`]), 6000); if (late) setTimeout(() => g.trust(-2), 6500); }
     for (const r of this.rides) { if (r !== current) r.update(dt, { x: 0, y: 0 }); const a = r.owner.actor; if (!a) continue; const k = a.pos.distanceTo(player.pos); a.root.visible = k < 70; if (k < 70) { a.updateAt(dt, k); if (k < 7) a.turnTo(player.pos.x, player.pos.z, dt); } }
     const d = this.deal; if (d && d.ride === current && Math.abs(current.speed) > 0.5) { d.dist += Math.abs(current.speed) * dt; d.secs += dt; }
     if (d?.actor) { const a = d.actor, k = a.pos.distanceTo(player.pos); a.updateAt(dt, k); if (k < 7) a.turnTo(player.pos.x, player.pos.z, dt); }
@@ -157,30 +164,33 @@ export class Lend {
     // Punto del mezzo più vicino al giocatore, lungo il suo asse: un bus si prende dalla porta, non dal centro.
     const edge = o => { const a = o.heading ?? o.a, T = o.T, sx = Math.sin(a), cz = Math.cos(a), k = Math.max(-T.b, Math.min(T.f, (P().x - o.pos.x) * sx + (P().z - o.pos.z) * cz)); return { x: o.pos.x + sx * k, z: o.pos.z + cz * k }; };
     const near = () => list().reduce((b, o) => { const e = edge(o), d = Math.hypot(e.x - P().x, e.z - P().z) - o.T.hw; return d < b[1] ? [o, d] : b; }, [null, 1e9])[0];
-    const busy = d => t([`Return ${d.owner.name[0]}’s ${NAMES[d.ride.kind][0]} first`, `ਪਹਿਲਾਂ ${d.owner.name[1]} ਦਾ ${NAMES[d.ride.kind][1]} ਮੋੜੋ`]);   // un prestito alla volta
+    const busy = d => t([`Return ${d.owner.name[0]}’s ${NAMES[d.ride.kind][0]} first`, `ਪਹਿਲਾਂ ${d.owner.name[1]} ${of(d.ride.kind)[1]} ${NAMES[d.ride.kind][1]} ਮੋੜੋ`]);   // un prestito alla volta
     const name = o => NAMES[o.kind], big = o => name(o)[0][0].toUpperCase() + name(o)[0].slice(1);
+    const back = () => { const d = this.deal, a = d?.actor ?? d?.owner.actor; return a ? a.pos : d ? { x: d.owner.x, z: d.owner.z } : { x: 1e4, z: 0 }; };
     return [
+      // Returning is its own choice, by the owner: getting off never ends a loan. Horses are tied back at their stall (horse.js).
+      { at: back, r: 2.6, label: () => t([`Return the ${name(this.deal.ride)[0]} to ${this.deal.owner.name[0]}`, `${name(this.deal.ride)[1]} ${this.deal.owner.name[1]} ਨੂੰ ਮੋੜੋ`]), when: () => !!this.deal && !this.deal.ride.lead && idle() && !g.ui.talking && this.home(this.deal.ride), act: () => this.give(this.deal.ride) },
       { at: () => this.deal ? edge(this.deal.ride) : { x: 1e4, z: 0 }, get r() { return 1.6 + (self.deal?.ride.T.hw ?? 0.5); }, label: () => t([`Get on the ${name(this.deal.ride)[0]}`, `${name(this.deal.ride)[1]} ’ਤੇ ਬੈਠੋ`]), when: () => !!this.deal && idle(), act: () => mount(this.deal.ride) },
       { at: () => { const o = near(); return o ? edge(o) : { x: 1e4, z: 0 }; }, get r() { return 1.8 + (near()?.T.hw ?? 0.5); }, when: () => !this.waving && idle() && !g.ui.talking,
-        label: () => { const o = near(), d = this.deal; if (d) return busy(d); return o.path ? t([`Wave down the ${name(o)[0]}`, `${name(o)[1]} ਨੂੰ ਰੁਕਵਾਓ`]) : t([`${big(o)} of ${o.owner.name[0]}`, `${o.owner.name[1]} ਦਾ ${name(o)[1]}`]); },
+        label: () => { const o = near(), d = this.deal; if (d) return busy(d); return o.path ? t([`Wave down the ${name(o)[0]}`, `${name(o)[1]} ਨੂੰ ਰੁਕਵਾਓ`]) : t([`${big(o)} of ${o.owner.name[0]}`, `${o.owner.name[1]} ${of(o.kind)[1]} ${name(o)[1]}`]); },
         act: () => { const o = near(); if (this.deal) return g.ui.toast(busy(this.deal)); if (!o.path) return this.ask(o); this.waving = o; this.traffic.stop(o); g.ui.toast(t(['You raise a hand: it slows down.', 'ਹੱਥ ਦਿੱਤਾ: ਹੌਲੀ ਹੋ ਰਿਹਾ।'])); } },
     ];
   }
   /** Il dialogo col padrone: chiedere, prendere senza chiedere o lasciar stare. ride: parcheggiato; v: mezzo del traffico fermato. */
   async ask(ride, v) {
-    const g = this.g, ui = g.ui, kind = ride?.kind ?? v.kind, veh = NAMES[kind], who = v ? v.view.who : null, call = v ? CALL[who] ?? CALL.yaar : ride.owner.call, owner = ride ? ride.owner.name : [call[0], call[1]];
+    const g = this.g, ui = g.ui, kind = ride?.kind ?? v.kind, veh = NAMES[kind], who = v ? v.view.who : null, call = v ? CALL[who] ?? CALL.yaar : ride.owner.call, owner = ride ? ride.owner.name : [call[0], call[1]], rv = roman(kind), gen = of(kind);
     const duty = v && handling(kind).big;   // bus e camion con l'autista in servizio: si può solo chiedere
     const choices = [[[`Ask to borrow the ${veh[0]}`, `${veh[1]} ਮੰਗੋ`], 'ask'], ...(duty ? [] : [[['Take it without asking', 'ਬਿਨਾਂ ਪੁੱਛੇ ਲੈ ਜਾਓ'], 'take']]), [['Never mind', 'ਰਹਿਣ ਦਿਓ'], 'no']];
-    const pick = await ui.say([...(ride?.owner.say ? [line(owner, ...ride.owner.say)] : []), v ? line(owner, 'Haan ji, ki gall ae?', 'Yes, what is it?', 'ਹਾਂ ਜੀ, ਕੀ ਗੱਲ ਏ?', choices) : line(YOU, `Eh ${owner[0]} da ${veh[0]} ae.`, `This is ${owner[0]}’s ${veh[0]}.`, `ਇਹ ${owner[1]} ਦਾ ${veh[1]} ਏ।`, choices)]);
+    const pick = await ui.say([...(ride?.owner.say ? [line(owner, ...ride.owner.say)] : []), v ? line(owner, 'Haan ji, ki gall ae?', 'Yes, what is it?', 'ਹਾਂ ਜੀ, ਕੀ ਗੱਲ ਏ?', choices) : line(YOU, `Eh ${owner[0]} ${gen[0]} ${rv} ae.`, `This is ${owner[0]}’s ${veh[0]}.`, `ਇਹ ${owner[1]} ${gen[1]} ${veh[1]} ਏ।`, choices)]);
     const release = () => { if (v) this.traffic.stop(v, false); };
     if (pick === 'ask') {
       const roll = Math.random(), a = answer(g.save.trust, roll, handling(kind).big);
-      await ui.say([line(YOU, `${call[2]}, ${veh[0]} de do thodi der layi?`, `${call[0]}, could I borrow your ${veh[0]} for a while?`, `${call[1]}, ${veh[1]} ਦੇ ਦਿਓ ਥੋੜ੍ਹੀ ਦੇਰ ਲਈ?`)]);
+      await ui.say([line(YOU, `${call[2]}, ${rv} de do thodi der layi?`, `${call[0]}, could I borrow your ${veh[0]} for a while?`, `${call[1]}, ${veh[1]} ਦੇ ਦਿਓ ਥੋੜ੍ਹੀ ਦੇਰ ਲਈ?`)]);
       // Solo i mezzi parcheggiati si tengono per giorni: chi passa in strada ha da andare, e bus e camion sono in servizio.
       const len = a === 'no' || v ? 'today' : await ui.say([line(owner, 'Haan, par kinni der layi?', 'Yes, but for how long?', 'ਹਾਂ, ਪਰ ਕਿੰਨੀ ਦੇਰ ਲਈ?', Object.entries(LOANS).map(([k, l]) => [l.label, k]))]);
       if (len !== 'today') {
         const ok = lends(g.save.trust, roll, len), w = by(due(g.save.day, g.save.clock, a, len), g.save.day);
-        await ui.say([ok ? line(owner, `Theek ae, rakh lai. Bas dhyaan naal chalayin, te ${w[2]} mod dayin.`, `All right, keep it. Just ride carefully, and bring it back ${w[0]}.`, `ਠੀਕ ਏ, ਰੱਖ ਲੈ। ਬੱਸ ਧਿਆਨ ਨਾਲ ਚਲਾਈਂ, ਤੇ ${w[1]} ਮੋੜ ਦੇਈਂ।`)
+        await ui.say([ok ? line(owner, `Theek ae, rakh lai. Bas dhyaan naal chalayin, te ${w[2]} mod dayin.`, `All right, keep it. Just ${handling(kind).two || handling(kind).pedal || kind === 'horse' ? 'ride' : 'drive'} carefully, and bring it back ${w[0]}.`, `ਠੀਕ ਏ, ਰੱਖ ਲੈ। ਬੱਸ ਧਿਆਨ ਨਾਲ ਚਲਾਈਂ, ਤੇ ${w[1]} ਮੋੜ ਦੇਈਂ।`)
           : line(owner, 'Enne din nahi puttar. Aj layi lai ja, baaki fer dekhange.', 'Not for that long. Take it for today, we’ll see about more another time.', 'ਇੰਨੇ ਦਿਨ ਨਹੀਂ ਪੁੱਤਰ। ਅੱਜ ਲਈ ਲੈ ਜਾ, ਬਾਕੀ ਫੇਰ ਵੇਖਾਂਗੇ।')]);
         if (ok) return this.open(ride, v, owner, true, a, len);
       }
@@ -191,7 +201,7 @@ export class Lend {
       return a === 'no' ? release() : this.open(ride, v, owner, true, a);
     }
     if (pick === 'take') {
-      await ui.say([line(owner, `Oye! Mera ${veh[0]}? Puchh ta lainda!`, `Hey! My ${veh[0]}? You could at least ask!`, `ਓਏ! ਮੇਰਾ ${veh[1]}? ਪੁੱਛ ਤਾਂ ਲੈਂਦਾ!`), line(owner, 'Chal lai ja, par do ghante ch wapas. Te eh gall saare pind ch jaugi.', 'Fine, take it, but back in two hours. And the whole pind will hear about this.', 'ਚੱਲ ਲੈ ਜਾ, ਪਰ ਦੋ ਘੰਟੇ ’ਚ ਵਾਪਸ। ਤੇ ਇਹ ਗੱਲ ਸਾਰੇ ਪਿੰਡ ’ਚ ਜਾਊ।')]);
+      await ui.say([line(owner, `Oye! ${gen[2][0].toUpperCase() + gen[2].slice(1)} ${rv}? Puchh ta lainda!`, `Hey! My ${veh[0]}? You could at least ask!`, `ਓਏ! ${gen[3]} ${veh[1]}? ਪੁੱਛ ਤਾਂ ਲੈਂਦਾ!`), line(owner, 'Chal lai ja, par do ghante ch wapas. Te eh gall saare pind ch jaugi.', 'Fine, take it, but back in two hours. And the whole pind will hear about this.', 'ਚੱਲ ਲੈ ਜਾ, ਪਰ ਦੋ ਘੰਟੇ ’ਚ ਵਾਪਸ। ਤੇ ਇਹ ਗੱਲ ਸਾਰੇ ਪਿੰਡ ’ਚ ਜਾਊ।')]);
       g.save.complaints = (g.save.complaints ?? 0) + 1; g.trust(TAKE); return this.open(ride, v, owner, false, 'take');
     }
     release();
@@ -201,7 +211,7 @@ export class Lend {
     const g = this.g; let owner, actor = null, body = null;
     if (v) {
       const view = this.traffic.take(v); ride = new Ride(v.kind, view, this.audio); ride.place(v.pos.x, v.pos.z, v.a); actor = view.driver; view.driver = null;
-      const f = ride.fwd, k = ride.T.hw + 0.9; actor.pos.set(ride.pos.x + f.z * k, 0, ride.pos.z - f.x * k); actor.root.rotation.set(0, ride.heading - Math.PI / 2, 0); actor.play('idle', 0.3); actor.root.visible = true;
+      aside(actor, ride); actor.root.rotation.x = actor.root.rotation.z = 0; actor.play('idle', 0.3); actor.root.visible = true;
       body = { x: actor.pos.x, z: actor.pos.z, r: 0.3, h: 1.7, ref: { person: actor } }; movers.add(body); owner = { name, x: actor.pos.x, z: actor.pos.z };
     } else owner = ride.owner;
     this.deal = { ride, owner, actor, body, view: v ? ride.view : null, asked, len, due: due(g.save.day, g.save.clock, how, len), dist: 0, secs: 0 };
@@ -209,11 +219,15 @@ export class Lend {
     g.ui.toast(t([`Bring it back to ${name[0]} ${w[0]}. Marked on the map (M).`, `${w[1]} ${name[1]} ਨੂੰ ਮੋੜ ਦਿਓ। ਨਕਸ਼ੇ ’ਤੇ ਲੱਗ ਗਿਆ (M)।`]), 6000);
     if (ride.lead) ride.lead(); else this.mount?.(ride); return ride;   // a horse: the reins first (horse.js)
   }
-  /** Sceso dal mezzo: vicino al padrone è restituito. */
   /** Salva il prestito; per un mezzo parcheggiato anche dove lo si è lasciato, così sopravvive alla chiusura del gioco. */
   keep() { const d = this.deal, r = d.ride, i = d.view ? null : this.rides.indexOf(r); this.g.save.lend = { kind: r.kind, owner: d.owner.name, due: d.due, asked: d.asked, len: d.len, i, x: r.pos.x, z: r.pos.z, a: r.heading, dist: d.dist, secs: d.secs }; this.g.persist(); }
-  async parked(ride) {
-    const d = this.deal, g = this.g; if (d?.ride !== ride) return; if (Math.hypot(ride.pos.x - d.owner.x, ride.pos.z - d.owner.z) > 9) return this.keep();
+  /** Got off: the loan goes on, wherever it is parked (only give() returns it). */
+  parked(ride) { if (this.deal?.ride === ride) this.keep(); }
+  /** Parked near enough to the owner to hand it back? */
+  home(ride) { const o = this.deal?.owner; return !!o && Math.hypot(ride.pos.x - o.x, ride.pos.z - o.z) <= 9; }
+  /** Hands it back on purpose (the return action, or tying the horse at its stall): the owner's verdict and the trust. */
+  async give(ride) {
+    const d = this.deal, g = this.g; if (d?.ride !== ride) return; if (!this.home(ride)) return this.keep();
     const r = verdict({ asked: d.asked, due: d.due, now: this.now(), hits: ride.hits, dist: d.dist, secs: d.secs, len: d.len }), o = d.owner.name;
     await g.ui.say([...(d.asked ? [] : [line(YOU, 'Maafi ji, galti ho gayi. Agge ton puchh ke lavanga.', 'Sorry ji, my mistake. Next time I’ll ask first.', 'ਮਾਫ਼ੀ ਜੀ, ਗ਼ਲਤੀ ਹੋ ਗਈ। ਅੱਗੇ ਤੋਂ ਪੁੱਛ ਕੇ ਲਵਾਂਗਾ।')]),
       r.late ? line(o, 'Bada late kar ditta, main udeekda hi reh gaya.', 'Very late. I was left waiting.', 'ਬੜਾ ਲੇਟ ਕਰ ਦਿੱਤਾ, ਮੈਂ ਉਡੀਕਦਾ ਹੀ ਰਹਿ ਗਿਆ।') : !r.used ? line(o, 'Hune hi mod laya? Chal, koi gall nahi.', 'Back already? Well, no matter.', 'ਹੁਣੇ ਹੀ ਮੋੜ ਲਿਆਇਆ? ਚੱਲ, ਕੋਈ ਗੱਲ ਨਹੀਂ।') : line(o, 'Shabash, vele sir mod ditta. Fer lorh hove taan das dayin.', 'Well done, back on time. Ask again whenever you need it.', 'ਸ਼ਾਬਾਸ਼, ਵੇਲੇ ਸਿਰ ਮੋੜ ਦਿੱਤਾ। ਫੇਰ ਲੋੜ ਹੋਵੇ ਤਾਂ ਦੱਸ ਦੇਈਂ।'),

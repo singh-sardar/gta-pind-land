@@ -112,10 +112,12 @@ export class Stable {
   /** The borrowed horse, if one is out. */
   get mine() { const r = this.g.lend?.deal?.ride; return this.steeds.includes(r) ? r : null; }
   get led() { return this.mine?.led ?? false; }
+  /** Led away from its stall: just borrowed it still stands there, and E means get on, not hand it back. */
+  get out() { const r = this.mine; return !!r && Math.hypot(r.pos.x - r.stall[0], r.pos.z - r.stall[1]) > 1.5; }
   actions(idle) {
     const g = this.g, self = this, stall = () => { const s = this.mine?.stall; return s ? { x: s[0], z: s[1] } : { x: 1e4, z: 0 }; };
     return [
-      { at: stall, r: 3.2, label: ['Tie the horse back at its stall', 'ਘੋੜਾ ਥਾਨ ’ਤੇ ਬੰਨ੍ਹ ਦਿਓ'], when: () => this.led, act: async () => { const r = this.mine; g.player.face(r.pos.x, r.pos.z); r.led = false; await g.lend.parked(r); if (g.lend.deal?.ride === r) r.led = true; else { r.tie(); snort(); } } },
+      { at: stall, r: 3.2, label: ['Tie the horse back at its stall', 'ਘੋੜਾ ਥਾਨ ’ਤੇ ਬੰਨ੍ਹ ਦਿਓ'], when: () => this.led && this.out, act: async () => { const r = this.mine; g.player.face(r.pos.x, r.pos.z); r.led = false; await g.lend.give(r); if (g.lend.deal?.ride === r) r.led = true; else { r.tie(); snort(); } } },
       { at: () => { const r = this.mine; if (!r) return { x: 1e4, z: 0 }; return r.led ? r.pos : { x: r.pos.x + r.fwd.x * HEAD, z: r.pos.z + r.fwd.z * HEAD }; }, get r() { return self.led ? 2.6 : 1.3; }, label: () => t(this.led ? ['Get on the horse', 'ਘੋੜੇ ’ਤੇ ਚੜ੍ਹੋ'] : ['Lead the horse by the reins', 'ਘੋੜੇ ਦੀਆਂ ਵਾਗਾਂ ਫੜੋ']), when: () => !!this.mine && g.mode === 'walk' && (this.led || idle()),
         act: () => { const r = this.mine; if (r.led) { r.led = false; g.lend.mount(r); } else { r.untie(); r.led = true; snort(); } } },
     ];

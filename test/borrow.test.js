@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.localStorage = { getItem: () => null };
-const { answer, due, verdict, bump, TAKE, USE, handling, HANDLING, NAMES, LOANS, lends, by } = await import('../src/borrow.js');
+const { answer, due, verdict, bump, TAKE, USE, handling, HANDLING, NAMES, LOANS, lends, by, roman, of, Lend } = await import('../src/borrow.js');
+const { parked, roads } = await import('../src/layout.js');
 const { TYPES } = await import('../src/traffic.js');
 
 test('la risposta dipende dalla fiducia: chi è stimato riceve un sì, chi ha fama di prendere senza chiedere un no', () => {
@@ -68,4 +69,26 @@ test('niente fiducia gratis: riportarlo subito o dopo due passi non vale niente,
 test('ogni mezzo del traffico si può guidare, con nome in due lingue', () => {
   for (const k of Object.keys(TYPES)) { const h = handling(k); assert.ok(h.top > 0 && h.acc > 0 && h.wb > 0 && h.cam > 0, k); assert.equal(NAMES[k].length, 2, k); }
   assert.ok(HANDLING.bus.acc < HANDLING.motorcycle.acc && HANDLING.bus.steer < HANDLING.cycle.steer && HANDLING.rikshaw.top < HANDLING.cycle.top);
+});
+
+test('nelle righe romanizzate le parole del pind: ghoda, gaddi, con il genere giusto', () => {
+  assert.equal(roman('horse'), 'ghoda'); assert.equal(roman('car'), 'gaddi'); assert.equal(roman('tractor'), 'tractor');
+  assert.equal(of('car')[0], 'di'); assert.equal(of('horse')[2], 'mera'); assert.equal(of('bus')[1], 'ਦੀ');
+});
+
+test('i mezzi parcheggiati stanno fuori dalle strade (il cortile della mandi è un parcheggio)', () => {
+  const seg = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, k = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - dx * k, z - az - dz * k); };
+  for (const [kind, x, z, a] of parked) {
+    const T = TYPES[kind], sx = Math.sin(a), cz = Math.cos(a);
+    for (const o of [T.f, 0, -T.b]) for (const s of [-T.hw, 0, T.hw]) { const px = x + sx * o + cz * s, pz = z + cz * o - sx * s;
+      for (const r of roads) if (r.w < 10) for (let i = 1; i < r.pts.length; i++) assert.ok(seg(px, pz, r.pts[i - 1], r.pts[i]) >= r.w / 2, `${kind} at ${x}, ${z} is on a road`); }
+  }
+});
+
+test('scendere dal mezzo accanto al padrone non chiude il prestito: si restituisce solo con la scelta apposta', () => {
+  const ride = { pos: { x: 1, z: 1 } }; let kept = 0, closed = 0;
+  const me = { deal: { ride, owner: { x: 0, z: 0 } }, keep: () => kept++, close: () => closed++ };
+  Lend.prototype.parked.call(me, ride);
+  assert.equal(kept, 1); assert.equal(closed, 0); assert.ok(me.deal);
+  assert.ok(Lend.prototype.home.call(me, ride)); assert.ok(!Lend.prototype.home.call(me, { pos: { x: 20, z: 0 } }));
 });
