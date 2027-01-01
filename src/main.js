@@ -1,7 +1,7 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
-import { manager, loadModels, spawn, has, ktx2, texturesReady } from './assets.js';
-import { createGround, createCanopy } from './ground.js';
+import { manager, loadModels, spawn, has, ktx2, texturesReady, ktx2Span } from './assets.js';
+import { createGround, createCanopy, preloadGround } from './ground.js';
 import { Particles } from './particles.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
@@ -78,7 +78,9 @@ const save = { step: 0, season: 0, money: 12500, style: 'parna', color: '#c8431b
 const renderer = new WebGPURenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance', forceWebGL: location.search.includes('webgl') });   // WebGPU, o WebGL 2 dove manca (?webgl per provarlo)
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.autoClear = true;   // tono e gamma li decide la post-produzione
-await renderer.init(); ktx2.detectSupport(renderer);
+// Load phases in ms (perf.load, or window.loadTimes): each lap is the time since the previous one; modules = page start to here.
+const loadTimes = window.loadTimes = { modules: Math.round(performance.now()) }; let lapAt = performance.now(); const lap = k => { const n = performance.now(); loadTimes[k] = Math.round(n - lapAt); lapAt = n; };
+await renderer.init(); ktx2.detectSupport(renderer); lap('rendererInit');
 // WebGL without sRGB S3TC (some ANGLE drivers): a DXT pick would fail to upload and leave the material black, BC7 or RGBA instead
 if (!renderer.backend.isWebGPUBackend && !renderer.backend.extensions.has('WEBGL_compressed_texture_s3tc_srgb')) ktx2.workerConfig.dxtSupported = false;
 // GPU reset, driver update or sleep on Windows: three stops drawing for good. Save and reload once (not in a loop) to get a fresh device.
@@ -923,6 +925,7 @@ if (perf) {   // misura da console: await perf.measure('wide') su una delle vist
   };
   perf.all = async () => ({ gate: await perf.measure('gate'), wide: await perf.measure('wide'), street: await perf.measure('street') });
 }
+if (perf) perf.load = loadTimes;
 window.perf = perf;
 let nav = null, path = null, navT = 0, heard = null;
 const heading = () => mode === 'drive' || onBike() || lent ? vehicle().heading : player.root.rotation.y, here = () => mode === 'drive' || onBike() || lent ? vehicle().pos : player.pos;
@@ -971,11 +974,12 @@ const person = n => { const b = { x: n.pos.x, z: n.pos.z, r: 0.3, h: 1.7, ref: {
 async function init() {
   manager.onProgress = (_, n, tot) => { $('load').firstElementChild.style.width = `${n / tot * 100}%`; if (!g.titleShot) $('b-play').textContent = n < tot ? t(['Loading', 'ਲੋਡ ਹੋ ਰਿਹਾ']) + ` ${Math.round(n / tot * 100)}%` : t(['Preparing the pind…', 'ਪਿੰਡ ਤਿਆਰ ਹੋ ਰਿਹਾ…']); };
   const TIPS = [['Doaba is the land between the Beas and the Sutlej.', 'ਦੁਆਬਾ ਬਿਆਸ ਤੇ ਸਤਲੁਜ ਦੇ ਵਿਚਕਾਰਲੀ ਧਰਤੀ ਹੈ।'], ['Winter rain helps the wheat. April storms flatten it.', 'ਸਿਆਲ ਦਾ ਮੀਂਹ ਕਣਕ ਲਈ ਚੰਗਾ, ਵਿਸਾਖ ਦਾ ਝੱਖੜ ਮਾੜਾ।'], ['Music plays only from your phone or a vehicle. The rest is nature.', 'ਗਾਣੇ ਸਿਰਫ਼ ਫ਼ੋਨ ਜਾਂ ਗੱਡੀ ’ਤੇ। ਬਾਕੀ ਸਭ ਕੁਦਰਤ।'], ['Press J to see which places you still have to discover.', 'J ਦੱਬ ਕੇ ਵੇਖੋ ਕਿਹੜੀਆਂ ਥਾਂਵਾਂ ਲੱਭਣੀਆਂ ਬਾਕੀ ਨੇ।'], ['Hold E in your field to work it by hand.', 'ਹੱਥੀਂ ਵਾਹੀ ਲਈ ਆਪਣੇ ਖੇਤ ਵਿੱਚ E ਦੱਬੀ ਰੱਖੋ।']]; let tip = Math.floor(Math.random() * TIPS.length); const showTip = () => { $('tip').textContent = t(TIPS[tip++ % TIPS.length]); }; showTip(); const tips = setInterval(showTip, 4000);
-  const [clips, colliders, anims] = await Promise.all([loadModels(['buildings', 'props', 'trees', 'crops', 'vehicles', 'traffic', 'animals', 'people', 'places', 'dastars', 'anims']), fetch('models/buildings-colliders.json').then(r => r.json()).catch(() => ({})), fetch('models/anims.json').then(r => r.json()).catch(() => ({}))]);
+  preloadGround(); audio.prepare();   // the audio graph is built while the main thread waits for downloads
+  const [clips, colliders, anims] = await Promise.all([loadModels(['buildings', 'props', 'trees', 'crops', 'vehicles', 'traffic', 'animals', 'people', 'places', 'dastars', 'anims']), fetch('models/buildings-colliders.json').then(r => r.json()).catch(() => ({})), fetch('models/anims.json').then(r => r.json()).catch(() => ({}))]); lap('models');
  
   weather = new Weather(scene, audio); weather.onChange = k => { if (playing) ui.toast(t(KINDS[k].name)); g.refreshStats(); };
-  ground = await createGround(g.farm, weather.u.rain); khalaView = createKhala(scene, ground.group.children[0].material, g.khala); hintMarks = new HintMarks(scene); village = createVillage(scene, colliders, camera); lamps = createNightLights(scene); estate = new Estate(scene, g); canopy = createCanopy(); scene.add(ground.group, canopy.mesh);
-  forest = new Forest(scene, renderer); crops = new CropScatter(scene, g.farm, ground.grassAt, renderer); crops.tracks = g.tracks; crops.grazed = g.grazed;
+  ground = await createGround(g.farm, weather.u.rain); lap('ground'); khalaView = createKhala(scene, ground.group.children[0].material, g.khala); hintMarks = new HintMarks(scene); village = createVillage(scene, colliders, camera); lap('village'); lamps = createNightLights(scene); estate = new Estate(scene, g); canopy = createCanopy(); scene.add(ground.group, canopy.mesh);
+  forest = new Forest(scene, renderer); crops = new CropScatter(scene, g.farm, ground.grassAt, renderer); crops.tracks = g.tracks; crops.grazed = g.grazed; lap('vegetation');
   g.tractor = new Tractor(scene); g.things = new Things(scene); g.bike = new Bike(scene, 68.5, 26.6, Math.PI - 0.35);   // la Bullet a nord del trattore, verso la strada: nessuno dei due blocca l'altro
   particles = new Particles(scene, settings.quality); g.particles = particles; for (const v of [g.tractor, g.bike]) Object.assign(v, { fx: particles, soft: ground.softAt }); g.explore = new Explore(scene, g, colliders);
   const known = registerClips([...clips.people, ...clips.anims]); for (const k in anims) if (known[k]) known[k].root = anims[k].root, known[k].marks = anims[k].marks, known[k].speed = anims[k].speed;   // curve di avanzamento, contatti, m/s del passo
@@ -991,7 +995,7 @@ async function init() {
   npc('chacha', 'kisaan', 92.5, 29.2, 0.6, 'idle').turns = true; npc('bibi', 'chachi', 3.4, 31, -1.5, 'idle').turns = true;
   setTea({ ...hv(-7, 1.4), a: 0, price: 0 }, { ...toWorld(PLACES.shop, 2.2, 3.4), a: 0, price: 10 });
   { const s = stall(), p = STALL, a = outward(); s.position.set(p.x, floorAt(p.x, p.z), p.z); s.rotation.y = a; scene.add(s); addBox(p.x, p.z, 1.7, 1.3, 1.9, a); }   // hatti dei vestiti
-  clipsKnown = known; crowd = new Crowd(scene, known); g.spar = new Spar(scene, g); g.gatka = new Gatka(scene, g); g.langar = new Langar(scene, g); g.traffic = new TrafficView(scene, { audio, lamps: o => village.findLamps?.(o) }); g.lend = new Lend(g, g.traffic, audio); interactions.push(...g.lend.actions(borrowRide, () => !g.carrying && !g.leading && !held)); interactions.push(...g.langar.actions(idleHands)); wedding = new Wedding(scene, g, known); village.findLamps(scene);
+  lap('player+npc'); clipsKnown = known; crowd = new Crowd(scene, known); lap('crowd'); g.spar = new Spar(scene, g); g.gatka = new Gatka(scene, g); g.langar = new Langar(scene, g); g.traffic = new TrafficView(scene, { audio, lamps: o => village.findLamps?.(o) }); g.lend = new Lend(g, g.traffic, audio); interactions.push(...g.lend.actions(borrowRide, () => !g.carrying && !g.leading && !held)); interactions.push(...g.langar.actions(idleHands)); wedding = new Wedding(scene, g, known); village.findLamps(scene); lap('traffic+wedding');
   herd = new Herd(clips.animals, scene); herd.grazed = g.grazed; Object.assign(herd, { fx: particles, soft: ground.softAt, ruts: g.ruts }); g.herd = herd; const an = (...a) => herd.add(...a);
   g.cow = an('buffalo', g.spots.shed.x, g.spots.shed.z, 0, true);
   const cow2 = hv(6, -0.6); an('cow', cow2.x, cow2.z, g.spots.shedAngle, true);
@@ -1006,14 +1010,14 @@ async function init() {
     interactions.push({ at: () => vine.find(o => o.visible)?.position ?? g.spots.kaddu, r: 1.6, label: ['Pick the kaddu', 'ਕੱਦੂ ਤੋੜੋ'], when: () => quests.step.kaddu && vine.some(o => o.visible), act() { (vine.find(o => o.visible && o.position.distanceTo(player.pos) < 1.6) ?? vine.find(o => o.visible)).visible = false; g.picked++; audio.ui('good'); } });
   }
   rope = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(39), 3)), new THREE.LineBasicMaterial({ color: 0xc8a86a })); rope.frustumCulled = false; rope.visible = false; scene.add(rope, tieCloth);
-  ui.drawMap(); await g.setSeason(save.season); quests = new Quests(g, save.step);
+  lap('herd+props'); ui.drawMap(); lap('map'); await g.setSeason(save.season); lap('season'); quests = new Quests(g, save.step);
   Object.defineProperties(g, Object.getOwnPropertyDescriptors({ weather, crowd, estate, wedding, post, sky, fx, audio, scene, camera, renderer, player, ui, village, crops, forest, get quests() { return quests; }, get mode() { return mode; }, view(y, p) { yaw = y; pitch = p; snap = true; }, mount, dismount, ride, keys, pressed, tick, things: g.things, clips: known, get held() { return held; } }));   // descrittori, non Object.assign: i getter restano vivi per window.game
   window.game = g;
-  { const at = (x, z) => { const p = hv(x, z); return new THREE.Vector3(p.x, floorAt(p.x, p.z), p.z); }; cloths = hangCloth(scene, renderer, { tractor: g.tractor?.obj, line: [at(2.6, 5.6), at(5.6, 5.6)] }); await cloths?.warm(renderer); g.cloths = cloths; }   // stoffa libera sulla GPU (clothsim.js)
+  { const at = (x, z) => { const p = hv(x, z); return new THREE.Vector3(p.x, floorAt(p.x, p.z), p.z); }; lap('quests'); cloths = hangCloth(scene, renderer, { tractor: g.tractor?.obj, line: [at(2.6, 5.6), at(5.6, 5.6)] }); await cloths?.warm(renderer); g.cloths = cloths; lap('clothWarm'); }   // stoffa libera sulla GPU (clothsim.js)
   mirrorGlass = makeMirror(scene, camera);
-  const busy = s => { $('b-play').textContent = t(s); }; busy(['Preparing textures…', 'ਟੈਕਸਚਰ ਤਿਆਰ ਹੋ ਰਹੇ…']); await texturesReady(); busy(['Preparing shaders…', 'ਸ਼ੇਡਰ ਤਿਆਰ ਹੋ ਰਹੇ…']); await warmUp(); audio.prepare();   // never show a material before its photo textures arrive
+  lap('mirror'); $('b-play').textContent = t(['Preparing shaders…', 'ਸ਼ੇਡਰ ਤਿਆਰ ਹੋ ਰਹੇ…']); await warmUp();
   clearInterval(tips); $('tip').hidden = $('load').hidden = true; const b = $('b-play'); b.disabled = false; playLabel(); b.focus(); $('b-new').hidden = !saved;
-  g.titleShot = true; frame();
+  g.titleShot = true; frame(); lap('firstFrameCpu'); requestAnimationFrame(() => requestAnimationFrame(() => { lap('firstFrames'); loadTimes.total = Math.round(performance.now()); loadTimes.ktx2 = ktx2Span(); }));
 }
 /* Riscaldamento: tutto visibile per un attimo e compilato per il passaggio vero della scena (MRT, MSAA) e per le ombre,
    così la partita non si ferma a compilare quando appare qualcosa di nuovo (vestiti a 13 m, matrimonio, pioggia, LOD). */
@@ -1023,12 +1027,13 @@ async function warmUp() {
   const late = ['ganna_load', 'trolley'].filter(has).map(n => scene.add(spawn(n)).children.at(-1));   // carichi che il traffico crea dopo (canne, trolley col grano)
   weather.camera = camera; weather.roofs(renderer, scene, trees, spawn, has); relight(true);   // tetti per la pioggia e prima luce del cielo
   const saved = [];
-  scene.traverse(o => { saved.push([o, o.visible, o.frustumCulled, o.count]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; });
+  scene.traverse(o => { saved.push([o, o.visible, o.frustumCulled, o.count]); o.visible = true; o.frustumCulled = false; if (o.isInstancedMesh && !o.count) o.count = 1; }); lap('warmPrep');
   const sp = post.scenePass;
   renderer.setRenderTarget(sp.renderTarget); renderer.setMRT(sp.getMRT());
-  await renderer.compileAsync(scene, camera);
-  renderer.setRenderTarget(null); renderer.setMRT(null); await mirrorGlass?.warm(renderer, player.root, tieCloth);
-  sun.shadow.needsUpdate = true; post.render(fx, 0);   // un fotogramma vero (sotto la schermata di caricamento): ombre e post
+  await renderer.compileAsync(scene, camera); lap('compileAsync');   // compiled while the KTX2 workers still transcode: programs don't depend on the texture data
+  await texturesReady(); lap('texturesReady');   // never show a material before its photo textures arrive
+  renderer.setRenderTarget(null); renderer.setMRT(null); await mirrorGlass?.warm(renderer, player.root, tieCloth); lap('mirrorWarm');
+  sun.shadow.needsUpdate = true; post.render(fx, 0); lap('warmFrame');   // un fotogramma vero (sotto la schermata di caricamento): ombre e post
   for (const [o, v, f, c] of saved) { o.visible = v; o.frustumCulled = f; if (o.isInstancedMesh) o.count = c; }
   scene.remove(...late);
 }

@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 import { ktx2 } from './assets.js';
-import { WORLD, POND, KHAAL, CANAL, spots, roads, fields, PLACES, houses, CROPS } from './layout.js';
+import { WORLD, POND, KHAAL, CANAL, fields, CROPS } from './layout.js';
 import { FIELD, KH, LEVEL } from './farm.js';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
 import { Discard, Fn, If, abs, attribute, cameraPosition, distance, floor, fract, int, screenCoordinate, uniformArray, varying, positionGeometry, cameraViewMatrix, clamp, cos, dFdx, dFdy, dot, float, length, max, mix, normalWorldGeometry, normalize, output, positionView, positionWorld, select, sin, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { sky } from './weather.js';
 import { h21, vnoise } from './tsl.js';
 import { splitGrid } from './meshlets.js';
+import { RES, loadMasks } from './masks.js';
 import { SETTLE, soilStamps, stampTill } from './soil.js';
 
 const LAYERS = [['sparse_grass', 2], ['brown_mud_dry', 2.2], ['worn_brick_floor', 2], ['farm_soil', 2.4], ['road_damaged_clean', 4], ['raked_dirt', 2.4], ['grass_path_2', 2]];
-const RES = 3072, PX = RES / WORLD;   // ~38 cm per texel sul mondo da 1160 m
+const PX = RES / WORLD;
 const RW = 512, RC = 0.25, RSNAP = 32;   // solchi delle ruote e impronte: finestra di 128 m attorno alla camera, 25 cm per texel
 
 export function heightAt(x, z) {
@@ -21,37 +22,10 @@ export function heightAt(x, z) {
   return h;
 }
 
-/** Maschere dipinte dalla pianta: A = (sterrato, mattoni, terra coltivata), B = (asfalto, umido, prato vietato). */
-function paintMasks() {
-  const make = () => { const c = document.createElement('canvas'); c.width = c.height = RES; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, RES, RES); g.setTransform(PX, 0, 0, PX, RES / 2, RES / 2); g.globalCompositeOperation = 'lighter'; g.lineCap = g.lineJoin = 'round'; return g; };
-  const a = make(), b = make();
-  const rect = (g, col, x, z, w, d) => { g.fillStyle = col; g.fillRect(x - w / 2, z - d / 2, w, d); };
-  for (const f of fields) rect(a, '#00f', (f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2, f.x1 - f.x0, f.z1 - f.z0);
-  a.filter = 'blur(2px)';
-  // Terra battuta attorno alle case, aia della mandi, riva dello stagno.
-  for (const h of houses) rect(a, '#800', h.x, h.z, 15, 15);
-  rect(a, '#a00', PLACES.haveli.x, PLACES.haveli.z, 15, 19); rect(a, '#b00', PLACES.mandi.x, PLACES.mandi.z, 34, 40);
-  rect(a, '#c00', 85, 24, 9, 17); rect(a, '#a00', 88, 46, 4, 12);
-  a.fillStyle = '#c00'; a.beginPath(); a.ellipse(POND.x, POND.z, POND.rx + 4, POND.rz + 4, 0, 0, 7); a.fill();
-  a.beginPath(); a.arc(0, 0, 11, 0, 7); a.fill();
-  a.beginPath(); a.arc(27, -90, 14, 0, 7); a.fill();
-  a.beginPath(); a.arc(-67, -43, 6.8, 0, 7); a.fill();   // chhauni: terra battuta
-  rect(a, '#c00', CANAL.x, 0, CANAL.w + 6, WORLD);
-  for (const s of spots) if (s.model) { const [w, d] = { akhara: [11, 11], bhatta: [30, 22], kabaddi: [14, 11], dhaba: [16, 15], school: [20, 13], gur: [15, 13], dairy: [20, 11], bus: [8, 7], khuh: [7, 7] }[s.id] ?? [4, 4]; rect(a, s.id === 'akhara' || s.id === 'bhatta' ? '#d00' : '#900', s.x, s.z, s.rot & 1 ? d : w, s.rot & 1 ? w : d); }
-  for (const r of roads) {
-    const [g, col] = r.kind === 'asphalt' ? [b, '#f00'] : r.kind === 'brick' ? [a, '#0f0'] : [a, '#e00'];
-    const line = w => { g.lineWidth = w; g.beginPath(); r.pts.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](...p)); g.stroke(); };
-    g.strokeStyle = col; line(r.w);
-    if (r.kind !== 'dirt') { a.strokeStyle = '#600'; a.lineWidth = r.w + 3; a.beginPath(); r.pts.forEach((p, i) => a[i ? 'lineTo' : 'moveTo'](...p)); a.stroke(); }
-  }
-  a.fillStyle = '#0f0'; a.beginPath(); a.arc(0, 0, 8, 0, 7); a.fill();
-  rect(a, '#0f0', PLACES.gurdwara.x, PLACES.gurdwara.z + 9.5, 20, 6); rect(a, '#0f0', PLACES.gurdwara.x - 2.5, PLACES.gurdwara.z, 27, 21);
-  b.filter = 'blur(3px)'; b.fillStyle = '#0f0'; b.beginPath(); b.ellipse(POND.x, POND.z, POND.rx + 1, POND.rz + 1, 0, 0, 7); b.fill();
-  rect(b, '#0a0', 85.6, 26.6, 5.5, 4);
-  return [a, b];
-}
-
 /** The 7 layers' KTX2 files (same size and format) stacked level by level into one compressed array texture. */
+const arrays = {};
+/** main.js calls this before loading the models, so the KTX2 workers transcode the ground first instead of after ~250 model textures. */
+export const preloadGround = () => ['diff', 'nor'].map(k => arrays[k] ??= textureArray(k));
 async function textureArray(kind) {
   const ts = await Promise.all(LAYERS.map(([id]) => ktx2.loadAsync(`textures/${id}/${kind}.ktx2`)));
   const { width, height } = ts[0].image, n = ts.length;
@@ -70,7 +44,7 @@ async function textureArray(kind) {
 }
 
 export async function createGround(farm, uRain = uniform(0)) {
-  const [[a, b], diff, nor] = await Promise.all([paintMasks(), textureArray('diff'), textureArray('nor')]);
+  const [[a, b], diff, nor] = await Promise.all([loadMasks(), ...preloadGround()]);
   const canvasTex = g => { const t = new THREE.CanvasTexture(g.canvas); t.flipY = false; t.anisotropy = 4; return t; }, maskA = canvasTex(a), maskB = canvasTex(b);   // una volta sola: dentro la Fn ogni chiamata caricava due nuove 3072² (48 MB l'una, 16 copie)
   const fieldTex = new THREE.DataTexture(farm.cells, FIELD.w, FIELD.h, THREE.RGBAFormat);
   fieldTex.magFilter = fieldTex.minFilter = THREE.LinearFilter; fieldTex.needsUpdate = true;

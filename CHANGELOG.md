@@ -15,6 +15,7 @@ What changed in each release of Gta Pind Land. Newest first.
 - The pind is more than three times bigger: a neighbouring village (Nawan Pind) with its own gurdwara, a north basti, the Adda bazaar on the main road, six deras among the fields, two more plots to buy, 4 new places to discover.
 
 ### Better
+- The first load takes about half the time (36 to 18 s on a busy Mac): the ground maps are prepared when the game is built, and shaders compile while the textures unpack.
 - No more milky white haze: blue sky, dhund and overcast in grey, and a white kurta that keeps its folds in the sun.
 - Realistic sound: engines that rev and change gear, a different horn for every vehicle, tyres and brakes, animals calling from where they stand, dawn chorus, wind, rain on tin roofs, water and footsteps by surface. New volumes for everything and for animals.
 - Paggs look like real ones, checked against photos, for you and every NPC: Patiala Shahi with larr on both sides meeting at the front, Morni one-sided and taller, Vattan wali with soft folds.
