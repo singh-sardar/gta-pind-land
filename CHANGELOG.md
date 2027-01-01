@@ -4,6 +4,9 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+### Fixed
+- No more grey blocky patches and dark dots on clothes, pillars and walls in the sun (on Beautiful graphics): the contact shadows now skip faces turned away from the sun, as they were meant to. White clothes no longer glow like lamps, and the daylight is a little softer, with lighter shadows.
+
 ## 0.9.0 · 2027-01-01
 
 ### New

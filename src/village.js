@@ -205,7 +205,7 @@ export function createVillage(scene, colliders, camera) {
       amp += ((on ? 1 : 0) - amp) * Math.min(1, dt * 2);
       jet.visible = amp > 0.05; jet.material.opacity = 0.82 * amp; motor.update(dt, amp);
       const w = sky.uWind.value; if (flag) flag.rotation.y = Math.sin(t * (0.7 + w * 0.5)) * (0.12 + 0.2 * w) + Math.sin(t * (2.3 + w)) * 0.06;
-      for (const m of lamps) m.emissiveIntensity = 0.15 + sky.uLamp.value * 5;
+      for (const m of lamps) m.emissiveIntensity = 0.15 + sky.uLamp.value * 6.5;
     },
   };
 }
