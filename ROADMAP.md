@@ -43,10 +43,8 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Playable kabaddi
 
 ### Gurdwara Sahib, Nihangs and gatka
-- [ ] Gurdwara Sahib: sarovar, bigger kitchen, shoes visibly left at the joda ghar
 - [ ] More Nihang life: horses, a proper chhauni building, dialogue with each Singh and daily routines
 - [ ] Hola Mohalla style gathering: gatka displays, horse riding, langar and sewa
-- [ ] Sewa missions at the gurdwara: joda ghar, cooking langar; never paid
 
 ### Day and night, the rhythm of the pind
 - [ ] The pind lives by the clock: milking and tea at dawn, school and fields by day, sath in the afternoon, cattle coming home, rehras and dinner in the evening, manjas on the roof in summer
@@ -107,7 +105,6 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 - [ ] NPCs live their own small lives with small activities: they do not always stand in one place
 - [ ] Some NPCs give you extra missions
 - [ ] Earn money with many different activities
-- [ ] Before the gurdwara you must take off your shoes, wash your hands and cover your head
 - [ ] Jaggo mission with men, women and children singing and dancing, walking naturally, music, and boliyan you can sing: a lively crowd, not a still scene
 - [ ] Gatka progress: keep learning new moves and new shastar; more realistic clashes and impact during learning
 
@@ -119,6 +116,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Gurdwara Sahib: sarovar with parikrama, joda ghar with taps, bigger langar kitchen; shoes off, wash and head covered before entering; joda ghar and cooking sewa, never paid
 - [x] Controls: Backspace cancels, B looks behind, K/L music, Space climbs and vaults (and drifts in vehicles), marker for your last vehicle, Y torch at night, the arm presses the motor switch
 - [x] New vehicles: village car, 4x4 jeep, pickup and combine harvester (Jeeta's, at the dera; cuts a bought plot in 1 h); all in traffic with drivers you can wave down, parked with owners, each with its own engine
 - [x] Seasonal kheti: 11 crops each farmed its own way (paddy flooding, cotton pickings, berseem cuttings), Dana and sabzi mandis with seasonal rates, egrets on the freshly worked khet
