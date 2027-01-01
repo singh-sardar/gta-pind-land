@@ -9,6 +9,7 @@ export const PLACES = {
   haveli: { x: 57, z: 40, rot: 1 },                          // rot in quarti di giro: il cancello guarda a est, verso la phirni
   tubewell: { x: 85.4, z: 26.6, rot: 0 }, motor: { x: 85.5, z: 19.2, rot: 1 },
   gurdwara: { x: -25, z: -31, rot: 0 }, nishan: { x: -14.2, z: -20.5 }, langar: { x: -37.1, z: -34, rot: 1 },
+  sarovar: { x: -8.8, z: -32, rot: 0 }, joda: { x: -25, z: -15.5, rot: 0 },   // sarovar a levante del gurdwara; jora ghar e rubinetti ai lati del sentiero d'ingresso
   mandi: { x: 32, z: 176, rot: 3 }, sath: { x: 0, z: 0 }, shop: { x: 8.6, z: 17.5, rot: 3 },
   tower: { x: -62, z: 52, rot: 0 }, tractorStart: { x: 69.5, z: 33, heading: 0 },
   shamiana: { x: 24, z: -114, rot: 0 },
@@ -225,6 +226,7 @@ const newRoads = [
 roads.push(...newRoads);
 // Le vecchie piante che ora starebbero su una strada nuova se ne vanno (pochi alberi di bordo campo lungo i nuovi kacche raah).
 for (let i = trees.length; i--;) { const t = trees[i]; if (newRoads.some(r => r.pts.some((p, k) => k && toSeg(t.x, t.z, r.pts[k - 1], p) < r.w / 2 + 0.5))) trees.splice(i, 1); }
+for (let i = trees.length; i--;) { const t = trees[i]; if ([[PLACES.sarovar, 6, 8], [PLACES.joda, 6, 3.4]].some(([p, a, b]) => Math.abs(t.x - p.x) < a && Math.abs(t.z - p.z) < b)) trees.splice(i, 1); }   // dopo: gli altri restano dove erano
 for (let i = farTrees.length; i--;) if (Math.max(Math.abs(farTrees[i].x), Math.abs(farTrees[i].z)) < 600) farTrees.splice(i, 1);
 
 /* Paesi: due gali a croce, case su tutti e due i lati; in un angolo la sath con il bohar, in un altro la tankī o una bottega. */

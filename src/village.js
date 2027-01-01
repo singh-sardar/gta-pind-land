@@ -92,7 +92,7 @@ export function createVillage(scene, colliders, camera) {
     return o;
   };
   for (const h of houses) put(h.kind, h, h.tint);
-  put('player_haveli', PLACES.haveli); put('motor_kotha', PLACES.motor); put('gurdwara', PLACES.gurdwara); put('langar', PLACES.langar); put('shop', PLACES.shop);
+  put('player_haveli', PLACES.haveli); put('motor_kotha', PLACES.motor); put('gurdwara', PLACES.gurdwara); put('langar', PLACES.langar); put('sarovar', PLACES.sarovar); put('joda_ghar', PLACES.joda); put('shop', PLACES.shop);
   put('water_tower', PLACES.tower); put('mandi_shed', PLACES.mandi); put('sath_platform', PLACES.sath);
   for (const [name, place] of extras) put(name, place);
   const tubewell = put('tubewell', PLACES.tubewell);
@@ -171,6 +171,7 @@ export function createVillage(scene, colliders, camera) {
   tubewell.updateMatrixWorld(true);
   const level = tubewell.getObjectByName('water_level')?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3(PLACES.tubewell.x, 0.85, PLACES.tubewell.z);
   const mouth = tubewell.getObjectByName('pipe_mouth')?.getWorldPosition(new THREE.Vector3()) ?? level.clone().add(new THREE.Vector3(-1, 0.6, 0));
+  const sarovar = new THREE.Mesh(new THREE.PlaneGeometry(5, 9).rotateX(-Math.PI / 2), water(0x3d5c55, [2, 3.6])); sarovar.position.set(PLACES.sarovar.x, 0.42, PLACES.sarovar.z); scene.add(sarovar);   // stessa acqua economica della vasca, niente riflessi
   const tank = new THREE.Mesh(new THREE.PlaneGeometry(2.56, 1.56).rotateX(-Math.PI / 2), water(0x35564a, [1.2, 2])); tank.position.copy(level); scene.add(tank);
   const khaal = new THREE.Mesh(new THREE.PlaneGeometry(KHAAL.x1 - KHAAL.x0, 0.9).rotateX(-Math.PI / 2), water(0x4b5238, [16, 0.6]));
   khaal.position.set((KHAAL.x0 + KHAAL.x1) / 2, -0.12, KHAAL.z); khaal.visible = false; scene.add(khaal);

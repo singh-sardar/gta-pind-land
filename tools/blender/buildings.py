@@ -1081,23 +1081,85 @@ def gurdwara():
     return b
 
 def langar():
-    """sala del langar: aperta davanti, file di stuoie a terra, cucina a destra, lavaggio a sinistra"""
-    b = B(21); b.seg = 4; P = .15; X, Y = 6.0, 2.5; b.box("whitewash", -X, X, -Y, Y, -.1, P - .02, .01); b.box("marble", -X - .05, X + .05, -Y - .05, Y + .05, P - .02, P, 0); b.floor("marble", -X, X, -Y, Y, P + .003)
+    """sala del langar: aperta davanti, file di stuoie a terra, cucina grande a destra (degh sul chulha, tawa per le roti), lavaggio a sinistra"""
+    b = B(21); b.seg = 4; P = .15; X, Y = 8.0, 2.5; b.box("whitewash", -X, X, -Y, Y, -.1, P - .02, .01); b.box("marble", -X - .05, X + .05, -Y - .05, Y + .05, P - .02, P, 0); b.floor("marble", -X, X, -Y, Y, P + .003)
     b.box("whitewash", -X, X, Y - .23, Y, P, 3.2, .01); [b.box("whitewash", s * (X - .115) - .115, s * (X - .115) + .115, -Y + .3, Y - .23, P, 3.2, .01) for s in (-1, 1)]
-    for i in range(5):
-        x = -X + .2 + i * (2 * X - .4) / 4; b.box("marble", x - .2, x + .2, -Y + .02, -Y + .42, P, P + .35, .015); b.lathe("whitewash", [(.16, P + .35), (.12, P + .5), (.12, 2.8), (.2, 3.0), (.2, 3.2)], 12, x, -Y + .22); b.coll(x - .2, x + .2, -Y + .02, -Y + .42, 3.2)
+    for i in range(7):
+        x = -X + .2 + i * (2 * X - .4) / 6; b.box("marble", x - .2, x + .2, -Y + .02, -Y + .42, P, P + .35, .015); b.lathe("whitewash", [(.16, P + .35), (.12, P + .5), (.12, 2.8), (.2, 3.0), (.2, 3.2)], 12, x, -Y + .22); b.coll(x - .2, x + .2, -Y + .02, -Y + .42, 3.2)
     b.box("whitewash", -X - .4, X + .4, -Y - .5, Y + .2, 3.2, 3.36, .02)
     with b.col((.85, .50, .08)): b.box("matte", -X, X, -Y - .02, -Y + .04, 2.95, 3.2, 0)
-    for y in (-.9, 1.1):      # tat: stuoie lunghe con le thali
-        with b.col((.62, .14, .12)): b.box("matte", -3.4, 3.0, y - .3, y + .3, P, P + .012, 0)
-        for i in range(8): x = -3.0 + i * .82; b.lathe("steel", [(.001, P + .02), (.15, P + .02), (.17, P + .045), (.165, P + .045), (.15, P + .026)], 18, x, y - .62); b.lathe("steel", [(.03, P + .03), (.035, P + .11), (.03, P + .11)], 10, x + .2, y - .62)
-    with b.col((.52, .26, .15)): b.box("matte", 4.0, 5.6, .6, 2.1, P, P + .5, .04)   # chulha
-    for x, r in ((4.45, .34), (5.15, .3)): b.lathe("steel", [(r * .7, P + .5), (r, P + .62), (r, P + .95), (r * 1.08, P + .97), (r * .95, P + .97), (r * .9, P + .6)], 20, x, 1.35)
-    with b.col((.80, .45, .12)): b.lathe("matte", [(.30, P + .86), (.001, P + .87)], 18, 4.45, 1.35)   # dal
-    b.box("marble", -5.7, -4.9, -1.3, 1.9, P, P + .72, .02); b.box("steel", -5.6, -5.0, -1.1, 1.7, P + .72, P + .725, 0)
-    for y in (-.8, 0, .8, 1.5): b.lathe("steel", [(.02, P + .95), (.02, P + 1.05), (.012, P + 1.06)], 8, -5.65, y)
-    for i in range(9): b.lathe("steel", [(.001, P + .73 + i * .018), (.16, P + .73 + i * .018), (.17, P + .745 + i * .018)], 16, -5.3, 1.3)
-    b.coll(-X, X, Y - .23, Y, 3.2); b.coll(-X, -X + .23, -Y + .3, Y, 3.2); b.coll(X - .23, X, -Y + .3, Y, 3.2); b.coll(4.0, 5.6, .6, 2.1, 1.0); b.coll(-5.7, -4.9, -1.3, 1.9, .9); b.coll(-X, X, -Y, Y, P); return b
+    for y in (-.9, 1.1):      # tat: stuoie lunghe della pangat con le thali
+        with b.col((.62, .14, .12)): b.box("matte", -5.8, 3.0, y - .3, y + .3, P, P + .012, 0)
+        for i in range(11): x = -5.4 + i * .82; b.lathe("steel", [(.001, P + .02), (.15, P + .02), (.17, P + .045), (.165, P + .045), (.15, P + .026)], 18, x, y - .62); b.lathe("steel", [(.03, P + .03), (.035, P + .11), (.03, P + .11)], 10, x + .2, y - .62)
+    with b.col((.52, .26, .15)): b.box("matte", 4.1, 7.7, .7, 2.2, P, P + .5, .04)   # chulha lungo con tre degh
+    for x, r, c in ((4.75, .46, (.80, .45, .12)), (5.9, .46, (.93, .88, .74)), (7.0, .4, (.55, .34, .12))):
+        b.lathe("steel", [(r * .7, P + .5), (r, P + .62), (r, P + 1.05), (r * 1.08, P + 1.07), (r * .95, P + 1.07), (r * .9, P + .6)], 20, x, 1.45)
+        with b.col(c): b.lathe("matte", [(r * .9, P + .96), (.001, P + .97)], 18, x, 1.45)   # dal, kheer, sabzi
+    b.tube("wood", [(4.75, 1.45, P + .9), (4.55, 1.2, P + 1.7)], .025, 6)   # kadchhi nella dal
+    with b.col((.08, .07, .07)): b.lathe("matte", [(.42, P + .06), (.01, P + .5)], 6, 4.75, 1.45)   # fiamma annerita sotto
+    with b.col((.52, .26, .15)): b.box("matte", 6.2, 7.5, -1.45, -.45, P, P + .35, .03)   # chulha basso del tawa
+    with b.col((.12, .11, .10)): b.lathe("matte", [(.001, P + .37), (.42, P + .37), (.46, P + .4), (.44, P + .41)], 20, 6.85, -.95)   # tawa
+    with b.col((.90, .78, .52)):
+        for i in range(5): b.lathe("matte", [(.001, P + .39 + i * .012), (.11, P + .39 + i * .012), (.1, P + .4 + i * .012)], 10, 7.25 + (i % 2) * .02, -.75)   # roti cotte
+    with b.col((.55, .34, .18)): b.lathe("wood", [(.001, P), (.2, P), (.2, P + .06), (.001, P + .06)], 16, 5.75, -1.0)   # chakla
+    b.tube("wood", [(5.6, -1.2, P + .09), (5.9, -.8, P + .09)], .02, 6)   # belan
+    b.lathe("steel", [(.001, P), (.28, P + .02), (.3, P + .12), (.28, P + .12), (.26, P + .04)], 18, 5.3, -.45)   # parat
+    with b.col((.93, .88, .76)): b.lathe("matte", [(.2, P + .06), (.001, P + .13)], 12, 5.3, -.45)   # aata
+    b.box("marble", -7.7, -6.9, -1.3, 1.9, P, P + .72, .02); b.box("steel", -7.6, -7.0, -1.1, 1.7, P + .72, P + .725, 0)
+    for y in (-.8, 0, .8, 1.5): b.lathe("steel", [(.02, P + .95), (.02, P + 1.05), (.012, P + 1.06)], 8, -7.65, y)
+    for i in range(9): b.lathe("steel", [(.001, P + .73 + i * .018), (.16, P + .73 + i * .018), (.17, P + .745 + i * .018)], 16, -7.3, 1.3)
+    b.coll(-X, X, Y - .23, Y, 3.2); b.coll(-X, -X + .23, -Y + .3, Y, 3.2); b.coll(X - .23, X, -Y + .3, Y, 3.2); b.coll(4.1, 7.7, .7, 2.2, 1.1); b.coll(6.2, 7.5, -1.45, -.45, .45); b.coll(-7.7, -6.9, -1.3, 1.9, .9); b.coll(-X, X, -Y, Y, P); return b
+
+def sarovar():
+    """Sarovar accanto al gurdwara: vasca rialzata con tre gradini che scendono nell'acqua (piano in main: village.js), parikrama di marmo attorno"""
+    b = B(22); b.seg = 4; H = .6; X, Y, x, y = 4.6, 6.6, 2.5, 4.5
+    for a, c, d, e in ((-X, X, -Y, -y), (-X, X, y, Y), (-X, -x, -y, y), (x, X, -y, y)): b.box("whitewash", a, c, d, e, -.1, H - .04, .01); b.box("marble", a, c, d, e, H - .04, H, .008); b.coll(a, c, d, e, H)
+    with b.col((.10, .10, .11)):   # fascia scura come la parikrama del gurdwara
+        for a, c, d, e in ((-X + .2, X - .2, -Y + .2, -Y + .32), (-X + .2, X - .2, Y - .32, Y - .2), (-X + .2, -X + .32, -Y + .2, Y - .2), (X - .32, X - .2, -Y + .2, Y - .2)): b.box("matte", a, c, d, e, H, H + .006, 0)
+    for k, z in enumerate((.45, .3, .15)):   # gradini dentro la vasca, ad anello
+        o = .3 * k; i = o + .3
+        for a, c, d, e in ((-x + o, x - o, -y + o, -y + i), (-x + o, x - o, y - i, y - o), (-x + o, -x + i, -y + i, y - i), (x - i, x - o, -y + i, y - i)): b.box("marble", a, c, d, e, 0, z, 0); b.coll(a, c, d, e, z)
+    with b.col((.18, .24, .2)): b.box("matte", -x + .9, x - .9, -y + .9, y - .9, -.02, .02, 0)   # fondo
+    for k in range(3):   # scale per salire sulla parikrama: a ovest (verso il gurdwara) e a sud
+        z = .2 * (k + 1); d = .3 * (3 - k)
+        b.box("marble", -X - d, -X, -1.2, 1.2, 0, z, .01); b.coll(-X - d, -X, -1.2, 1.2, z)
+        b.box("marble", -1.2, 1.2, -Y - d, -Y, 0, z, .01); b.coll(-1.2, 1.2, -Y - d, -Y, z)
+    for s in (-1, 1): b.tube("steel", [(s * 1.1, -y - .1, H), (s * 1.1, -y + .45, .9), (s * 1.1, -y + 1.1, .5)], .025, 8)   # corrimano per scendere
+    return b
+
+def joda_ghar():
+    """Ingresso del gurdwara: a sinistra il jora ghar (scaffali con le scarpe della sangat), a destra i rubinetti e la vaschetta per lavare i piedi"""
+    b = B(23); b.seg = 4; P = .12
+    # jora ghar: stanzetta aperta verso il sentiero (+x), scaffali sul fondo, banco davanti
+    b.box("whitewash", -5.1, -3.2, -2.4, 2.4, -.1, P, .01); b.floor("marble", -5.1, -3.2, -2.4, 2.4, P + .003)
+    b.box("whitewash", -5.1, -4.9, -2.4, 2.4, P, 2.6, .01); [b.box("whitewash", -5.1, -3.2, s * 2.3 - .1, s * 2.3 + .1, P, 2.6, .01) for s in (-1, 1)]
+    b.box("whitewash", -5.3, -3.0, -2.6, 2.6, 2.6, 2.75, .02)
+    with b.col((.85, .50, .08)): b.box("matte", -3.02, -2.98, -2.6, 2.6, 2.45, 2.75, 0)
+    with b.col((.93, .9, .8)), b.at(-2.965, 0, 2.6, pi / 2): text(b, "ਜੋੜਾ ਘਰ", .2, "matte")
+    with b.col((.45, .26, .12)):
+        for z in (.2, .65, 1.1, 1.55): b.box("wood", -4.9, -4.35, -2.2, 2.2, P + z - .03, P + z, 0)   # ripiani
+        for yy in (-2.2, -1.1, 0, 1.1, 2.2): b.box("wood", -4.9, -4.35, yy - .02, yy + .02, P, P + 1.6, 0)
+        b.box("wood", -3.55, -3.3, -1.9, 1.9, P, P + .95, .01)   # banco
+    rng = random.Random(7); cols = [(.35, .18, .08), (.12, .1, .09), (.55, .35, .16), (.62, .12, .12), (.2, .22, .35), (.75, .6, .35)]
+    for k, z in enumerate((.2, .65, 1.1, 1.55)):
+        for bay in range(4):
+            for j in range(2):
+                if k == 1 and bay == 2 and j == 0: continue   # posto libero: li' vanno le scarpe del giocatore (langar.js)
+                yc = -2.2 + bay * 1.1 + .3 + j * .5
+                if rng.random() < .15: continue
+                with b.col(cols[rng.randrange(len(cols))]):
+                    for s in (-.06, .06): b.box("matte", -4.8, -4.52, yc + s - .045, yc + s + .045, P + z, P + z + .07, 0)
+    with b.col((.62, .48, .26)): b.lathe("matte", [(.001, P + .95), (.2, P + .95), (.25, P + 1.2), (.23, P + 1.2)], 12, -3.42, 1.6)   # cesto dei rumal
+    with b.col((.92, .52, .08)): b.lathe("matte", [(.2, P + 1.12), (.12, P + 1.24), (.001, P + 1.25)], 10, -3.42, 1.6)
+    b.coll(-5.1, -4.9, -2.4, 2.4, 2.6); b.coll(-5.1, -3.2, 2.2, 2.4, 2.6); b.coll(-5.1, -3.2, -2.4, -2.2, 2.6); b.coll(-3.55, -3.3, -1.9, 1.9, 1.0); b.coll(-4.9, -4.35, -2.2, 2.2, 1.7)
+    # rubinetti: muretto con la vasca, e la vaschetta bassa per i piedi davanti
+    b.box("marble", 4.6, 5.2, -2.0, 2.0, 0, .85, .015); b.box("marble", 4.0, 4.6, -1.9, 1.9, 0, .55, .015)
+    with b.col((.16, .22, .2)): b.box("matte", 4.08, 4.52, -1.8, 1.8, .5, .56, 0)
+    for yy in (-1.35, -.45, .45, 1.35): b.tube("steel", [(4.75, yy, .78), (4.35, yy, .78), (4.35, yy, .68)], .018, 6)
+    b.box("marble", 2.9, 3.9, -2.0, 2.0, -.05, .06, .008)
+    with b.col((.16, .22, .2)): b.box("matte", 2.98, 3.82, -1.9, 1.9, .055, .058, 0)
+    b.coll(4.0, 5.2, -2.0, 2.0, .85)
+    return b
 
 def nishan_sahib():
     b = B(10); b.lathe("marble", [(1.6, 0), (1.6, .17), (1.57, .2), (1.25, .2), (1.25, .4), (1.22, .43), (.85, .43), (.82, .9), (.9, .94), (.9, 1.02), (.86, 1.05), (.16, 1.06)], 32)
@@ -1708,9 +1770,9 @@ def house_h():
 
 
 ALL = dict(wall_seg_broken=wall_broken, wall_seg_plaster_broken=lambda: wall_broken(True), wall_seg_worn=wall_worn, house_a=house_a, house_b=house_b, house_c=house_c, player_haveli=player_haveli, wall_seg=wall_seg, wall_seg_plaster=lambda: wall_seg(True), motor_kotha=motor_kotha, tubewell=tubewell,
-           gurdwara=gurdwara, langar=langar, nishan_sahib=nishan_sahib, sath_platform=sath_platform, shop=shop, water_tower=water_tower, mandi_shed=mandi_shed, haveli_up1=haveli_up1, haveli_up2=haveli_up2, haveli_up3=haveli_up3,
+           gurdwara=gurdwara, langar=langar, sarovar=sarovar, joda_ghar=joda_ghar, nishan_sahib=nishan_sahib, sath_platform=sath_platform, shop=shop, water_tower=water_tower, mandi_shed=mandi_shed, haveli_up1=haveli_up1, haveli_up2=haveli_up2, haveli_up3=haveli_up3,
            house_d=house_d, house_e=house_e, house_f=house_f, house_g=house_g, house_h=house_h)
-WOB = dict(wall_seg_broken=0, wall_seg_plaster_broken=0, wall_seg_worn=0, house_a=.018, house_c=.05, player_haveli=.016, haveli_up1=.016, haveli_up2=.016, haveli_up3=.016, motor_kotha=.02, wall_seg=0, wall_seg_plaster=0, house_b=.006, gurdwara=.004, langar=.004, nishan_sahib=0, water_tower=.006, mandi_shed=.012, house_d=.045, house_e=.008, house_f=.004, house_g=.008, house_h=.012)
+WOB = dict(wall_seg_broken=0, wall_seg_plaster_broken=0, wall_seg_worn=0, house_a=.018, house_c=.05, player_haveli=.016, haveli_up1=.016, haveli_up2=.016, haveli_up3=.016, motor_kotha=.02, wall_seg=0, wall_seg_plaster=0, house_b=.006, gurdwara=.004, langar=.004, sarovar=.002, joda_ghar=.004, nishan_sahib=0, water_tower=.006, mandi_shed=.012, house_d=.045, house_e=.008, house_f=.004, house_g=.008, house_h=.012)
 
 
 # ---------- export e anteprime ----------

@@ -20,6 +20,9 @@ What changed in each release of Gta Pind Land. Newest first.
 - Cars on the roads: a small village car, a boxy 4x4 jeep and a pickup carrying milk cans and sacks drive on the pakki sarak and the raah. Each has its own engine sound and handling, and the jeep copes better with mud and fields. Borrow them from their owners (the car at the Adda bazaar, the jeep outside the dhaba, the pickup at the Dana mandi) or wave one down on the road. Front wheels now steer when you drive a borrowed vehicle.
 - Jeeta's combine harvester: at Vaisakh a combine cuts the big wheat killa where the pakki sarak meets the raah to Jeeta's dera, row after row with its reel turning, and in the harvest seasons combines drive the field roads in traffic, where you can wave one down. Ask Jeeta at his dera to borrow it. It is slow and wide and steers with its rear wheels. Park it at one of your bought fields and the wheat, mustard or paddy is cut in one hour instead of four.
 - After ploughing or sowing, white bagla (cattle egrets) drop onto the fresh khet to peck for worms. They hop away when you or the tractor come close, and leave once the crop is up.
+- The Gurdwara Sahib has a sarovar beside it: a marble parikrama around the pool and steps down into the water.
+- Before the darbar you leave your shoes at the joda ghar by the entrance, wash your hands and feet at the tap and cover your head (the dastar already does; a woman draws her chunni over it, and there are rumals in the basket). A sevadar politely reminds you of what is missing. Your jutti wait on the rack where you can see them, and you collect them on the way out.
+- More sewa at the gurdwara, never paid, only trust and a kind word: hand the sangat's shoes back at the joda ghar, roll and cook rotis at the tawa and stir the dal in the deg of the bigger langar kitchen, besides serving the pangat and washing the dishes.
 
 ## 0.8.0 · 2027-01-01
 

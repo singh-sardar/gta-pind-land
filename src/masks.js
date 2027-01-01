@@ -35,6 +35,7 @@ export function paintMasks() {
   }
   a.fillStyle = '#0f0'; a.beginPath(); a.arc(0, 0, 8, 0, 7); a.fill();
   rect(a, '#0f0', PLACES.gurdwara.x, PLACES.gurdwara.z + 9.5, 20, 6); rect(a, '#0f0', PLACES.gurdwara.x - 2.5, PLACES.gurdwara.z, 27, 21);
+  rect(a, '#0f0', PLACES.sarovar.x - 0.5, PLACES.sarovar.z + 0.5, 11, 15); rect(a, '#0f0', PLACES.joda.x, PLACES.joda.z, 11, 5.5);
   b.filter = 'blur(3px)'; b.fillStyle = '#0f0'; b.beginPath(); b.ellipse(POND.x, POND.z, POND.rx + 1, POND.rz + 1, 0, 0, 7); b.fill();
   rect(b, '#0a0', 85.6, 26.6, 5.5, 4);
   return [a, b];

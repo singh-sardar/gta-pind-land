@@ -260,7 +260,7 @@ const onBike = () => mode === 'ride', vehicle = () => onBike() ? g.bike : lent ?
 async function chatter(p) {
   await ui.chat(chat(p, { hour: save.clock, day: save.day, season: save.season, weather: weather.kind, trust: save.trust, money: save.money, girl: who === 'f', job: save.job, sewa: save.sewa, wed: save.wed, gatka: save.gatka, fields: Object.keys(save.land ?? {}).length, place: dist(PLACES.sath) < 12 ? 'sath' : '' }, save.chat ??= {})); g.persist();
 }
-const folk = () => [...crowd.list, ...(g.langar ? [...g.langar.eaters, g.langar.cook] : []), ...(g.gatka?.list ?? [])];
+const folk = () => [...crowd.list, ...(g.langar ? [...g.langar.eaters, g.langar.cook, g.langar.door] : []), ...(g.gatka?.list ?? [])];
 const someone = () => { const l = folk(), n = nearest(l, n => n.pos); n.who ??= persona(l.indexOf(n), n.kind ?? 'sevadar'); return n; };
 const talk = id => ({ at: () => g.npc[id].pos, r: 2.4, label: () => t(['Talk to ', '']) + t(NAMES[id]) + t(['', ' ਨਾਲ ਗੱਲ ਕਰੋ']), act: () => { player.face(g.npc[id].pos.x, g.npc[id].pos.z); if (!quests.emit(id)) { const l = CHATTER[id]; if (Math.random() < 0.25) ui.say([l[Math.floor(Math.random() * l.length)]]); else chatter({ type: id, name: NAMES[id] }); } } });
 const night = () => save.clock > 19.5 || save.clock < 5;
@@ -295,7 +295,7 @@ const interactions = [
   { at: () => g.spots.tank, r: 2.6, label: ['Bathe at the motor', 'ਮੋਟਰ ’ਤੇ ਨਹਾਓ'], act: bathe },
   { at: () => g.spots.bed, r: 1.8, label: ['Sleep on the manji', 'ਮੰਜੀ ’ਤੇ ਸੌਂਵੋ'], when: () => quests.step.on === 'sleep' && !night(), act: () => quests.emit('sleep') },
   { at: () => g.spots.bed, r: 1.8, label: ['Sleep until dawn', 'ਸਵੇਰ ਤੱਕ ਸੌਂਵੋ'], when: night, act: () => ui.fade(t(['The crickets sing you to sleep.', 'ਬੀਂਡਿਆਂ ਦੀ ਲੋਰੀ ’ਚ ਨੀਂਦ ਆ ਗਈ।']), () => { if (save.clock > 12) save.day++; save.clock = 5.6; g.refreshStats(); g.persist(); }, 2400) },
-  { at: () => g.spots.gurdwara, r: 3, label: ['Matha tek (pay respects)', 'ਮੱਥਾ ਟੇਕੋ'], act: async () => { if (!quests.emit('gurdwara')) await ui.fade(t(['You leave your jutti at the door, wash your hands and bow.', 'ਜੁੱਤੀ ਬਾਹਰ ਲਾਹ ਕੇ, ਹੱਥ ਧੋ ਕੇ ਮੱਥਾ ਟੇਕਿਆ।']), null, 2200); } },
+  { at: () => g.spots.gurdwara, r: 3, label: ['Matha tek (pay respects)', 'ਮੱਥਾ ਟੇਕੋ'], act: async () => { if (!quests.emit('gurdwara')) await ui.fade(t(['You bow before the palki and sit a while with the sangat.', 'ਪਾਲਕੀ ਅੱਗੇ ਮੱਥਾ ਟੇਕਿਆ ਤੇ ਕੁਝ ਚਿਰ ਸੰਗਤ ’ਚ ਬੈਠੇ।']), null, 2200); } },
   { at: () => g.spots.shop, r: 2.2, label: ['Buy a pinni (₹20)', 'ਪਿੰਨੀ ਲਓ (₹20)'], act() { if (save.money < 20) return ui.toast(t(['No money, no pinni.', 'ਪੈਸੇ ਨਹੀਂ, ਪਿੰਨੀ ਨਹੀਂ।'])); save.money -= 20; g.refreshStats(); audio.ui('good'); ui.toast([t(['Desi ghee. Worth every rupee.', 'ਦੇਸੀ ਘਿਓ। ਪੈਸੇ ਵਸੂਲ।']), t(['One pinni and all worries are gone.', 'ਇੱਕ ਪਿੰਨੀ ਤੇ ਸਭ ਫ਼ਿਕਰ ਖ਼ਤਮ।']), t(['Shopkeeper: “No credit today, brother.”', 'ਦੁਕਾਨਦਾਰ: “ਅੱਜ ਉਧਾਰ ਬੰਦ ਹੈ ਵੀਰੇ।”'])][Math.floor(Math.random() * 3)]); } },
   { at: () => g.spots.mistri, r: 2, label: ['Improve the Bhangal house', 'ਭੰਗਲਾਂ ਦੀ ਕੋਠੀ ਵਧਾਓ'], act: () => estate.build() },
   ...plots.map(p => ({ at: () => p.board, r: 2.6, label: () => estate.label(p), act: () => estate.visit(p) })),

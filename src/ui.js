@@ -148,7 +148,7 @@ export const ui = {
     g.fillStyle = '#e8dcc4'; for (const h of houses) g.fillRect(h.x - 4.5, h.z - 4, 9, 8);
     g.fillStyle = '#d98f3c'; g.fillRect(PLACES.haveli.x - 6, PLACES.haveli.z - 8, 12, 16);
     g.fillStyle = '#fff'; g.fillRect(PLACES.gurdwara.x - 8, PLACES.gurdwara.z - 7, 16, 14); g.fillStyle = '#f2b705'; g.beginPath(); g.arc(PLACES.gurdwara.x, PLACES.gurdwara.z, 4, 0, 7); g.fill();
-    g.fillStyle = '#3f7a8c'; g.beginPath(); g.ellipse(POND.x, POND.z, POND.rx, POND.rz, 0, 0, 7); g.fill(); g.fillRect(PLACES.tubewell.x - 2, PLACES.tubewell.z - 2, 4, 4);
+    g.fillStyle = '#3f7a8c'; g.beginPath(); g.ellipse(POND.x, POND.z, POND.rx, POND.rz, 0, 0, 7); g.fill(); g.fillRect(PLACES.tubewell.x - 2, PLACES.tubewell.z - 2, 4, 4); g.fillStyle = '#fff'; g.fillRect(PLACES.sarovar.x - 4.6, PLACES.sarovar.z - 6.6, 9.2, 13.2); g.fillStyle = '#3f7a8c'; g.fillRect(PLACES.sarovar.x - 2.5, PLACES.sarovar.z - 4.5, 5, 9);
     g.fillStyle = '#7b4d26'; g.fillRect(FIELD.x, FIELD.z, FIELD.w, FIELD.h); g.strokeStyle = '#f2b705'; g.lineWidth = 1; g.strokeRect(FIELD.x, FIELD.z, FIELD.w, FIELD.h);
     this._map = c;
   },
