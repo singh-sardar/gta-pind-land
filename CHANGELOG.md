@@ -7,6 +7,7 @@ What changed in each release of Gta Pind Land. Newest first.
 ### Fixed
 - The brown dots floating in front of the houses were the door bulbs, dark and with nothing holding them: each now hangs from a small bracket on the wall, pale glass by day and warm at night.
 - Walking over grass no longer shows a ring around you where the grass keeps changing: each tuft thins out at its own distance and the far ones grow slowly, instead of all at once.
+- No more grey blocky patches and dark dots on clothes, pillars and walls in the sun (on Beautiful graphics): the contact shadows now skip faces turned away from the sun, as they were meant to. White clothes no longer glow like lamps, and the daylight is a little softer, with lighter shadows.
 
 ## 0.9.0 · 2027-01-01
 

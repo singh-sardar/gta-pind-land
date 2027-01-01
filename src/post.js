@@ -82,10 +82,11 @@ export class Post {
     sp.setMRT(mrt({ output, normal: vec4(packNormalToRGB(normalView), 1).mul(solid) }).setBlendMode('normal', new BlendMode(THREE.MaterialBlending)));
     sp.getTexture('normal').type = THREE.UnsignedByteType;   // normali impacchettate in RGB: 8 bit bastano
     const color = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), nTex = sp.getTextureNode('normal');
-    const normal = sample(u => unpackRGBToNormal(nTex.sample(u)));   // GTAO e SSR la campionano alle proprie uv
+    // .rgb: sull'alpha c'è 1, e un vec4 nel dot con un vec3 aggiungeva +1 (il filtro "solo facce al sole" passava ovunque)
+    const nAt = u => unpackRGBToNormal(nTex.sample(u).rgb), normal = sample(nAt);   // GTAO e SSR la campionano alle proprie uv
     const aoPass = ao(depth, normal, camera);
     aoPass.resolutionScale = hi ? 0.5 : 0.34; aoPass.samples.value = hi ? 12 : low ? 6 : 8; aoPass.radius.value = 0.85;
-    const bloomPass = bloom(min(color, select(depth.x.lessThan(1), vec4(12), vec4(1.4))), 0.22, 0.3, 1.6);   // tetto a 12: i riflessi del sole sull'acqua non accecano; il cielo attorno al sole ha un tetto basso, se no il suo alone sbianca mezzo quadro
+    const bloomPass = bloom(min(color, select(depth.x.lessThan(1), vec4(12), vec4(1.4))), 0.22, 0.3, 4); bloomPass.smoothWidth.value = 2;   // soglia 4→6: il cotone bianco al sole (~3) non fa alone, lampadine e riflessi del sole sì; tetto a 12: i riflessi del sole sull'acqua non accecano; il cielo attorno al sole ha un tetto basso, se no il suo alone sbianca mezzo quadro
     this.fx = [aoPass, bloomPass];
     const volTex = !low && gaussianBlur(rtt(this.volume(depth, hi ? 14 : 8), null, null, { resolutionScale: hi ? 0.5 : 0.34 }), 1, 2);   // la marcia nel volume a mezza risoluzione, non solo la sfocatura
     let ssrPass = null;
@@ -100,14 +101,14 @@ export class Post {
       const u = uv(), d = depth.sample(u).x, p = getViewPosition(u, d, U.invProj), dist = length(p).toVar(), px = color.sample(u);
       const c = px.rgb.toVar();
       if (ssrPass) {
-        const refl = px.a.oneMinus(), s = ssrPass.getTextureNode().sample(u), n = unpackRGBToNormal(nTex.sample(u));
+        const refl = px.a.oneMinus(), s = ssrPass.getTextureNode().sample(u), n = nAt(u);
         const f = pow(max(0, dot(normalize(p).negate(), n)).oneMinus(), 4).mul(0.88).add(0.12);
         c.assign(mix(c, s.rgb, s.a.mul(refl).mul(f).mul(exp(dist.mul(-0.012))).clamp(0, 1)));
       }
       const clearAir = exp(U.fog.mul(dist).pow(2).negate()).toVar();   // l'AO scurisce il colore già nebbioso: nella dhund le chiome lontane diventavano puntinate
       c.mulAssign(mix(1, aoPass.getTextureNode().sample(u).r, clearAir.mul(0.85)));
       // solo da vicino (lontano il raggio è sotto il pixel) e solo sulle facce al sole: quelle in ombra propria le scurisce già la luce
-      if (contact) c.mulAssign(mix(1, contact.getTextureNode().sample(u).r, smoothstep(18, 6, dist).mul(smoothstep(0.1, 0.4, dot(unpackRGBToNormal(nTex.sample(u)), U.sunView)))));
+      if (contact) c.mulAssign(mix(1, contact.getTextureNode().sample(u).r, smoothstep(18, 6, dist).mul(smoothstep(0.1, 0.4, dot(nAt(u), U.sunView)))));
       if (volTex) c.addAssign(U.sunCol.mul(volTex.sample(u).r).mul(0.08));   // raggi appena percepibili: a piena forza, controsole, la foschia sbiancava tutto il quadro
       c.addAssign(bloomPass.getTextureNode().sample(u).rgb);
       c.assign(acesFilmicToneMapping(c, U.exposure.mul(0.6)));   // la curva di three divide per 0.6: lo stesso ACES di prima

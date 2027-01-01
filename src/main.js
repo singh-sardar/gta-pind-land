@@ -93,7 +93,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, 0.1
 scene.fog = new THREE.FogExp2(0xffffff, 0.003);
 camera.layers.enable(1);
 SunLight.registerNode(SunLightNode);
-const sun = new SunLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.06; sun.shadow.radius = 1.6; sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 135; scene.add(sun);   // ombre a cascata
+const sun = new SunLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.4; sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 135; scene.add(sun);   // ombre a cascata
 const post = new Post(renderer, scene, camera, sun);
 // Torch (Y): one spot light made here, before warmUp compiles, and never added or removed later: only its intensity changes (constant light count).
 const torch = new THREE.SpotLight(0xffe9c4, 0, 30, 0.42, 0.5, 1.6); torch.castShadow = false; scene.add(torch, torch.target);
@@ -191,7 +191,7 @@ function atmosphere(w) {
   g.evening = Math.max(wedding?.dusk ?? 0, darkness(save.clock) * 0.8); const el = sunAt(w);
   const m = mood, e = g.evening, fl = weather.flash;
   const day = lerp(1, 0.62, w.cloud) * lerp(1, 0.09, e);
-  scene.environmentIntensity = m.env * lerp(1, 0.62, w.cloud) * lerp(1, 0.6, ss(el, -2, 10)) + fl * 0.8;   // di giorno l'ombra è un terzo del sole, non quasi uguale: il kurta in ombra non resta bianco pieno
+  scene.environmentIntensity = m.env * lerp(1, 0.62, w.cloud) * lerp(1, 0.6, ss(el, -2, 10)) * lerp(1, 1.2, ss(el, 10, 25)) + fl * 0.8;   // di giorno il cielo riempie le ombre: leggibili, non nere, ma il kurta in ombra non resta bianco pieno
   scene.backgroundIntensity = 0.3 * lerp(1, 0.55, w.rain) * (1 + 1.3 * (1 - ss(el, 1, 14)));   // col sole basso Preetham è scuro: senza questo l'ora d'oro aveva un cielo marrone
   SKY.over.value.copy(scene.fog.color).multiplyScalar(0.95 / scene.backgroundIntensity); SKY.overK.value = 0.6 * ss(w.cloud, 0.45, 1);   // il cielo visto: Preetham è tarato per un'esposizione metà della nostra e attorno al sole sbiancava mezzo quadro; la luce del cielo (PMREM) resta piena
   // Cielo: foschia e polvere nella diffusione di Mie, nuvole dal meteo, il disco del sole sparisce nell'andhi.
@@ -216,7 +216,7 @@ function sunAt(w) {
   sky3.sunPosition.value.set(...s); HZ.moon.value.set(...mo);
   if (el > -1) {   // giorno: colore di corpo nero dall'altezza, più debole vicino all'orizzonte
     sun.position.set(s[0], Math.max(s[1], 0.03), s[2]); sun.color.setRGB(...kelvin(sunKelvin(el)));
-    sun.intensity = m.sun * ss(el, -1, 2) * (0.7 + 0.3 * ss(el, 3, 25)) * lerp(1.7, 1, ss(el, 3, 20)) * (1 - 0.88 * w.cloud) * (1 - 0.55 * w.fog) * (1 - 0.6 * w.dust);
+    sun.intensity = m.sun * ss(el, -1, 2) * (0.7 + 0.3 * ss(el, 3, 25)) * lerp(1.7, 1, ss(el, 3, 20)) * (1 - 0.88 * w.cloud) * (1 - 0.55 * w.fog) * (1 - 0.6 * w.dust) * lerp(1, 0.86, ss(el, 8, 25));   // sole alto un po' più morbido (foschia d'inverno); alba e tramonto uguali
   } else {
     sun.position.set(...mo); sun.color.copy(MOON);
     sun.intensity = 0.65 * (1 - ss(el, -4, -1)) * ss(Math.asin(mo[1]) * 57.3, 0, 10) * (1 - 0.8 * w.cloud) * (1 - 0.5 * w.fog);
@@ -890,7 +890,7 @@ const aim = new THREE.Vector3();
 function torchFrame() {
   if (torch.on && !dark()) { torch.on = false; ui.toast(t(['Day is breaking: torch off.', 'ਦਿਨ ਚੜ੍ਹ ਗਿਆ: ਟਾਰਚ ਬੰਦ।']), 2500); }
   const inHand = torch.on && playing && mode === 'walk' && hand && !held && !g.tool && !g.carrying && !firstPerson;
-  torch.intensity = torch.on && playing ? 14 : 0; torch.body.visible = inHand; torch.body.material.emissiveIntensity = torch.on ? 2 : 0;
+  torch.intensity = torch.on && playing ? 14 : 0; torch.body.visible = inHand; torch.body.material.emissiveIntensity = torch.on ? 6 : 0;   // sopra la soglia del bloom
   if (!torch.on) return;
   camera.getWorldDirection(aim); aim.y = Math.max(-0.5, Math.min(0.15, aim.y - 0.18)); aim.normalize();
   if (inHand) { torch.body.position.copy(inFist(fist('r'), 0.01)); torch.body.lookAt(v3.copy(torch.body.position).add(aim)); torch.position.copy(torch.body.position).addScaledVector(aim, 0.1); }
