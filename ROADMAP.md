@@ -6,12 +6,12 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Main story: from kisaan to sarpanch through the panchayat election, and life as sarpanch afterwards
 - [ ] More vehicle models from open source (CC0) libraries, including fast ones
 - [ ] Horses: ride and lead them, better horse model
 
 ## To do
 
+- [ ] Projects the sarpanch builds show up in the village (khuh, lamps, school benches, drain); a panchayat ghar building
 - [ ] Load faster still: pre-transcode textures at build time (about 14 s of CPU), fewer distinct materials to cut the 10–12 s shader build
 - [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
 - [ ] Bodies have weight and volume, not a skeleton under empty skin
@@ -24,10 +24,6 @@ Updated with every push. `main` only holds playable versions.
 ### Priority
 
 ### Main story: become the sarpanch
-- [ ] A backstory for the main character and a full story mode, told through gameplay
-- [ ] Main goal: earn the trust of the pind, stand in the panchayat election and become its sarpanch
-- [ ] Reputation also opens new dialogue and votes
-- [ ] Long chain of story missions, from farmer to candidate to sarpanch: help families, settle disputes at the sath, improve the pind
 - [ ] Many more dialogues and interactions with every NPC, with choices that matter
 
 ### Missions and dialogue
@@ -114,6 +110,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Main story in 7 acts: coming home, the people's work, justice at the sath, shaping the pind, the campaign, election day (can be lost and retried), then endless sarpanch sittings, requests and projects
 - [x] README screenshots retaken with the current graphics, plus combine, jeep, car, sarovar, langar, gatka, chhauni and night
 - [x] Nihangs: 8-level gatka ladder (each visit teaches the next level, repeats vary), chhauni with walls, nishan sahib and a stable with horses, named Singhs with daily routines, Hola Mohalla in Vaisakh
 - [x] Gurdwara Sahib: sarovar with parikrama, joda ghar with taps, bigger langar kitchen; shoes off, wash and head covered before entering; joda ghar and cooking sewa, never paid
