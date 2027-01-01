@@ -19,6 +19,12 @@ export class Wedding {
     put('shamiana', 0, 0); put('stage', 0, -3.1);
     for (const k of [-1, 1]) { put('table_food', k * 4.7, 0.4, k * Math.PI / 2); for (let i = 0; i < 3; i++) put('light_string', k * 6.2, -3 + i * 3, Math.PI / 2, 3.1); put('marigold_garland', k * 2.2, 4.3, 0, 2.9); for (let i = 0; i < 4; i++) put('chair_wedding', k * (2.2 + (i % 2) * 0.8), 6.2 + Math.floor(i / 2) * 1.1, Math.PI); }
     for (let i = 0; i < 4; i++) put('light_string', -9 + i * 6, 8.6, 0, 3.3);
+    // Un bambù sotto ogni capo delle file di lampadine e un cordino per le due lampade laterali della tenda: niente appeso al nulla.
+    const ends = [...[-6, -3, 0, 3, 6].flatMap(z => [[-6.2, z, 3.1], [6.2, z, 3.1]]), ...[-12, -6, 0, 6, 12].map(x => [x, 8.6, 3.3])], m = new THREE.Matrix4();
+    const bamboo = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.045, 1, 6).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: 0x8a6a3e, roughness: 0.9 }), ends.length + 2);
+    ends.forEach(([x, z, y], i) => { const p = W(x, z); bamboo.setMatrixAt(i, m.makeScale(1, y + 0.1, 1).setPosition(p.x, 0, p.z)); });
+    [-4, 4].forEach((x, i) => { const p = W(x, 0); bamboo.setMatrixAt(ends.length + i, m.makeScale(0.2, 0.34, 0.2).setPosition(p.x, 3.2, p.z)); });   // dal bulbo (3.2 m) al telo (3.53 m)
+    bamboo.computeBoundingSphere(); this.group.add(bamboo);
     // Una sola luce, sempre nella scena (spenta di giorno): se l'insieme di luci cambia, three ricompila ogni materiale illuminato.
     this.light = new THREE.PointLight(0xffa456, 0, 20, 1.7); this.home = W(0, 3); this.light.position.set(this.home.x, 3.1, this.home.z); scene.add(this.light);
     const at = (src, x, z, a, anim, dress) => { const p = W(x, z), n = new Actor(cast(src), this.group); n.pos.set(p.x, 0, p.z); n.root.rotation.y = a; n.play(this.pick(anim), 0); n.dress = dress; this.people.push(n); return n; };

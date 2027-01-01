@@ -4,6 +4,12 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+### Better
+- Traffic drives like in Punjab: when someone ahead is stopped (a parked car, a cow, a person, a bus at its stop), the vehicles behind honk and then go round on either side, with two wheels on the verge where the road is narrow, instead of waiting in a queue. Motorcycles and scooters squeeze through gaps almost at once, faster vehicles overtake slow tractors and cycles on the long straight roads, and a vehicle with no room backs up a little and tries again. Nobody pulls out into oncoming traffic, nobody overtakes into a junction or past a queue waiting its turn, and everyone slips back into their lane after passing.
+
+### Fixed
+- No more floating street lamps. The house door bulbs hung in the air in front of the courtyard, 1.5 to 5 m from the wall: every bulb now sits on the real facade of its house. The lamps on the electric poles are fixed to the side of the pole, with the arm touching it, and there is only one lamp on the pole two lines share. The gurdwara's front lamp hangs under the porch roof, and at the wedding the light strings are tied to bamboo poles and the two side lamps of the shamiana hang from the canopy.
+
 ## 0.10.0 · 2027-01-01
 
 ### New
