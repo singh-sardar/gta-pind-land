@@ -38,7 +38,7 @@ import { TrafficView } from './traffic.js';
 import { Lend, bump } from './borrow.js';
 import { Farm, FIELD, Khala, cropHealth, Wear, trample, soil, WET } from './farm.js';
 import { createKhala } from './khala.js';
-import { toWorld, PLACES, POND, fieldAt, plots, props, spots, trees, animals } from './layout.js';
+import { toWorld, PLACES, POND, fieldAt, plots, props, spots, trees, animals, CROPS } from './layout.js';
 import { Quests, CHATTER, NAMES, steps } from './quests.js';
 import { story } from './story.js';
 import { chat, persona } from './chatter.js';
@@ -156,7 +156,7 @@ const g = {
   save, dt: 0, farm: new Farm(save.cells, save.flat), khala: new Khala(), tracks: new Wear(), grazed: new Wear(), ruts: new Wear(0.25), npc: {}, outage: 0, lassi: 1,
   fieldChanged() { ground.updateField(); crops.dirty = true; },
   persist() { Object.assign(save, { step: quests.i, cells: [...g.farm.cells], flat: [...g.farm.flat], health: g.health, at: mode === 'walk' ? [player.pos.x, player.pos.z] : save.at }); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { ui.toast(t(['Could not save: browser storage is full', 'ਸੇਵ ਨਹੀਂ ਹੋਇਆ: ਬ੍ਰਾਊਜ਼ਰ ਦੀ ਥਾਂ ਭਰ ਗਈ'])); } },
-  cropsChanged(f) { canopy.recrop(f); crops.dirty = true; },
+  cropsChanged(f) { const c = f.crop; if (f.grow < 0.5) f.crop = CROPS.orchard; canopy.recrop(f); f.crop = c; crops.dirty = true; },   // bought plot bare or still short: no far canopy (the orchard slot has none)
   health: save.health, evening: 0,
   refreshStats() { ui.stats(`${t(['Day', 'ਦਿਨ'])} ${save.day}, ${hhmm(save.clock)} · ${t(SEASONS[save.season])} · ${t(KINDS[weather.kind].name)}` + (save.trust ? ` · ${t(['Trust', 'ਭਰੋਸਾ'])} ${save.trust}` : ''), save.money); },
   /** Fiducia del pind, da 0 a 100: apre la strada da sarpanch. */
@@ -169,7 +169,7 @@ const g = {
   setPump(v) { g.pump = v; village.setPump(v); },
   carryLassi(v) { g.carrying = v; player.holdArm(v); g.lassi = 1; glass.visible = v; ui.spill(v ? 1 : null); },
   async dance() { const p = PLACES.shamiana; player.pos.set(p.x, 0, p.z + 2.2); player.root.rotation.y = 0; yaw = Math.PI; pitch = 0.12; vel = 0; mode = 'dance'; showBody(true); player.play('bhangra'); let n = 0; const k = await ui.dance(() => audio.beat, hit => { if (hit) audio.ui('good'); n++; const s = ['bhangra', 'bhangra_b', 'bhangra_c', 'bhangra_d', 'bhangra_e'].filter(x => x in clipsKnown); player.play(s[(n >> 1) % s.length], 0.3); }); mode = 'walk'; player.play(null); showBody(!firstPerson); return k; },
-  loadTrolley(v) { if (g.tractor.grain) g.tractor.grain.visible = v; },
+  loadTrolley(v = g.grain) { g.grain = v; if (g.tractor.grain) g.tractor.grain.visible = v || estate.loaded(); },   // the quest's grain, or a bought field's load
   rani(mode) { g.cow.mode = mode; const p = mode === 'field' ? PLACES.mustard : mode === 'home' ? g.spots.shed : null; if (p) { g.cow.pos.set(p.x, 0, p.z); g.cow.obj.rotation.y = mode === 'home' ? g.spots.shedAngle : 1; } rope.visible = mode === 'lead'; },
 };
 let lamps, particles, khalaView, weather, crowd, estate, wedding, ground, canopy, crops, forest, village, player, quests, glass, rope, mirrorGlass = null, mode = 'walk';
@@ -292,7 +292,9 @@ const interactions = [
   { at: () => g.spots.gurdwara, r: 3, label: ['Matha tek (pay respects)', 'ਮੱਥਾ ਟੇਕੋ'], act: async () => { if (!quests.emit('gurdwara')) await ui.fade(t(['You leave your jutti at the door, wash your hands and bow.', 'ਜੁੱਤੀ ਬਾਹਰ ਲਾਹ ਕੇ, ਹੱਥ ਧੋ ਕੇ ਮੱਥਾ ਟੇਕਿਆ।']), null, 2200); } },
   { at: () => g.spots.shop, r: 2.2, label: ['Buy a pinni (₹20)', 'ਪਿੰਨੀ ਲਓ (₹20)'], act() { if (save.money < 20) return ui.toast(t(['No money, no pinni.', 'ਪੈਸੇ ਨਹੀਂ, ਪਿੰਨੀ ਨਹੀਂ।'])); save.money -= 20; g.refreshStats(); audio.ui('good'); ui.toast([t(['Desi ghee. Worth every rupee.', 'ਦੇਸੀ ਘਿਓ। ਪੈਸੇ ਵਸੂਲ।']), t(['One pinni and all worries are gone.', 'ਇੱਕ ਪਿੰਨੀ ਤੇ ਸਭ ਫ਼ਿਕਰ ਖ਼ਤਮ।']), t(['Shopkeeper: “No credit today, brother.”', 'ਦੁਕਾਨਦਾਰ: “ਅੱਜ ਉਧਾਰ ਬੰਦ ਹੈ ਵੀਰੇ।”'])][Math.floor(Math.random() * 3)]); } },
   { at: () => g.spots.mistri, r: 2, label: ['Improve the Bhangal house', 'ਭੰਗਲਾਂ ਦੀ ਕੋਠੀ ਵਧਾਓ'], act: () => estate.build() },
-  ...plots.map(p => ({ at: () => p.board, r: 2.6, label: () => estate.owned(p) ? t(['Choose the crop', 'ਫ਼ਸਲ ਚੁਣੋ']) : t([`Buy this field, ₹${p.price.toLocaleString('en-IN')}`, `ਇਹ ਖੇਤ ਖ਼ਰੀਦੋ, ₹${p.price.toLocaleString('en-IN')}`]), act: () => estate.visit(p) })),
+  ...plots.map(p => ({ at: () => p.board, r: 2.6, label: () => estate.label(p), act: () => estate.visit(p) })),
+  { at: () => g.spots.gate, r: 2, label: ['Hire hands for your fields', 'ਖੇਤਾਂ ਲਈ ਕਾਮੇ ਰੱਖੋ'], when: () => estate.mine().length > 0, act: () => estate.hire() },
+  { at: () => g.tractor.tools.trolley.obj.position, r: 3, label: ['Sell the trolley load to Lala ji', 'ਟਰਾਲੀ ਦਾ ਮਾਲ ਲਾਲਾ ਜੀ ਨੂੰ ਵੇਚੋ'], when: () => estate.canSell(), act: () => estate.sell() },
   ...['shagun', 'mithai', 'dance', 'groom'].map(id => ({ at: () => wedding.spot(id), r: id === 'groom' ? 3 : 2.6, label: () => wedding.label(id), when: () => quests.step.on === id, act: () => quests.emit(id) })),
   { at: () => g.cow.pos, r: 2.8, label: () => g.cow.mode === 'lead' ? t(['Chal Rani! (coax her)', 'ਚੱਲ ਰਾਣੀ!']) : g.cow.mode === 'field' ? t(['Take Rani’s rope', 'ਰਾਣੀ ਦਾ ਰੱਸਾ ਫੜੋ']) : t(['Pat Rani', 'ਰਾਣੀ ਨੂੰ ਪਲੋਸੋ']), when: () => g.cow.mode !== 'lead' || g.cow.stubborn <= 0, act() { if (quests.emit('rani')) return; if (g.cow.mode === 'lead') { g.cow.stubborn = 16 + Math.random() * 22; ui.toast(t(['Chal meri Rani, chal!', 'ਚੱਲ ਮੇਰੀ ਰਾਣੀ, ਚੱਲ!'])); } else audio.moo(); } },
   { at: () => g.tractor.pos, r: 2.9, label: ['Climb on the tractor', 'ਟਰੈਕਟਰ ’ਤੇ ਚੜ੍ਹੋ'], when: () => !g.carrying && !g.leading, act: mount },
@@ -877,7 +879,7 @@ function tick(dt) {
     g.spar.update(dt, g.blocking); g.gatka.update(dt, camera.position, pressed); g.traffic.update(dt, player.pos, camera, save.clock, save.season); g.lend.update(dt, lent, player); g.langar.update(dt, camera.position, () => inFist(fist('r'), 0.012)); g.things.update(dt); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.solid ??= person(n); n.solid.x = n.pos.x; n.solid.z = n.pos.z; }
     runLater(dt); g.explore.update(dt, player.pos, g.tractor); if (pressed.has('KeyJ') && !ui.talking && !quests.busy) g.explore.journal();
     if (save.season !== 2 && (g.pump || g.khala.volume() > 0.01)) water(dt);
-    g.leading = g.cow.mode === 'lead'; if (g.leading) leadCow(dt); wedding.update(dt);
+    g.leading = g.cow.mode === 'lead'; if (g.leading) leadCow(dt); wedding.update(dt); estate.update(dt, camera.position);
     quests.update();
   }
   player.update(dt); if (onBike() && !boarding) g.bike.pose(player); if (playing) bathFrame(dt, w); tieFrame(dt); cloths?.update(renderer, dt, camera); if (mode !== 'walk') tool(null); gripTool(); khalaView.update(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.turnTo(player.pos.x, player.pos.z, dt); } n.root.visible = d < 100; }

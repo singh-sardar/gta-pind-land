@@ -4,6 +4,9 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+### New
+- Bought fields work like your own: sow, water, watch the fasal ripen over the days, harvest it, load the trolley and sell it to Lala ji at the mandi, paid by crop and quantity. At the haveli gate you can hire labourers, a sepi and a tractor driver for a daily wage; they work the field for you and go home politely when the money runs out. Bought fields no longer pay rent on their own.
+
 ## 0.8.0 · 2027-01-01
 
 ### New
