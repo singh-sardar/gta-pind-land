@@ -329,3 +329,11 @@ export function fieldAt(x, z) {
   return i < 0 || j < 0 || i >= WORLD || j >= WORLD ? null : fields[grid[j * WORLD + i] - 1] ?? null;
 }
 
+/** Where Rani runs off to: a random khet 40–120 m from the shed, one with a crop she likes if there is one. rnd: () => 0..1.
+    Returns { x, z, crop, dir } with dir 'n' | 's' | 'e' | 'w' as seen from the middle of the pind (x = east, z = south). */
+export function strayField(shed, rnd = Math.random, min = 40, max = 120) {
+  const c = f => ({ x: (f.x0 + f.x1) / 2, z: (f.z0 + f.z1) / 2 }), d = f => Math.hypot(c(f).x - shed.x, c(f).z - shed.z);
+  const near = fields.filter(f => d(f) >= min && d(f) <= max), liked = near.filter(f => [CROPS.wheat, CROPS.mustard, CROPS.fodder].includes(f.crop));
+  const list = liked.length ? liked : near.length ? near : [fields.reduce((a, b) => d(a) < d(b) ? a : b)], f = list[Math.floor(rnd() * list.length) % list.length], p = c(f);
+  return { ...p, crop: f.crop, dir: Math.abs(p.x) > Math.abs(p.z) ? (p.x > 0 ? 'e' : 'w') : (p.z > 0 ? 's' : 'n') };
+}

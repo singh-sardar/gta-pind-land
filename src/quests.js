@@ -1,6 +1,6 @@
 import { story, saga } from './story.js';
 import { FIELD, MSP } from './farm.js';
-import { PLACES } from './layout.js';
+import { PLACES, CROPS, CROP_NAMES } from './layout.js';
 import { audio } from './audio.js';
 import { ui } from './ui.js';
 import { t, who } from './i18n.js';
@@ -20,6 +20,12 @@ export const voice = (name, [roman, en, gur], choices) => ({ who: name, roman, e
 const C1 = ['Getting up', 'ਪਿੰਡ ਦੀ ਸਵੇਰ'], C2 = ['Sowing', 'ਬਿਜਾਈ'], C3 = ['The motor', 'ਮੋਟਰ'], C4 = ['The missing buffalo', 'ਮੱਝ ਗਵਾਚ ਗਈ'], C5 = ['Vaisakhi', 'ਵਿਸਾਖੀ'], C6 = ['Pind', 'ਪਿੰਡ'], C7 = ['Jeeta’s wedding', 'ਜੀਤੇ ਦਾ ਵਿਆਹ'], C8 = ['Kaddu time', 'ਕੱਦੂ ਟਾਈਮ'], K = ['A farming year', 'ਖੇਤੀ ਦਾ ਸਾਲ'];
 
 /** Trolley e mandi: uguali per la prima Vaisakhi e per ogni anno di kheti. */
+/* Rani's khet (g.rani picks it and keeps it in the save): crop name romanised / en / ਪੰਜਾਬੀ, and its side of the pind. */
+let G = null;
+const ROMAN = ['kanak', 'sarson', 'barseem', 'ganne', 'aaloo', 'gobhi', 'gende', 'baag', 'jhone', 'narme', 'makki', 'suraj mukhi'];
+const stray = () => G?.save.rani ?? { ...PLACES.mustard, crop: CROPS.mustard, dir: 'w' }, yellow = () => stray().crop === CROPS.mustard;
+const crop = () => { const c = stray().crop; return [ROMAN[c], CROP_NAMES[c][0].toLowerCase(), CROP_NAMES[c][1]]; };
+const SIDE = { n: ['north', 'ਉੱਤਰ'], s: ['south', 'ਦੱਖਣ'], e: ['east', 'ਚੜ੍ਹਦੇ'], w: ['west', 'ਲਹਿੰਦੇ'] };
 const TROLLEY = { title: ['Trolley jodo', 'ਟਰਾਲੀ ਜੋੜੋ'], text: ['Hitch the full trolley to the tractor (G).', 'ਭਰੀ ਟਰਾਲੀ ਟਰੈਕਟਰ ਪਿੱਛੇ ਜੋੜ (G)।'], at: g => g.tractor.driven ? g.tractor.tools.trolley.obj.position : g.tractor.pos, on: 'attach:trolley', enter: g => g.loadTrolley(true) };
 const MANDI = { title: ['Mandi chaliye', 'ਮੰਡੀ ਚੱਲੀਏ'], text: ['Take the grain to the mandi, south along the main road.', 'ਕਣਕ ਮੰਡੀ ਲੈ ਜਾ, ਵੱਡੀ ਸੜਕ ’ਤੇ ਦੱਖਣ ਵੱਲ।'], at: () => ({ x: 14, z: 176 }), enter: g => g.loadTrolley(true), tick: g => g.tractor.attached?.name === 'trolley' && Math.hypot(g.tractor.pos.x - 14, g.tractor.pos.z - 176) < 13 };
 /** Vendita all'arhtiya; bonus moltiplica il raccolto (la khaad). */
@@ -62,11 +68,11 @@ export const steps = [
   { ch: C3, title: ['Din mukkeya', 'ਦਿਨ ਮੁੱਕਿਆ'], text: ['Long day. Go and sleep on the manji on the veranda.', 'ਲੰਮਾ ਦਿਨ ਸੀ। ਵਰਾਂਡੇ ਵਿੱਚ ਮੰਜੀ ’ਤੇ ਸੌਂ ਜਾ।'], at: g => g.spots.bed, on: 'sleep', done: g => g.sleepTo(1, ['Poh. Two months go by: fog, saag and makki di roti.\nThe wheat is green, the sarson is in flower.', 'ਪੋਹ। ਦੋ ਮਹੀਨੇ ਲੰਘ ਗਏ: ਧੁੰਦ, ਸਾਗ ਤੇ ਮੱਕੀ ਦੀ ਰੋਟੀ।\nਕਣਕ ਹਰੀ ਹੈ ਤੇ ਸਰ੍ਹੋਂ ਨੂੰ ਫੁੱਲ ਪਏ ਨੇ।']) },
 
   { ch: C4, title: ['Rani kithe gayi?', 'ਰਾਣੀ ਕਿੱਥੇ ਗਈ?'], text: ['Bebe is upset. Go and talk to her.', 'ਬੇਬੇ ਘਬਰਾਈ ਹੋਈ ਹੈ। ਉਸ ਨਾਲ ਗੱਲ ਕਰ।'], at: g => g.spots.bebe, on: 'bebe', enter: g => g.rani('field'),
-    done: () => ui.say([line('bebe', 'Haaye! Rani rassa tuda ke bhajj gayi! Dudh kithon aauga?', 'Haaye! Rani broke her rope and ran! Where will the milk come from?', 'ਹਾਏ! ਰਾਣੀ ਰੱਸਾ ਤੁੜਾ ਕੇ ਭੱਜ ਗਈ! ਦੁੱਧ ਕਿੱਥੋਂ ਆਊਗਾ?'), line('me', 'Bebe, oh taan Shinde di sarson ch chhuttian manaundi honi ae.', 'Bebe, she must be on holiday in Shinda’s mustard.', 'ਬੇਬੇ, ਉਹ ਤਾਂ ਸ਼ਿੰਦੇ ਦੀ ਸਰ੍ਹੋਂ ’ਚ ਛੁੱਟੀਆਂ ਮਨਾਉਂਦੀ ਹੋਣੀ ਏ।'), line('bebe', 'Jaldi jaa, nahi taan Shinda saag di thaan saadi chugli rinhuga!', 'Hurry, or Shinda will be cooking gossip about us instead of saag!', 'ਜਲਦੀ ਜਾ, ਨਹੀਂ ਤਾਂ ਸ਼ਿੰਦਾ ਸਾਗ ਦੀ ਥਾਂ ਸਾਡੀ ਚੁਗਲੀ ਰਿੰਨ੍ਹੂਗਾ!')]) },
-  { ch: C4, title: ['Sarson de khet vich', 'ਸਰ੍ਹੋਂ ਦੇ ਖੇਤ ਵਿੱਚ'], text: ['Look for the buffalo in the yellow field west of the pind.', 'ਪਿੰਡ ਦੇ ਲਹਿੰਦੇ ਪਾਸੇ ਪੀਲੇ ਖੇਤ ਵਿੱਚ ਮੱਝ ਲੱਭ।'], at: () => PLACES.mustard, on: 'rani', enter: g => g.rani('field'),
-    done: async () => { audio.moo(); await ui.say([line('rani', 'Mhaaaaa.', '(She chews innocently. There is a yellow flower on her horn.)', 'ਮ੍ਹਾਂਅਅ। (ਮਾਸੂਮ ਬਣ ਕੇ ਜੁਗਾਲੀ ਕਰਦੀ ਹੈ। ਸਿੰਗ ’ਤੇ ਪੀਲਾ ਫੁੱਲ ਹੈ।)'), line('me', 'Chal Rani, buffet khatam.', 'Come on Rani, the buffet is closed.', 'ਚੱਲ ਰਾਣੀ, ਬੁਫ਼ੇ ਖ਼ਤਮ।')]); } },
+    done: () => ui.say([line('bebe', 'Haaye! Rani rassa tuda ke bhajj gayi! Dudh kithon aauga?', 'Haaye! Rani broke her rope and ran! Where will the milk come from?', 'ਹਾਏ! ਰਾਣੀ ਰੱਸਾ ਤੁੜਾ ਕੇ ਭੱਜ ਗਈ! ਦੁੱਧ ਕਿੱਥੋਂ ਆਊਗਾ?'), (([r, e, p]) => line('me', `Bebe, oh taan Shinde di ${r} ch chhuttian manaundi honi ae.`, `Bebe, she must be on holiday in Shinda’s ${e}.`, `ਬੇਬੇ, ਉਹ ਤਾਂ ਸ਼ਿੰਦੇ ਦੀ ${p} ’ਚ ਛੁੱਟੀਆਂ ਮਨਾਉਂਦੀ ਹੋਣੀ ਏ।`))(crop()), line('bebe', 'Jaldi jaa, nahi taan Shinda saag di thaan saadi chugli rinhuga!', 'Hurry, or Shinda will be cooking gossip about us instead of saag!', 'ਜਲਦੀ ਜਾ, ਨਹੀਂ ਤਾਂ ਸ਼ਿੰਦਾ ਸਾਗ ਦੀ ਥਾਂ ਸਾਡੀ ਚੁਗਲੀ ਰਿੰਨ੍ਹੂਗਾ!')]) },
+  { ch: C4, get title() { const [r, , p] = crop(); return [`${r[0].toUpperCase() + r.slice(1)} de khet vich`, `${p} ਦੇ ਖੇਤ ਵਿੱਚ`]; }, get text() { const [, e, p] = crop(), d = SIDE[stray().dir]; return [`Look for the buffalo in the ${e} field ${d[0]} of the pind.`, `ਪਿੰਡ ਦੇ ${d[1]} ਪਾਸੇ ${p} ਦੇ ਖੇਤ ਵਿੱਚ ਮੱਝ ਲੱਭ।`]; }, at: () => stray(), on: 'rani', enter: g => g.rani('field'),
+    done: async () => { audio.moo(); await ui.say([yellow() ? line('rani', 'Mhaaaaa.', '(She chews innocently. There is a yellow flower on her horn.)', 'ਮ੍ਹਾਂਅਅ। (ਮਾਸੂਮ ਬਣ ਕੇ ਜੁਗਾਲੀ ਕਰਦੀ ਹੈ। ਸਿੰਗ ’ਤੇ ਪੀਲਾ ਫੁੱਲ ਹੈ।)') : line('rani', 'Mhaaaaa.', '(She chews innocently, her mouth still full.)', 'ਮ੍ਹਾਂਅਅ। (ਮਾਸੂਮ ਬਣ ਕੇ ਜੁਗਾਲੀ ਕਰਦੀ ਹੈ, ਮੂੰਹ ਅਜੇ ਭਰਿਆ।)'), line('me', 'Chal Rani, buffet khatam.', 'Come on Rani, the buffet is closed.', 'ਚੱਲ ਰਾਣੀ, ਬੁਫ਼ੇ ਖ਼ਤਮ।')]); } },
   { ch: C4, title: ['Chal meri Rani', 'ਚੱਲ ਮੇਰੀ ਰਾਣੀ'], text: ['Lead her back to the shed. When she digs her heels in, go close and press E.', 'ਰਾਣੀ ਨੂੰ ਘਰ ਲੈ ਆ। ਅੜ ਜਾਵੇ ਤਾਂ ਕੋਲ ਜਾ ਕੇ E ਦੱਬ।'], at: g => g.spots.gate, enter: g => g.rani('lead'), tick: g => Math.hypot(g.cow.pos.x - g.spots.gate.x, g.cow.pos.z - g.spots.gate.z) < 5,
-    done: async g => { g.rani('home'); audio.moo(); await ui.say([line('bebe', 'Aa gayi maharani! Shinde da phone aaya si.', 'Her Majesty is back! Shinda phoned.', 'ਆ ਗਈ ਮਹਾਰਾਣੀ! ਸ਼ਿੰਦੇ ਦਾ ਫ਼ੋਨ ਆਇਆ ਸੀ।'), line('me', 'Ki kehnda?', 'What did he say?', 'ਕੀ ਕਹਿੰਦਾ?'), line('bebe', 'Kehnda sarson khaadi ae, taan do kilo dudh bhej deyo.', 'He says: she ate my mustard, so send two kilos of milk.', 'ਕਹਿੰਦਾ ਸਰ੍ਹੋਂ ਖਾਧੀ ਏ, ਤਾਂ ਦੋ ਕਿੱਲੋ ਦੁੱਧ ਭੇਜ ਦਿਓ।')]); } },
+    done: async g => { g.rani('home'); audio.moo(); await ui.say([line('bebe', 'Aa gayi maharani! Shinde da phone aaya si.', 'Her Majesty is back! Shinda phoned.', 'ਆ ਗਈ ਮਹਾਰਾਣੀ! ਸ਼ਿੰਦੇ ਦਾ ਫ਼ੋਨ ਆਇਆ ਸੀ।'), line('me', 'Ki kehnda?', 'What did he say?', 'ਕੀ ਕਹਿੰਦਾ?'), (([r, e, p]) => line('bebe', `Kehnda ${r} khaadi ae, taan do kilo dudh bhej deyo.`, `He says: she ate my ${e}, so send two kilos of milk.`, `ਕਹਿੰਦਾ ${p} ਖਾਧੀ ਏ, ਤਾਂ ਦੋ ਕਿੱਲੋ ਦੁੱਧ ਭੇਜ ਦਿਓ।`))(crop())]); } },
   { ch: C4, title: ['Raat pai gayi', 'ਰਾਤ ਪੈ ਗਈ'], text: ['All is well. Sleep: when you wake up it will be nearly Vaisakhi.', 'ਸਭ ਠੀਕ ਹੈ। ਸੌਂ ਜਾ: ਉੱਠੇਂਗਾ ਤਾਂ ਵਿਸਾਖੀ ਨੇੜੇ ਹੋਊ।'], at: g => g.spots.bed, on: 'sleep', done: g => g.sleepTo(2, ['Vaisakh. The wheat has turned to gold.', 'ਵਿਸਾਖ। ਕਣਕ ਸੋਨਾ ਬਣ ਗਈ।']) },
 
   { ch: C5, title: ['Daati chakko', 'ਦਾਤੀ ਚੱਕੋ'], text: ['Cut the corner of the field by hand (hold E) so the combine has room to enter.', 'ਖੇਤ ਦੀ ਨੁੱਕਰ ਹੱਥੀਂ ਵੱਢ (E ਦੱਬੀ ਰੱਖ), ਤਾਂ ਜੋ ਕੰਬਾਈਨ ਵੜ ਸਕੇ।'], at: () => CORNER, enter: g => g.setSeason(2), tick: g => g.farm.fraction('cut') * FIELD.w * FIELD.h >= CORNER_CELLS, progress: g => g.farm.fraction('cut') * FIELD.w * FIELD.h / CORNER_CELLS },
@@ -155,7 +161,7 @@ export const CHATTER = {
 if (girl) for (const s of steps) if (s.on === 'dastar') Object.assign(s, { title: ['Chunni sanvaaro', 'ਚੁੰਨੀ ਸੰਵਾਰੋ'], text: ['Go to the mirror on the veranda, choose your suit and set your chunni.', 'ਵਰਾਂਡੇ ਵਿੱਚ ਸ਼ੀਸ਼ੇ ਕੋਲ ਜਾ ਕੇ ਸੂਟ ਚੁਣ ਤੇ ਚੁੰਨੀ ਸੰਵਾਰ।'], done: s.ch === C1 ? () => ui.say([line('bebe', 'Waah! Kinni sohni lagdi ae. Nazar na lagge.', 'Look at you, how lovely! May no evil eye touch you.', 'ਵਾਹ! ਕਿੰਨੀ ਸੋਹਣੀ ਲੱਗਦੀ ਏਂ। ਨਜ਼ਰ ਨਾ ਲੱਗੇ।'), line('bebe', 'Aah lassi Bapu nu de aa, sath te baitha. Te bhajji na, dulh jaugi!', 'Take this lassi to Bapu, he’s at the sath. And don’t run, you’ll spill it!', 'ਆਹ ਲੱਸੀ ਬਾਪੂ ਨੂੰ ਦੇ ਆ, ਸੱਥ ’ਤੇ ਬੈਠਾ। ਤੇ ਭੱਜੀਂ ਨਾ, ਡੁੱਲ੍ਹ ਜਾਊਗੀ!')]) : () => ui.say([line('bebe', 'Waah! Nazar na lagge meri dhee nu.', 'Waah! May no evil eye touch my daughter.', 'ਵਾਹ! ਨਜ਼ਰ ਨਾ ਲੱਗੇ ਮੇਰੀ ਧੀ ਨੂੰ।')]) });
 
 export class Quests {
-  constructor(g, start = 0) { this.g = g; this.i = Math.min(Math.max(0, start | 0), steps.length - 1); this.busy = false; }
+  constructor(g, start = 0) { this.g = G = g; this.i = Math.min(Math.max(0, start | 0), steps.length - 1); this.busy = false; }
   /** The saga (story.js) takes the quest box while the main line is at "Mauj karo". */
   get inSaga() { return steps[this.i] === MAUJ && !!this.g.save.story && saga[this.g.save.saga | 0] != null; }
   get main() { return steps[this.i]; }

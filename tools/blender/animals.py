@@ -158,7 +158,7 @@ def animate(ao, action, frames, fn, step=2):
 
 def lod(ao, target):
     """Copia leggera per la distanza: nodo a parte, stesse ossa nello stesso ordine."""
-    src = next(c for c in ao.children if c.type == 'MESH'); o = src.copy(); o.data = src.data.copy(); a = ao.copy(); a.data = ao.data.copy(); a.animation_data_clear()
+    src = next(c for c in ao.children if c.name == ao.name + '_mesh'); o = src.copy(); o.data = src.data.copy(); a = ao.copy(); a.data = ao.data.copy(); a.animation_data_clear()
     for x in (o, a): bpy.context.collection.objects.link(x)
     a.name = ao.name + '_lod1'; o.name = ao.name + '_lod1_mesh'; o.data.name = ao.name + '_lod1'; o.modifiers.clear(); K.select([o])
     o.modifiers.new('d', 'DECIMATE').ratio = target / K.tris(o); bpy.ops.object.modifier_apply(modifier='d'); o.parent = a; o.modifiers.new('rig', 'ARMATURE').object = a
@@ -366,7 +366,143 @@ def graze(b, tip, pitch=0., drop=0., head=-80.):
 
 def buffalo(res): return bovine('buffalo', res)
 def cow(res): return bovine('cow', res)
-def horse(res): return bovine('horse', res)
+
+
+# ---------------------------------------------------------------- cavallo
+class Lift:
+    """Lo stesso campo, tutto alzato di dz: il tronco del cavallo sta piu' in alto sulle gambe lunghe."""
+    def __init__(s, f, dz): s.f, s.dz = f, dz
+    def chain(s, pts, *a, **k): s.f.chain([(x, y, z + s.dz, r) for x, y, z, r in pts], *a, **k)
+    def ell(s, c, *a, **k): s.f.ell((c[0], c[1], c[2] + s.dz), *a, **k)
+
+
+def skin_to(o, ao, bone):
+    """Bardatura: mesh a parte, tutta legata a un osso (si nasconde per cavallo nel gioco)."""
+    o.vertex_groups.new(name=f'{ao.name}_{bone}').add(list(range(len(o.data.vertices))), 1., 'REPLACE')
+    o.parent = ao; o.modifiers.new('rig', 'ARMATURE').object = ao; return o
+
+
+def sway(b, nod=2.6, k=1., swing=5.):
+    """Collo e testa che annuiscono due volte per ciclo, coda e orecchie."""
+    def extra(t):
+        n = sin(TAU * 2 * t + 2.2); o = {'neck': ((nod * n - 3, 0, 1.5 * sin(TAU * t)),), 'head': ((-nod * .6 * n + 2, 0, 1.2 * sin(TAU * t + .5)),), 'jaw': ((-1, 0, 0),), 'chest': ((0, 0, 1.2 * sin(TAU * t)), None, (1 + .008 * sin(TAU * t), 1, 1))}
+        for i in range(4):
+            if f'tail{i+1}' in b: o[f'tail{i+1}'] = ((k * (1.5 + 4 * i) * sin(TAU * 2 * t - i * .8) + (k - 1) * 6 * i, swing * sin(TAU * t - i * .7), 0),)
+        for sx, n_ in ((1, 'r'), (-1, 'l')): o['ear_' + n_] = ((0, sx * (4 + 4 * n), 0),)
+        return o
+    return extra
+
+
+def horse(res):
+    """Cavallo: gambe lunghe (garrese ~1,58 m), tronco snello, collo alto e arcuato, testa lunga; sella e briglia a parte."""
+    DZ = .30; f = Field((0, -1.10, 0), (.48, 1.62, 2.02), .0095); fb = Lift(f, DZ); w = .86; zt = 1.235; k = .80
+    # tronco, dorso, groppa, spalla, petto
+    fb.chain([(0, -.58, .99, .222), (0, -.28, .965, .250), (0, .12, .96, .255), (0, .44, .985, .232)], .10, .80)
+    fb.chain([(0, -.74, zt - .10, .055), (0, -.42, zt - .035, .05), (0, 0, zt - .085, .048), (0, .40, zt - .02, .062)], .10)
+    fb.ell((.20 * w, -.40, zt - .10), (.065, .10, .07), .12); fb.chain([(.125 * w, -.42, zt - .16, .12), (.09, -.74, zt - .21, .085)], .10); fb.ell((.08, -.80, zt - .18), (.045, .05, .045), .05)
+    fb.ell((.165 * w, .44, .93), (.10, .165, .28), .10, pitch=-14); fb.ell((0, .36, zt - .12), (.11, .20, .13), .10); fb.ell((0, .56, .86), (.115, .10, .15), .10)
+    fb.ell((.235 * w, .02, .82), (.05, .33, .22), .14)
+    # collo e testa: h(a, b) = a lungo il muso, b perpendicolare verso la fronte (coordinate prima dell'alzata)
+    fb.chain([(0, .40, 1.06, .205), (0, .62, 1.26, .160), (0, .82, 1.46, .115), (0, .92, 1.56, .095)], .12, .62)
+    poll, muz = V((0, .93, 1.58)), V((0, 1.27, 1.03)); d = (muz - poll).normalized(); q = V((0, -d.z, d.y)); L = (muz - poll).length; hp = math.degrees(atan2(d.z, d.y))
+    h = lambda x, a, b: (x, *(poll + d * a * L + q * b)[1:]); hl = lambda x, a, b: (lambda p: (p[0], p[1], p[2] + DZ))(h(x, a, b))
+    fb.chain([(*h(0, -.02, 0), .112 * k), (*h(0, .30, .0), .104 * k), (*h(0, .66, .002), .080 * k), (*h(0, .93, 0), .066 * k)], .06, .93)
+    fb.ell(h(0, .12, .035), (.108 * k, .115, .05), .06, pitch=hp); fb.chain([(*h(.062 * k, .12, -.085), .066 * k), (*h(.050 * k, .45, -.082), .046 * k), (*h(.026, .86, -.050), .040)], .05)
+    fb.chain([(*h(.088 * k, .30, .020), .034), (*h(.050 * k, .72, .020), .022)], .05); fb.ell(h(0, .945, -.004), (.088 * k, .076, .064), .045, pitch=hp); fb.ell(h(0, .985, .012), (.066 * k, .055, .050), .03, pitch=hp)
+    fb.ell(h(.100 * k, .275, .040), (.030, .046, .020), .035, pitch=hp); fb.ell(h(.108 * k, .285, .012), (.018, .032, .021), .02, pitch=hp, cut=True); fb.ell(h(.099 * k, .29, -.012), (.022, .036, .010), .018, pitch=hp)
+    fb.ell(h(.052 * k, 1.075, .030), (.017, .024, .017), .014, pitch=hp - 25, cut=True)
+    fb.chain([(*h(0, 1.10, -.030), .006), (*h(.060 * k, 1.02, -.036), .006), (*h(.076 * k, .82, -.028), .005)], .012, cut=True)
+    # gambe lunghe e asciutte, zoccolo unico
+    r = .78
+    def limb(x, up, el, kn, fe, y_h, hind):
+        f.chain([(x + .015, *up[:2], up[2]), (x + .012, *el[:2], el[2] * r)], .08, .85); f.chain([(x + .010, *el[:2], el[2] * r), (x, *kn[:2], kn[2] * r)], .06)
+        f.ell((x, kn[0] + (-.012 if hind else .012), kn[1]), (.050 * r, .060 * r, .066), .04)
+        f.chain([(x, *kn[:2], .047 * r), (x, (kn[0] + fe[0]) / 2, (kn[1] + fe[1]) / 2, .036 * r), (x, *fe, .050 * r)], .03); f.chain([(x, fe[0] - .024, (kn[1] + fe[1]) / 2 + .03, .018), (x, fe[0] - .020, fe[1] + .02, .021)], .02)
+        f.chain([(x, *fe, .050 * r), (x, y_h - .012, .095, .042 * r)], .03); f.ell((x, fe[0] - .055, fe[1] - .02), (.013, .016, .02), .012)
+        f.chain([(x, y_h - .006, .085, .050 * r), (x, y_h + .014, .010, .062 * r)], .012)
+    limb(.150 * w, (.42, 1.16, .13), (.385, 1.00, .085), (.43, .52, .058), (.425, .17), .47, False)
+    fb.ell((.150 * w, -.52, .90), (.105, .215, .27), .13, pitch=12)
+    limb(.155 * w, (-.44, 1.12, .15), (-.40, 1.00, .115), (-.68, .62, .058), (-.645, .17), -.61, True); f.chain([(.155 * w, -.60, .98, .035), (.155 * w, -.70, .66, .024)], .04)
+    # pelo baio: corpo castano, gambe e criniera scure, lista bianca sul muso
+    s = Coat('horse_coat')
+    c = s.mix(s.n1.step(.3, .7), (.13, .055, .022), (.19, .085, .035)); c = s.mix(s.fur.step(.45, .8) * .4, c, (.25, .12, .05))
+    c = s.mix((1 - s.z.step(.42, .66)), c, (.025, .017, .012)); c = s.mix(s.ball(hl(0, .55, .085), (.028, .12, .26), .3) * .9, c, (.55, .52, .48))
+    c = s.mix(s.ball(hl(.052 * k, 1.075, .030), (.019, .024, .020), .35) * .95, c, (.006, .004, .004))
+    hoof = 1 - (s.z + (s.n2 - .5) * .02).step(.085, .10); c = s.mix(hoof, c, s.mix(s.fur.step(.3, .7), (.028, .023, .019), (.06, .05, .04)))
+    fold = s.noise(1, 3, (9, 34, 6)); neck = s.ball((0, .74, 1.28), (.35, .26, .36), .5)
+    s.done(c, s.fur * .30 + s.fine * .15 + fold * neck * 2.2 + s.n2 * .5, .006)
+    mane = flat('horse_mane', (.018, .012, .009), None, 60, (1, 1, .1)); skin = s.mat
+    g = G('horse_parts'); e = G('horse_eyes')
+    for sx in (-1, 1):
+        ear = [V(hl(.05, .04, .04)), V(hl(.08, -.26, .07))]
+        for p in ear: p.x *= sx
+        leaf(g, ear[0], ear[1], .056, skin, -.5 if sx > 0 else .5, (0, .75, .65), 7, .011, .8); p = V(hl(sx * .096 * k, .285, .014)); e.lathe([(.0245 * sin(pi * i / 8), -.0245 * cos(pi * i / 8)) for i in range(9)], p, (1, 0, 0), eye(), 16)
+    tz = zt - .125 + DZ       # coda folta fino ai garretti, criniera lungo il collo
+    tail(g, [(0, -.76, tz + .02), (0, -.84, tz - .02), (0, -.90, tz - .16), (0, -.92, tz - .40), (0, -.92, tz - .64)], .040, .030, .032, .50, mane, mane)
+    C = [V((0, .40, 1.06 + DZ)), V((0, .62, 1.26 + DZ)), V((0, .82, 1.46 + DZ)), V((0, .92, 1.56 + DZ))]; R = [.205, .16, .115, .095]; up = V((0, -.707, .707))
+    for i in range(18):
+        side = V((1 if i % 2 else -1, 0, 0)); u = i / 17 * 2.999; j = int(u); k_ = u - j; c_ = C[j].lerp(C[j + 1], k_); a_ = c_ + up * (R[j] + (R[j + 1] - R[j]) * k_ - .01)
+        g.tube([a_ + up * .035, a_ + up * .07 + side * .07, a_ + up * .03 + side * .15, a_ - up * .03 + side * .20 - V((0, 0, .05))], lambda t: .03 * (1 - t) + .008, mane, 7, 3)
+    m = body_bake('horse', f, [g.obj(), e.obj()], 11600, res, .62, (hl(0, .4, 0), .42, .62 + DZ), True, skin)
+    # scheletro: tronco e testa alzati di DZ, gambe nuove
+    Z = lambda p: (p[0], p[1], p[2] + DZ)
+    b = {'root': ((0, -.60, 1.0 + DZ), (0, .42, .97 + DZ), None, .36), 'chest': ((0, -.22, .84 + DZ), (0, .22, .84 + DZ), 'root', .30), 'neck': ((0, .46, 1.01 + DZ), (0, .66, 1.30 + DZ), 'root', .19),
+         'neck2': ((0, .66, 1.30 + DZ), Z(poll - V((0, .03, .03))), 'neck', .165), 'head': (Z(poll), Z(muz), 'neck2', .125), 'jaw': (hl(0, .22, -.07), hl(0, 1.0, -.055), 'head', .038)}
+    for sx, n in ((1, 'r'), (-1, 'l')): b['ear_' + n] = ((sx * .11, *hl(0, .10, -.04)[1:]), (sx * .33, *hl(0, .0, -.10)[1:]), 'head', .035)
+    T = [(0, -.80, tz), (0, -.88, tz - .16), (0, -.90, tz - .40), (0, -.92, tz - .64), (0, -.92, tz - .95)]
+    for i in range(4): b[f'tail{i+1}'] = (T[i], T[i + 1], f'tail{i}' if i else 'root', .055 if i else .045)
+    for sx, n in ((1, 'r'), (-1, 'l')):
+        for e_, pts in (('f', ((.40, 1.30), (.385, 1.00), (.43, .52), (.425, .17), (.475, .015))), ('h', ((-.50, 1.30), (-.40, 1.00), (-.68, .62), (-.645, .17), (-.585, .015)))):
+            x = sx * .153 * w
+            for i, (nm, rr) in enumerate((('up', .13), ('lo', .085), ('ca', .055), ('ho', .06))): b[f'{e_}{n}_{nm}'] = ((x, *pts[i]), (x, *pts[i + 1]), f"{e_}{n}_{('up', 'lo', 'ca')[i-1]}" if i else 'root', rr)
+    a = rig('horse', m, b)
+    tack(a, h, hl, d, DZ, zt)
+
+    def idle(t):
+        ch = TAU * t * 6; sw = lambda i: sin(TAU * t * 2 - i * .7) * (5 + 13 * pulse(t, .35, .28)); hb = sin(TAU * t); br = sin(TAU * t * 2)
+        o = {'chest': ((0, 0, 0), None, (1 + .022 * br, 1, 1 + .016 * br)), 'neck': ((1.6 * hb, 0, 2.5 * sin(TAU * t + 1)),), 'head': ((1.5 * sin(TAU * t + .8), 1.2 * sin(TAU * t), 1.5 * sin(TAU * t + 2)),),
+             'jaw': ((-(1.5 + 1.5 * cos(ch)), 0, 2 * sin(ch)),), 'ear_r': ((0, 5 * sin(TAU * t * 2) + 22 * pulse(t, .6, .05), 12 * pulse(t, .6, .05)),), 'ear_l': ((0, -5 * sin(TAU * t * 2 + 1) - 22 * pulse(t, .22, .05) - 15 * pulse(t, .32, .04), 0),)}
+        for i in range(4): o[f'tail{i+1}'] = ((2 * sin(TAU * t + i), sw(i) * (.6 + .25 * i), 0),)
+        return o
+    animate(a, 'horse_idle', 180, idle, 3)
+    # Andature: passo a quattro tempi, trotto a diagonali con sospensione, galoppo a tre tempi che dondola.
+    animate(a, 'horse_walk', 36, gait(b, 1.5, 1.2, .62, FOUR, sway(b), lift=(.10, .12), c0=(.06, .02)), 1)
+    animate(a, 'horse_trot', 22, gait(b, 3.4, 22 / FPS, .42, {'hl': 0, 'fr': 0, 'hr': .5, 'fl': .5}, sway(b, 1.5, 1.6, 3), lift=(.15, .17), c0=(.06, .02), bob=lambda t: -.02 - .022 * cos(TAU * 2 * (t - .21)), tuck=.7), 1)
+    animate(a, 'horse_canter', 18, gait(b, 6.0, 18 / FPS, .34, {'hl': 0, 'hr': .16, 'fl': .16, 'fr': .32}, sway(b, 6, 2.6, 2), lift=(.17, .22), c0=(.08, .02),
+                                          th=lambda t: rad(4.5) * sin(TAU * (t - .05)), bob=lambda t: -.015 + .03 * sin(TAU * (t - .3)), tuck=.75), 1)
+    animate(a, 'horse_eat', 120, graze(b, hl(0, 1.12, -.03), pitch=-4), 2)
+    return a
+
+
+def tack(a, h, hl, d, DZ, zt):
+    """Sella con gualdrappa colorata (come i Nihang), staffe; briglia con nappa kesri sulla fronte."""
+    kes, nav, gold = K.plain('tack_kesri', (.80, .26, .02), .8), K.plain('tack_navy', (.02, .04, .16), .8), K.plain('tack_gold', (.62, .42, .08), .45, .6)
+    lea, steel = K.plain('tack_leather', (.07, .035, .015), .55), K.plain('tack_steel', (.55, .56, .58), .35, 1.)
+    zc = .96 + DZ; W, R = .245, .275
+    def around(y, u, out, low=1.06):
+        """Punto sulla sezione del tronco: u in -1..1 da un fianco all'altro, oltre 80 gradi scende dritto."""
+        L0 = rad(80); s_ = u * (L0 + (zc + cos(L0) * R - low)); a_ = max(-L0, min(L0, s_)); x, z = sin(a_) * (W + out), zc + cos(a_) * (R + out)
+        if abs(s_) > L0: z -= abs(s_) - L0
+        return (x, y, z)
+    g = G('horse_saddle')
+    for m_, out, y0, y1, low in ((gold, .018, -.36, .36, 1.02), (kes, .024, -.32, .32, 1.06), (nav, .030, -.16, .20, 1.24)):       # gualdrappa: bordo oro, kesri, pannello blu
+        g.sheet([[around(y0 + (y1 - y0) * i / 8, -1 + 2 * j / 14, out, low) for j in range(15)] for i in range(9)], .006, m_)
+    bump = lambda y: .05 + .07 * max(0, (y - .12) / .10) ** 2 + .05 * max(0, (-.14 - y) / .10) ** 2      # paletta davanti, troussequin dietro
+    g.sheet([[(lambda p: (p[0], p[1], p[2] + bump(p[1]) * cos(rad(50) * (j - 4) / 4)))(around(-.24 + .46 * i / 8, (j - 4) / 4 * .42, .035)) for j in range(9)] for i in range(9)], .03, lea)
+    for sx in (-1, 1):
+        top = V((sx * .17, .03, zc + .24)); bot = V((sx * .31, .05, 1.02)); g.tube([top, (top + bot) / 2 + V((sx * .03, 0, 0)), bot], .012, lea, 4, 2)
+        g.ring(bot + V((0, 0, -.05)), (0, 1, 0), .055, .008, steel, 16, 5)
+        g.tassel((sx * (W + .04), -.34, 1.03), .12, kes, gold)
+    g.tube([(sin(rad(a_)) * (W + .03), .16, zc - cos(rad(a_)) * (R + .03)) for a_ in (-95, -60, -30, 0, 30, 60, 95)], .022, lea, 6, 2)   # sottopancia
+    skin_to(g.obj(), a, 'root')
+    # briglia: testiera dietro le orecchie, frontalino, capezzina, guance, morso
+    g = G('horse_bridle'); ax = V((0, d.y, d.z))
+    for t_, rr in ((.10, .098), (.62, .078)): g.ring(hl(0, t_, -.01), ax, rr, .008, lea, 18, 5)
+    for sx in (-1, 1):
+        g.tube([hl(sx * .09, .10, -.02), hl(sx * .085, .35, -.045), hl(sx * .072, .62, -.03)], .008, lea, 5, 2)
+        g.ring(hl(sx * .066, .82, -.07), (1, 0, 0), .022, .005, steel, 12, 4)
+    g.tube([hl(-.085, .16, .06), hl(0, .17, .085), hl(.085, .16, .06)], .008, gold, 5, 2); g.tassel(hl(0, .20, .10), .10, kes, gold)
+    skin_to(g.obj(), a, 'head')
 
 
 # ---------------------------------------------------------------- cane
@@ -659,11 +795,11 @@ def parrot(res):
 
 
 V_ = lambda r, z, fy=0: {'side': ((r * 2.0, -fy, z * 1.05), (0, -fy, z * .85), 50), '34': ((r * 1.35, -r * 1.5 - fy, z * 1.3), (0, -fy, z * .8), 50), 'back': ((-r * 1.3, r * 1.5, z * 1.4), (0, -fy, z * .8), 50), 'head': ((r * .55, -r * 1.05 - fy, z * 1.3), (0, -r * .47 - fy * .3, z * 1.12), 65)}
-VIEWS = {'horse': V_(2.4, 1.0, .2), 'buffalo': V_(2.3, .9, .2), 'cow': V_(2.3, .9, .2), 'dog': V_(.85, .45, .05), 'egret': V_(.55, .32), 'rooster': V_(.55, .32), 'goat': V_(1.35, .55, .1), 'peacock': V_(1.35, .55, -.3), 'parrot': V_(.32, .12)}
+VIEWS = {'horse': V_(2.8, 1.25, .2), 'buffalo': V_(2.3, .9, .2), 'cow': V_(2.3, .9, .2), 'dog': V_(.85, .45, .05), 'egret': V_(.55, .32), 'rooster': V_(.55, .32), 'goat': V_(1.35, .55, .1), 'peacock': V_(1.35, .55, -.3), 'parrot': V_(.32, .12)}
 ASSETS = {f.__name__: f for f in (buffalo, cow, horse, dog, egret, rooster, goat, peacock, parrot)}
 LODS = {'buffalo': 1480, 'cow': 1480, 'horse': 1480, 'dog': 1200, 'goat': 1400}
 RES = {'buffalo': 1024, 'cow': 1024, 'horse': 1024, 'goat': 768, 'parrot': 256}
-FILM = {'horse_idle': (0,), 'horse_walk': (0, 12), 'horse_eat': (0,), 'cow_idle': (0,), 'peacock_idle': (0,), 'egret_idle': (0,), 'buffalo_eat': (0, 28), 'cow_walk': (0, 12), 'cow_eat': (0,), 'dog_walk': (0, 5, 10, 15), 'dog_run': (0, 3, 6, 8, 10), 'dog_sit': (0,), 'egret_walk': (0, 10), 'egret_fly': (0, 6, 12, 18), 'rooster_walk': (0, 7), 'rooster_peck': (24, 30), 'goat_walk': (0, 12), 'goat_eat': (0,), 'peacock_walk': (0,), 'peacock_dance': (0, 40), 'parrot_fly': (0, 6)}
+FILM = {'horse_idle': (0,), 'horse_walk': (0, 12), 'horse_trot': (0, 5, 11), 'horse_canter': (0, 4, 8, 12), 'horse_eat': (0,), 'cow_idle': (0,), 'peacock_idle': (0,), 'egret_idle': (0,), 'buffalo_eat': (0, 28), 'cow_walk': (0, 12), 'cow_eat': (0,), 'dog_walk': (0, 5, 10, 15), 'dog_run': (0, 3, 6, 8, 10), 'dog_sit': (0,), 'egret_walk': (0, 10), 'egret_fly': (0, 6, 12, 18), 'rooster_walk': (0, 7), 'rooster_peck': (24, 30), 'goat_walk': (0, 12), 'goat_eat': (0,), 'peacock_walk': (0,), 'peacock_dance': (0, 40), 'parrot_fly': (0, 6)}
 
 
 def clip(r, name):
@@ -672,12 +808,12 @@ def clip(r, name):
 
 def probe(r, name):
     """Controllo: quota minima della mesh e velocita' dei piedi a terra."""
-    sc = bpy.context.scene; clip(r, name); act = bpy.data.actions[name]; n = int(act.frame_range[1]); m = next(c for c in r.children if c.type == 'MESH'); low = []; T = {b.name: [] for b in r.pose.bones if b.name.endswith('_ho') or '_foot_' in b.name}
+    sc = bpy.context.scene; clip(r, name); act = bpy.data.actions[name]; n = int(act.frame_range[1]); m = next(c for c in r.children if c.name == r.name + '_mesh'); low = []; T = {b.name: [] for b in r.pose.bones if b.name.endswith('_ho') or '_foot_' in b.name}
     for f in range(n + 1):
         sc.frame_set(f); e = m.evaluated_get(bpy.context.evaluated_depsgraph_get()); q = e.to_mesh(); low.append(min(v.co.z for v in q.vertices)); e.to_mesh_clear()
         for b in T: T[b].append(r.pose.bones[b].head.copy())
     v = [(q[i + 1].y - q[i].y) * FPS for q in T.values() for i in range(n) if max(q[i].z, q[i + 1].z) < min(p.z for p in q) + .004]
-    print('CLIP', name, round(n / FPS, 3), 's; suolo min', round(min(low), 3), 'max', round(max(low), 3), '; appoggio m/s', [round(x, 2) for x in np.percentile(v, (10, 50, 90))] if v and ('walk' in name or 'run' in name) else '-')
+    print('CLIP', name, round(n / FPS, 3), 's; suolo min', round(min(low), 3), 'max', round(max(low), 3), '; appoggio m/s', [round(x, 2) for x in np.percentile(v, (10, 50, 90))] if v and any(k in name for k in ('walk', 'run', 'trot', 'canter')) else '-')
 
 
 if __name__ == '__main__':
