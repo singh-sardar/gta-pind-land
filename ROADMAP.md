@@ -7,7 +7,6 @@ Updated with every push. `main` only holds playable versions.
 ## In progress
 
 - [ ] Controls: cancel an activity, look behind, music buttons, climb and vault, drifting, markers for your vehicles, a torch at night, pressing buttons with the arm
-- [ ] New vehicles: village car, Thar style off-roader, auto-rikshaw and more, all drivable and borrowable
 - [ ] New game screenshots in the README
 
 ## To do
@@ -59,9 +58,7 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Passengers on buses, tempu and rikshaw, and rides you can take
 - [ ] Borrow a vehicle by talking to villagers, and give it back
 - [ ] Bullet style motorcycle
-- [ ] Thar style off-roader
 - [ ] Old Punjabi bicycle to ride
-- [ ] Other new vehicles
 
 ### World
 - [ ] Better watering movement, pedals that turn on the cycle
@@ -129,6 +126,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] New vehicles: village car, 4x4 jeep, pickup and combine harvester (Jeeta's, at the dera; cuts a bought plot in 1 h); all in traffic with drivers you can wave down, parked with owners, each with its own engine
 - [x] Seasonal kheti: 11 crops each farmed its own way (paddy flooding, cotton pickings, berseem cuttings), Dana and sabzi mandis with seasonal rates, egrets on the freshly worked khet
 - [x] Faster first load, 36 to 18 s: ground masks painted at build time, shader compile overlaps texture transcoding, load phases measured (shader disk cache was already on, only about 2 s)
 - [x] Bought fields work like your own: sow, water, ripen over days, harvest, trolley to the mandi; hire labourers, a sepi and a tractor driver for daily wages
