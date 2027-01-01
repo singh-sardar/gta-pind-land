@@ -78,6 +78,18 @@ export function trample(farm, x, z, r) {
   }
   return n;
 }
+/** What presses the standing crop and how hard: [half width of one wheel or hoof track in m, wear added per pass every 0.3 m].
+    A cell that reaches 1 is flattened for good: it stays down until the season changes (see Wear.regrow keep) and costs yield in your khet. */
+export const PRESS = {
+  truck: [0.45, 1], bus: [0.45, 1], combine: [0.6, 1], tractor: [0.3, 1], delivery: [0.35, 1], pickup: [0.3, 0.9], tempu: [0.28, 0.8], van: [0.28, 0.8],
+  car: [0.24, 0.8], jeep: [0.26, 0.9], suv: [0.26, 0.9], sports: [0.24, 0.7], auto: [0.2, 0.6], rikshaw: [0.1, 0.4],
+  motorcycle: [0.12, 0.6], scooter: [0.1, 0.5], superbike: [0.12, 0.6], cycle: [0.07, 0.3],
+  horse: [0.2, 0.35], buffalo: [0.22, 0.25], cow: [0.2, 0.22], goat: [0.1, 0.1], run: [0.12, 0.12], walk: [0.1, 0.03],
+};
+PRESS.ganna = PRESS.grain = PRESS.tractor;
+export const press = kind => PRESS[kind] ?? PRESS.car;
+/** Someone's crop spoiled by the player: true the first time for that field on that day, then quiet until the next day. */
+export function complainOnce(log, id, day) { if (log.get(id) === day) return false; log.set(id, day); return true; }
 /** Sparse 0.5 m mask, 0..1 per cell, that fades back to 0: wheel tracks in a crop, grass and crop bitten by animals. */
 export class Wear {
   constructor(cell = 0.5) { this.cell = cell; this.m = new Map(); this.version = 0; }
@@ -102,8 +114,8 @@ export class Wear {
     if (hit) this.version++;
     return hit;
   }
-  /** Regrowth: every cell loses `amount`; empty cells are forgotten. */
-  regrow(amount) { for (const [k, v] of this.m) if (v <= amount) this.m.delete(k); else this.m.set(k, v - amount); if (this.m.size) this.version++; }
+  /** Regrowth: every cell below `keep` loses `amount`; empty cells are forgotten. */
+  regrow(amount, keep = Infinity) { let hit = false; for (const [k, v] of this.m) if (v >= keep) continue; else if (hit = true, v <= amount) this.m.delete(k); else this.m.set(k, v - amount); if (hit) this.version++; }
   clear() { this.m.clear(); this.version++; }
 }
 /** Terrain friction model. soft: 0 hard road or grass, ~0.5 standing crop, 1 fresh tilth; wet: 0 dry, 1 soaked or under water.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Farm, FIELD, YIELD_Q, Wear, trample, soil, sink } from '../src/farm.js';
+import { Farm, FIELD, YIELD_Q, Wear, trample, soil, sink, PRESS, press, complainOnce } from '../src/farm.js';
 const cx = FIELD.x + 10.5, cz = FIELD.z + 10.5;
 
 test('le ruote schiacciano solo il seminato non mietuto e abbassano la resa', () => {
@@ -45,4 +45,19 @@ test('Wear: il coltivatore cancella i solchi delle ruote (celle da 25 cm, coordi
   assert.ok(w.at(-3.1, 2) > 0);
   assert.ok(w.erase(-3.1, 2, 0.6) && w.version > v && w.at(-3.1, 2) === 0);
   assert.equal(w.erase(-3.1, 2, 0.6), false);
+});
+test('chi schiaccia la fasal: camion largo e pesante, bici sottile, a piedi quasi niente', () => {
+  const [tr, ta] = press('truck'), [cr, ca] = press('cycle'), [, wa] = PRESS.walk, [, ra] = PRESS.run;
+  assert.ok(tr > cr * 4 && ta === 1 && ca < 0.5);               // one pass of a truck flattens, a cycle only bends
+  assert.ok(wa < ra && ra < 0.3 && PRESS.cow[1] < 0.3 && PRESS.horse[1] >= 0.3);   // feet and cattle never reach a complaint, a ridden horse does
+  assert.deepEqual(press('ganna'), PRESS.tractor); assert.deepEqual(press('unknown'), PRESS.car);
+  for (const k of ['car', 'jeep', 'suv', 'bus', 'motorcycle', 'rikshaw', 'goat', 'buffalo']) assert.ok(PRESS[k][0] > 0 && PRESS[k][1] > 0 && PRESS[k][1] <= 1);
+  const w = new Wear(); w.mark(1, 1, 0.1, 1); w.mark(4, 4, 0.1, 0.5);
+  w.regrow(0.6, 1); assert.equal(w.at(1, 1), 1); assert.equal(w.at(4, 4), 0);   // flattened stays down till the season ends, a light path stands back up
+  const v = w.version; w.regrow(0.6, 1); assert.equal(w.version, v);            // nothing changed: no vegetation rebuild
+});
+test('lamentela: una volta per campo al giorno', () => {
+  const log = new Map(), a = {}, b = {};
+  assert.equal(complainOnce(log, a, 3), true); assert.equal(complainOnce(log, a, 3), false);
+  assert.equal(complainOnce(log, b, 3), true); assert.equal(complainOnce(log, a, 4), true);
 });

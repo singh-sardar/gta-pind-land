@@ -4,6 +4,9 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+### New
+- The fasal gets crushed for real: every vehicle you drive flattens the crop under its wheels (a truck or bus a wide strip, a cycle a thin line), and so does the horse you ride. Cows, buffaloes, goats and horses leave trampled paths, and running on foot leaves a light trail. Pressed stalks lie down broken; crop flattened all the way leaves bare earth with a few brown stalks, and it stays that way until the season ends, while light paths stand back up in about a game day and a half. In your own khet it costs grain. Drive or ride through someone else's and the owner calls out, and the pind trusts you a little less (once per field per day).
+
 ## 0.10.0 · 2027-01-01
 
 ### New

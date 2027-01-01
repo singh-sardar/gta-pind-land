@@ -126,6 +126,6 @@ export class Herd {
   }
   update(dt, me, camera, w) {
     this.flock.update(dt, camera, w.rain); this.field.update(dt, me, camera);
-    for (const a of this.list) { const d = a.pos.distanceTo(camera.position); a.obj.visible = d < 100; if (d > 90) { a.actor.updateAt(0, d); continue; }   /* lontano: solo via l'ombra, niente animazione */ if (a.mode === 'home' && me) a.live(dt, me, w.rain); a.body.x = a.pos.x; a.body.z = a.pos.z; a.body.y = a.pos.y; a.actor.updateAt(dt, d); if (d < 40) this.hoof(a, dt); }
+    for (const a of this.list) { const d = a.pos.distanceTo(camera.position); a.obj.visible = d < 100; if (d > 90) { a.actor.updateAt(0, d); continue; }   /* lontano: solo via l'ombra, niente animazione */ if (a.mode === 'home' && me) a.live(dt, me, w.rain); a.body.x = a.pos.x; a.body.z = a.pos.z; a.body.y = a.pos.y; a.actor.updateAt(dt, d); if (d < 40) { this.hoof(a, dt); this.tread?.(a); } }
   }
 }

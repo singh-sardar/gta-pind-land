@@ -31,7 +31,7 @@ export function windy(material, amount, flat = false) {
   return m;
 }
 
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const E = new THREE.Euler(0, 0, 0, 'YXZ'), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
 /** Un insieme di InstancedMesh che condividono le stesse posizioni (es. corteccia + foglie). */
 class Pool {
@@ -55,9 +55,9 @@ class Pool {
     });
   }
   begin() { this.was = this.n; this.n = 0; }
-  add(x, y, z, a, sx, sy) {
+  add(x, y, z, a, sx, sy, tilt = 0) {
     if (this.n >= this.capacity) return;
-    M.compose(P.set(x, y, z), Q.setFromAxisAngle(UP, a), S.set(sx, sy, sx));
+    M.compose(P.set(x, y, z), Q.setFromEuler(E.set(tilt, a, 0)), S.set(sx, sy, sx));
     if (this.gpu) { const { cull, sphere: b } = this.gpu, i = cull.bases[this.gpu.pool] + this.n++, k = Math.max(sx, sy); M.toArray(cull.W, i * 16); cull.B.set([x, y + b.center.y * sy, z, b.radius * k + 0.3], i * 4); return; }   // +0.3: il vento piega le punte
     for (const p of this.parts) M.toArray(p.instanceMatrix.array, this.n * 16);
     this.n++;
@@ -131,7 +131,7 @@ export class CropScatter {
       if (d > 5 && (vx * dx + vz * dz) / d < cosHalf) continue;
       const h = hash(wx, wz), { v, grow } = ringBlend(x, z, d, hash(wz - 13, wx + 7)); if (v < 0.04) continue;
       let fade = v;
-      let name, sx = grow, sy = 0.86 + h * 0.28, a = h > 0.5 ? Math.PI : 0;
+      let name, sx = grow, sy = 0.86 + h * 0.28, a = h > 0.5 ? Math.PI : 0, tilt = 0;
       if (wx > FIELD.x && wx < FIELD.x + FIELD.w && wz > FIELD.z && wz < FIELD.z + FIELD.h) { name = this.own(wx, wz); a += Math.PI / 2; } else {
         const f = fieldAt(wx, wz);
         if (f?.grow !== undefined) { name = growing(f); sy *= 0.25 + 0.75 * Math.max(0, Math.min(1, f.grow)); }   // a bought plot: its own growth, not the season
@@ -146,10 +146,12 @@ export class CropScatter {
       if (name && name !== 'wheat_stubble') {                // wear masks (farm.js Wear): wheels lay the crop down, animals bite it off
         const t = this.tracks?.at(wx, wz) ?? 0, e = this.grazed?.at(wx, wz) ?? 0;
         if (e > 0.85) continue;
-        sy *= (1 - 0.75 * t) * (1 - e); sx *= 1 - 0.6 * e;
+        if (t >= 1) { if (h < 0.45 || h > 0.8) continue; name = 'wheat_stubble'; }   // flattened for good: bare earth and a few broken brown stalks
+        if (t > 0.1) { tilt = Math.min(1.35, 0.3 + 1.2 * t) * (0.7 + 0.6 * hash(wx + 5, wz - 3)); a += (hash(wz - 9, wx + 2) - 0.5) * 1.4; }   // laid down, not just shorter
+        sy *= (1 - 0.45 * Math.min(1, t)) * (1 - e); sx *= 1 - 0.6 * e;
       }
       if (name === 'sunflower') a = 0;                      // i girasoli guardano tutti dalla stessa parte
-      if (name && fade > 0.04) pools[name].add(wx + (h - 0.5) * 0.05, 0, wz, a, sx * fade, sy * fade);
+      if (name && fade > 0.04) pools[name].add(wx + (h - 0.5) * 0.05, 0, wz, a, sx * fade, sy * fade, tilt);
     }
     for (const k in pools) pools[k].end();
   }
