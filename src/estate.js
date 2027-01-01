@@ -170,6 +170,7 @@ export class Estate {
   update(dt, cam) {
     for (const a of this.hands) if (a.root.visible) a.updateAt(dt, a.pos.distanceTo(cam));
     if ((this.tick -= dt) > 0) return; this.tick = 0.5;
+    for (const o of [...this.boards, ...Object.values(this.rates)]) o.visible = Math.hypot(o.position.x - cam.x, o.position.z - cam.z) < 90;   // a board is 4 draws; unreadable past 90 m
     const s = this.g.save, k = this.k, T = now(s), busy = [];
     if (this.season !== s.season) this.paintRates();
     const farm = this.g.farm, worked = farm ? farm.fraction('till') + farm.fraction('sow') : 0, season = s.season;   // the home khet being ploughed or sown: egrets come behind the plough

@@ -16,6 +16,7 @@ h1{font-family:"Gurmukhi MN","Gurmukhi Sangam MN","Mukta Mahee","Raavi",sans-ser
 #drive{left:26px;bottom:26px;font-size:14.5px;line-height:1.6}#drive b{font-size:36px;line-height:1;font-variant-numeric:tabular-nums}
 #spill{left:50%;bottom:14%;width:210px;margin-left:-105px;font-size:14px;font-weight:600;display:none}#spill.on{display:block}
 #toast{left:50%;top:21%;transform:translate(-50%,-8px);padding:9px 20px;background:var(--ink);border-radius:4px;font-weight:600;font-size:17px;opacity:0;transition:.35s}#toast.on{opacity:1;transform:translate(-50%,0)}
+body:has(#found.on) #toast{top:calc(15% + 170px)}
 #dialog{position:fixed;left:50%;bottom:36px;width:min(720px,92vw);transform:translateX(-50%);padding:18px 24px 14px;background:rgba(24,17,10,.86);border-top:3px solid var(--basanti);cursor:pointer}
 #dialog b{color:var(--basanti);font-size:16px}#dialog p{font-size:21px;line-height:1.35;margin:4px 0}#dialog em{font-style:normal;opacity:.8}#dialog small{display:block;text-align:right;opacity:.6;margin-top:6px}
 .choices{display:grid;gap:7px;margin-top:10px}.choices:empty{display:none}.choices:has(> :nth-child(8)){grid-template-columns:1fr 1fr}.choices button:disabled{opacity:.45}

@@ -38,7 +38,7 @@ export class Pet {
     a.to = null; a.mode = 'pet'; a.v = 0; gesture(spot.x, spot.z, 60, null);
   }
   stop() {
-    const o = this.on; if (!o) return; this.on = null; o.a.mode = o.mode; o.a.tame = 3; o.a.pick = null; o.a.wait = 2 + Math.random() * 3;
+    const o = this.on; if (!o) return; this.on = null; if (o.a.mode === 'pet') o.a.mode = o.mode;   // a quest may have moved Rani meanwhile o.a.tame = 3; o.a.pick = null; o.a.wait = 2 + Math.random() * 3;
     const f = this.g.player.root.rotation.y, P = this.g.player.pos; o.gesture(P.x + Math.sin(f), P.z + Math.cos(f), 0.01, null);
   }
   /** Before the player's mixer: walk to the spot, then face the fur and take the pose (stand or squat). */
@@ -62,11 +62,11 @@ export class Pet {
     const sh = b.u?.getWorldPosition(new THREE.Vector3()); if (sh) reach(b.u, b.l, b.h, target, sh.clone().add(new THREE.Vector3(0, -0.5, 0)).addScaledVector(new THREE.Vector3(Math.cos(pl.root.rotation.y), 0, -Math.sin(pl.root.rotation.y)), -0.3), o.k);
     // the animal: head to you and a little down, leaning into the hand; ears and tail; a content sound now and then
     const to = Math.atan2(pl.pos.x - a.pos.x, pl.pos.z - a.pos.z) - a.obj.rotation.y, yaw = THREE.MathUtils.clamp(Math.atan2(Math.sin(to), Math.cos(to)), -1, 1) * o.k, fw = v1.set(Math.sin(a.obj.rotation.y), 0, Math.cos(a.obj.rotation.y)), sd = v2.set(fw.z, 0, -fw.x), T = o.T;
-    const nuzzle = a.name === 'horse' ? Math.max(0, Math.sin(T * 0.9)) ** 3 : 0;   // the horse brings its muzzle to your chest now and then
-    turn(b.neck, UP, yaw * (0.35 + nuzzle * 0.4)); turn(b.head, UP, yaw * (0.3 + nuzzle * 0.3)); turn(b.head, sd, (0.12 + 0.05 * Math.sin(T * 1.7) + nuzzle * 0.15) * o.k);
+    const rani = a === g.cow, nuzzle = a.name === 'horse' ? Math.max(0, Math.sin(T * 0.9)) ** 3 : 0;   // the horse brings its muzzle to your chest now and then
+    turn(b.neck, UP, yaw * (0.35 + nuzzle * 0.4)); turn(b.head, UP, yaw * (0.3 + nuzzle * 0.3)); turn(b.head, sd, ((rani ? 0.3 : 0.12) + 0.05 * Math.sin(T * 1.7) + nuzzle * 0.15) * o.k);   // Rani lowers her head into the hand
     b.ears.forEach((e, i) => e && turn(e, fw, Math.sin(T * 9 + i) * Math.max(0, Math.sin(T * 0.8 + i * 2)) ** 8 * 0.5));
     if (b.tail) turn(b.tail, UP, a.name === 'dog' ? Math.sin(T * 14) * 0.6 : Math.sin(T * 2.3) * Math.max(0, Math.sin(T * 0.5)) ** 6 * 0.5);
     a.actor.play(a.name === 'dog' && a.actor.anim.sit ? 'sit' : 'idle', 0.5);
-    if (T - o.said > 4 + Math.random() * 3) { o.said = T; const at = { x: a.pos.x, y: (a.k.h ?? 1) * 0.8, z: a.pos.z }; if (S.voice === 'horse') snort(); else audio.voice(audio.song(S.voice), at, undefined, 0.45); }
+    if (T - o.said > 4 + Math.random() * 3) { o.said = T; const at = { x: a.pos.x, y: (a.k.h ?? 1) * 0.8, z: a.pos.z }; if (S.voice === 'horse') snort(); else if (rani) audio.moo(at, 'buffalo'); else audio.voice(audio.song(S.voice), at, undefined, 0.45); }
   }
 }

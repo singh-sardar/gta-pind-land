@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Actor, HOLD, setDastar } from './actors.js';
 import { cast } from './people.js';
 import { movers } from './physics.js';
@@ -15,9 +16,14 @@ const BANA = { navy: '#1c2f6e', sky: '#2c5fb0', kesri: '#e07a12', white: '#e9e6d
 /* [x, z, angolo, posa, bana, dumalla, nome]: i due in 'pair' si allenano fra loro. */
 const SINGHS = [[-3.5, -3.6, 0, 'pair', 'navy', 'kesri', ['Bhai Ajaib Singh', 'ਭਾਈ ਅਜਾਇਬ ਸਿੰਘ']], [-3.5, -1.9, Math.PI, 'pair', 'sky', 'navy', ['Bhai Karam Singh', 'ਭਾਈ ਕਰਮ ਸਿੰਘ']], [3.6, -4.4, -0.5, 'talk', 'navy', 'navy', ['Bhai Mehar Singh', 'ਭਾਈ ਮੇਹਰ ਸਿੰਘ']], [4.7, -3.2, -2, 'talk_b', 'kesri', 'navy', ['Bhai Sajjan Singh', 'ਭਾਈ ਸੱਜਣ ਸਿੰਘ']], [4.9, 2.6, -1.9, 'sit_ground', 'white', 'sky', ['Baba Niranjan Singh', 'ਬਾਬਾ ਨਿਰੰਜਨ ਸਿੰਘ']], [3.8, 4, -2.4, 'sit_ground', 'navy', 'kesri', ['Bhai Gurmukh Singh', 'ਭਾਈ ਗੁਰਮੁਖ ਸਿੰਘ']], [-3.8, 4.6, 2.4, 'idle_b', 'sky', 'kesri', ['Bhai Inder Singh', 'ਭਾਈ ਇੰਦਰ ਸਿੰਘ']]];
 export const SINGH_SPOTS = SINGHS;
+/** The ustad's lesson spot and the pentra rings' shift, in metres from the centre: clear of the courtyard neem (-0.5, 1.9) and of the Singhs. */
+export const AT = [1.6, -1.2], STEP_X = 1.6;
 const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), N = new THREE.Vector3(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), LEN = 1.35;
-const wood = new THREE.MeshStandardMaterial({ color: 0x9a6a35, roughness: 0.6 }), wrap = new THREE.MeshStandardMaterial({ color: 0x8f1d1d, roughness: 0.9 });
-function soti(scene) { const o = new THREE.Group(), a = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.015, LEN, 8).translate(0, LEN / 2, 0), wood), b = new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.017, 0.2, 8).translate(0, 0.14, 0), wrap); a.castShadow = true; o.add(a, b); scene.add(o); return o; }
+const wrap = new THREE.MeshStandardMaterial({ color: 0x8f1d1d, roughness: 0.9 });
+/** Stick and cloth grip in one mesh (vertex colours): one draw per soti instead of two, eight Singhs carry one. */
+const tint = (geo, hex) => { const c = new THREE.Color(hex), n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); return geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); };
+const SOTI = mergeGeometries([tint(new THREE.CylinderGeometry(0.013, 0.015, LEN, 8).translate(0, LEN / 2, 0), 0x9a6a35), tint(new THREE.CylinderGeometry(0.0165, 0.017, 0.2, 8).translate(0, 0.14, 0), 0x8f1d1d)]), sotiMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+function soti(scene) { const o = new THREE.Mesh(SOTI, sotiMat); o.castShadow = true; scene.add(o); return o; }
 /** Centro del pugno nel mondo. */
 function palm(actor, s, out) { const h = (actor.fists ??= { l: actor.bone(/^hand_l$/), r: actor.bone(/^hand_r$/) })[s]; h.updateWorldMatrix(true, false); h.getWorldQuaternion(Q); return h.getWorldPosition(out).addScaledVector(D.set(...HOLD[s][0]).applyQuaternion(Q), 0.083 * actor.scale).addScaledVector(D.set(...HOLD[s][1]).applyQuaternion(Q), 0.028 * actor.scale); }
 /** A due mani quando colpisce o para, altrimenti appoggiato a terra come un bastone da passeggio. */
@@ -60,7 +66,7 @@ export class Gatka {
   constructor(scene, g) {
     this.g = g; this.c = spots.find(s => s.id === 'chhauni'); this.on = false; this.later = []; this.rec = 0; this.spin = 0;
     this.list = SINGHS.map(([x, z, a, anim, bana, dumalla, name], i) => Object.assign(this.singh(scene, x, z, a, anim, bana, dumalla), { who: { type: 'nihang', name, temper: ['calm', 'cheerful', 'calm', 'joker'][i % 4] } }));
-    this.ustad = this.singh(scene, 0, -1.2, 0, 'idle', 'navy', 'navy'); this.mine = soti(scene); this.mine.visible = false; this.sword = talwar(scene); this.sword.visible = false; this.out = null; this.combo = 0;
+    this.ustad = this.singh(scene, AT[0], AT[1], 0, 'idle', 'navy', 'navy'); this.mine = soti(scene); this.mine.visible = false; this.sword = talwar(scene); this.sword.visible = false; this.out = null; this.combo = 0;
     this.phari = phari(scene); this.ustad.phari = phari(scene); this.list[0].phari = phari(scene); this.chakar = chakar(scene);
     const ring = c => { const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false })); m.visible = false; scene.add(m); return m; };
     this.ring = ring(0xffc040); this.goal = ring(0xffffff);
@@ -69,7 +75,7 @@ export class Gatka {
   singh(scene, x, z, a, anim, bana, dumalla, bare = false) {
     const n = new Actor(cast('sevadar'), scene), X = this.c.x + x, Z = this.c.z + z, own = new Map();
     n.body.traverse(o => { if (!o.isMesh) return; if (/^dastar_/.test(o.material.name)) { o.visible = false; o.userData.off = true; } else if (/^(tex_cotton|lod_)/.test(o.material.name)) { o.material = own.get(o.material) ?? own.set(o.material, o.material.clone()).get(o.material); o.material.color.set(BANA[bana]); } });
-    setDastar(n, 'dastar_dumalla', BANA[dumalla]);
+    setDastar(n, 'dastar_dumalla', BANA[dumalla]); n.root.traverse(o => { if (o.isMesh && /^(eyes|hair|hair_dahri|jutti_leather|steel)$/.test(o.material.name)) o.userData.noShadow = true; }); n.lodAt = 8; n.shadowAt = 14;   // eight Singhs at ~10 draws each in full detail: the light version from 8 m, shadows only near
     n.pos.set(X, floorAt(X, Z), Z); n.root.rotation.y = n.home = a; n.anim = anim; n.play(anim === 'pair' ? 'idle' : anim, 0); if (!bare && !/^sit/.test(anim)) n.stick = soti(scene);
     n.root.visible = false; if (n.stick) n.stick.visible = false;   // update() li mostra da vicino (gira solo in partita: sul titolo restavano accesi a 190 m)
     n.body2 = { x: X, z: Z, r: 0.3, h: 1.75, ref: { person: n } }; if (!bare) movers.add(n.body2); return n;
@@ -103,12 +109,13 @@ export class Gatka {
   async start(show = false) {
     const g = this.g, s = g.save, lv = this.level(), u = this.ustad, reps = s.gatkaReps ??= {};
     if (!show && this.busy?.()) return void ui.toast(t(['The Singhs are in prayer. Wait until it ends.', 'ਸਿੰਘ ਪਾਠ ਕਰ ਰਹੇ ਨੇ। ਮੁੱਕਣ ਤੱਕ ਉਡੀਕ ਕਰ।']));
+    { const X = this.c.x + AT[0], Z = this.c.z + AT[1], P = g.player.pos; u.pos.set(X, floorAt(X, Z), Z); u.rest = null; u.placed = null; u.moving = false; u.play('idle', 0.2); if (Math.hypot(P.x - X, P.z - Z) < 1.4) P.set(X, floorAt(X, Z + 1.6), Z + 1.6); }   // the lesson is always taught standing at his spot, the player a step in front, never inside him
     const key = show ? 'show' : Math.min(lv, LEVELS.length), L = lesson(show ? Math.max(0, Math.min(lv, LEVELS.length) - 1) : lv, (reps[key] ?? 0) + (show ? 1 : 0)), fresh = !show && L.index === lv;
     this.on = true; this.out = null; this.gear(L.kit, null); g.player.face(u.pos.x, u.pos.z); u.play('namaste'); g.hold(1.6, 'namaste'); let sc = null;
     const spar = this.list[0], mate = this.list[1], back = L.partner === 'singh' && [spar.pos.clone(), spar.root.rotation.y, spar.anim, mate.anim];
     try {
       await ui.say(show ? [say(['Sangat ji, vekho! Pind da baccha gatka khedega.', 'Sangat ji, look! A child of the pind will play gatka.', 'ਸੰਗਤ ਜੀ, ਵੇਖੋ! ਪਿੰਡ ਦਾ ਬੱਚਾ ਗਤਕਾ ਖੇਡੇਗਾ।'])] : [say(greeting(lv)), say(L.master ? ['Hun sab kujh aaunda. Aj main chunanga: ' + L.name[0] + ', par tez.', 'You know it all now. Today I choose: ' + L.name[0].toLowerCase() + ', but faster.', 'ਹੁਣ ਸਭ ਕੁਝ ਆਉਂਦਾ। ਅੱਜ ਮੈਂ ਚੁਣਾਂਗਾ: ' + L.name[1] + ', ਪਰ ਤੇਜ਼।'] : fresh ? L.intro : ['Aj fer ' + L.name[0] + ', par hor tarah.', 'Again ' + L.name[0].toLowerCase() + ' today, but another way.', 'ਅੱਜ ਫਿਰ ' + L.name[1] + ', ਪਰ ਹੋਰ ਤਰ੍ਹਾਂ।'])]);
-      if (back) { const X = this.c.x + 1.8, Z = this.c.z - 1.2; spar.anim = 'bout'; mate.anim = 'idle'; mate.play('idle'); spar.pos.set(X, floorAt(X, Z), Z); spar.root.rotation.y = 0; }
+      if (back) { const X = this.c.x + AT[0] + 1.8, Z = this.c.z + AT[1]; spar.anim = 'bout'; mate.anim = 'idle'; mate.play('idle'); spar.pos.set(X, floorAt(X, Z), Z); spar.root.rotation.y = 0; }
       let good = 0, of = 0, level = `${t(['Level', 'ਪੱਧਰ'])} ${L.level}: `;
       for (const q of L.phases) {
         if (q.steps) this.title(level + t(L.name), ['Pentra: step onto each ring on the ground.', 'ਪੈਂਤਰਾ: ਜ਼ਮੀਨ ’ਤੇ ਬਣੇ ਹਰ ਘੇਰੇ ’ਤੇ ਪੈਰ ਰੱਖ।']); else { this.title(level + t(L.name), L.text); this.gear(q.kit, q.partner); }
@@ -127,7 +134,7 @@ export class Gatka {
   }
   end(ok) { const d = this.done; this.q = null; this.ring.visible = this.goal.visible = false; d(ok); }
   update(dt, cam, pressed) {
-    const p = this.g.player, d = Math.hypot(cam.x - this.c.x, cam.z - this.c.z), all = [...this.list, this.ustad]; for (const n of all) { n.root.visible = d < 130; if (n.stick) n.stick.visible = d < 60 && !/^(sit|eat)/.test(n.current); } if (d > 130) return;
+    const p = this.g.player, d = Math.hypot(cam.x - this.c.x, cam.z - this.c.z), all = [...this.list, this.ustad]; for (const n of all) { n.root.visible = d < 130; if (n.stick) n.stick.visible = d < 35 && !/^(sit|eat)/.test(n.current); } if (d > 130) return;
     this.later = this.later.filter(l => (l[0] -= dt) > 0 || l[1]()); this.pair = (this.pair ?? 0) + dt;
     this.list.forEach((n, i) => {
       if (n.anim === 'pair') { const k = Math.floor(this.pair / 1.5) % 2 === i % 2, f = this.pair % 1.5; if (k && f < 1.1) { if (n.blow !== true) { n.blow = true; swing(n); } } else { n.blow = false; guard(n); } if (k && f >= 0.5 && f - dt < 0.5 && d < 40 && i % 2 === 0) this.clack(); }
@@ -145,7 +152,7 @@ export class Gatka {
     if (Math.hypot(p.pos.x - this.c.x, p.pos.z - this.c.z) > 12) { ui.toast(t(['You left the lesson.', 'ਤੂੰ ਪਾਠ ਛੱਡ ਗਿਆ।'])); return this.end(false); }
     const q = this.q, y = floorAt(p.pos.x, p.pos.z) + 0.03, solo = !q.partner, kit = q.kit, leather = kit === 'phari';
     if (q.steps) {   // passi: si cammina davvero da un cerchio all'altro
-      const [x, z] = q.steps[this.n], X = this.c.x + x, Z = this.c.z + z, k = 0.42 + Math.sin(performance.now() / 160) * 0.04; this.goal.visible = true; this.goal.position.set(X, floorAt(X, Z) + 0.03, Z); this.goal.scale.setScalar(k); ui.progress(this.n / q.steps.length);
+      const [x, z] = q.steps[this.n], X = this.c.x + x + STEP_X, Z = this.c.z + z, k = 0.42 + Math.sin(performance.now() / 160) * 0.04; this.goal.visible = true; this.goal.position.set(X, floorAt(X, Z) + 0.03, Z); this.goal.scale.setScalar(k); ui.progress(this.n / q.steps.length);
       if (Math.hypot(p.pos.x - X, p.pos.z - Z) < 0.5) { audio.dhol(0, true); audio.dhol(0.14, false); if (++this.n >= q.steps.length) this.end(true); } return;
     }
     if (this.n === 0 && !q.set) {   // davanti al compagno; da soli un passo a lato dell'ustad, che guarda

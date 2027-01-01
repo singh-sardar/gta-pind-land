@@ -121,11 +121,11 @@ export class Weather {
       m.positionNode = wp; m.sizeNode = min(seed.w.add(0.5).mul(o.size).mul(u.tall).div(max(d, 0.5)), o.max ?? 200);   // u.tall: altezza della vista in px CSS
       m.colorNode = color(new THREE.Color(hex)).mul(varying(seed.x.mul(0.5).add(0.75))).mul(u.light);
       if (o.aspect) m.rotationNode = seed.y.mul(6.283).add(T.mul(seed.z.sub(0.5).mul(7)));   // foglie: ellissi che ruzzolano, non dischi   // attributi d'istanza: nel fragment solo tramite varying
-      m.opacityNode = varying(step(seed.w, amount).mul(smoothstep(o.box[0] * 0.5, o.box[0] * 0.3, length(rel))).mul(smoothstep(0.4, 1.6, d)).mul(step(0, wp.y))).mul(o.alpha).mul(smoothstep(0.5, o.soft, length(uv().sub(0.5).mul(vec2(1, o.aspect ?? 1))))); m.alphaTest = 0.004;
+      m.opacityNode = varying(step(seed.w, amount).mul(smoothstep(o.box[0] * 0.5, o.box[0] * 0.3, length(rel))).mul(smoothstep(0.4, 1.6, d)).mul(step(0, wp.y)).mul(o.low ? smoothstep(cameraPosition.y.add(0.3), cameraPosition.y.sub(0.4), wp.y) : 1)).mul(o.alpha).mul(smoothstep(0.5, o.soft, length(uv().sub(0.5).mul(vec2(1, o.aspect ?? 1))))); m.alphaTest = 0.004;
       const sp = sprites(count, m); sp.amount = amount; return sp;
     };
     this.dust = cloud(420, '#b98f5c', { size: 3.4, fall: 0, swirl: 0.8, vel: [7, 0, 2.4], box: [46, 9, 46], alpha: 0.13, soft: 0 });
-    this.motes = cloud(260, '#fff2c8', { size: 0.014, fall: 0.03, swirl: 0.35, vel: [0.35, 0, 0.12], box: [16, 5, 16], alpha: 0.4, soft: 0.1 });   // pulviscolo e insetti nella luce
+    this.motes = cloud(260, '#fff2c8', { size: 0.014, fall: 0.03, swirl: 0.35, vel: [0.35, 0, 0.12], box: [16, 5, 16], alpha: 0.4, soft: 0.1, low: true });   // low: none above the eye, against the sky they read as daytime stars · pulviscolo e insetti nella luce
     this.leaves = cloud(160, '#5f5a26', { size: 0.035, max: 28, aspect: 2.6, fall: 0.5, swirl: 0.9, vel: [3.2, 0, 1.1], box: [30, 7, 30], alpha: 1, soft: 0.4 });
     for (const o of [this.rain, this.splash, this.dust, this.motes, this.leaves]) { o.frustumCulled = false; o.renderOrder = 5; o.raycast = () => {}; this.group.add(o); }
     this.bolt = new Lightning(this.group); this.flashDir = this.bolt.dir; this.warm = 4;

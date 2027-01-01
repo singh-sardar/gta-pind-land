@@ -89,8 +89,9 @@ export class Things {
   spill(x, y, z, dx, dz, n, v) { for (let i = 0; i < n; i++) { const b = this.bricks[this.nb % 260] ??= {}; Object.assign(b, { i: this.nb % 260, p: new THREE.Vector3(x + rnd(n > 9 ? 1 : 0.2), y * (0.3 + Math.random() * 1.3), z + rnd(n > 9 ? 1 : 0.2) * Math.abs(dx)), v: new THREE.Vector3(dx * v * Math.random() + rnd(0.9), Math.random() * 2, dz * v * Math.random() + rnd(0.9)), r: new THREE.Euler(rnd(3), rnd(3), rnd(3)), w: new THREE.Vector3(rnd(7), rnd(7), rnd(7)), rest: false }); this.nb++; } }
   /** Oggetto a portata di mano davanti a (x, z). */
   reach(x, z) { let best = null, bd = 1.5; for (const t of this.list) { if (!t.k.lift || t.held) continue; const d = Math.hypot(t.pos.x - x, t.pos.z - z); if (d < bd) { bd = d; best = t; } } return best; }
-  update(dt) {
+  update(dt, cam) {
     for (const t of [...this.list]) t.update(dt);
+    if (cam) for (const t of this.list) t.obj.visible = t.held || Math.hypot(t.pos.x - cam.x, t.pos.z - cam.z) < 70;   // a crate or matka is a speck past 70 m: each one cost 2-4 draws in every view
     for (const b of this.bricks) { if (!b || b.rest) continue; b.v.y -= 9.8 * dt; b.p.addScaledVector(b.v, dt); b.r.x += b.w.x * dt; b.r.y += b.w.y * dt; b.r.z += b.w.z * dt; if (b.p.y < 0.04) { b.p.y = 0.04; if (b.v.y > -0.9) { b.rest = true; b.r.x = b.r.z = 0; } b.v.y *= -0.28; b.v.x *= 0.55; b.v.z *= 0.55; b.w.multiplyScalar(0.5); } this.debris.set(b.i, M.compose(b.p, Q.setFromEuler(b.r), S.set(1, 1, 1))); }
     this.chips = this.chips.filter(c => { c.t += dt; if (c.o.position.y > 0.03 || c.v.y > 0) { c.v.y -= 9.8 * dt; c.o.position.addScaledVector(c.v, dt); c.o.rotateOnAxis(P.copy(c.s).normalize(), c.s.length() * dt); if (c.o.position.y < 0.03) { c.o.position.y = 0.03; c.v.set(c.v.x * 0.4, -c.v.y * 0.3, c.v.z * 0.4); c.s.multiplyScalar(0.4); if (c.v.y < 0.5) c.v.y = 0; } } if (c.t > 24) c.o.scale.multiplyScalar(1 - dt * 2); if (c.t > 27) this.scene.remove(c.o); return c.t <= 27; });
   }
