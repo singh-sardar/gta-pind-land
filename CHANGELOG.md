@@ -7,6 +7,10 @@ What changed in each release of Gta Pind Land. Newest first.
 ### New
 - Keep a borrowed vehicle for days: ask for today, until tomorrow evening, three days or a week. Longer loans need more trust and, brought back on time, earn more of it. The loan survives sleep and closing the game.
 - Bought fields work like your own: sow, water, watch the fasal ripen over the days, harvest it, load the trolley and sell it to Lala ji at the mandi, paid by crop and quantity. At the haveli gate you can hire labourers, a sepi and a tractor driver for a daily wage; they work the field for you and go home politely when the money runs out. Bought fields no longer pay rent on their own.
+- Kheti follows the seasons: 11 crops, each sown in its own season like in Punjab. Rabi in Kattak and Poh (wheat, mustard, berseem, potato, cauliflower, sunflower), kharif from Vaisakh (paddy, cotton, maize), with sugarcane and marigold in both. The field board greys out crops that are out of season and says when to sow them.
+- Each crop has its own way: paddy needs its kiare flooded again every day, cotton is picked by hand three times, berseem grows back for three cuttings, potatoes are dug, ganna is cut with the daati and goes on the trolley as a cane load.
+- Mandi rates change with the season. A board at the Dana mandi shows today's rates for grain, cane, cotton and oilseeds. Vegetables, berseem and flowers now sell at a new sabzi mandi at the Adda bazaar, which has its own board.
+- After ploughing or sowing, white bagla (cattle egrets) drop onto the fresh khet to peck for worms. They hop away when you or the tractor come close, and leave once the crop is up.
 
 ## 0.8.0 · 2027-01-01
 

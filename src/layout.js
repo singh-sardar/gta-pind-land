@@ -26,8 +26,10 @@ let rnd = seeded(20261228);   // la parte nuova (in fondo) usa un altro seme: il
 
 /* ---- Campi: griglia di killa (60 x 67 m) attorno all'abitato ---- */
 // Le rotazioni sono quelle vere: patata → mais primaverile, cavolfiore → girasole.
-export const CROPS = { wheat: 0, mustard: 1, fodder: 2, ganna: 3, aloo: 4, gobhi: 5, genda: 6, orchard: 7 };
-export const CROP_NAMES = [['Wheat', 'ਕਣਕ'], ['Mustard', 'ਸਰ੍ਹੋਂ'], ['Berseem fodder', 'ਬਰਸੀਮ'], ['Sugarcane', 'ਗੰਨਾ'], ['Potato, then maize', 'ਆਲੂ ਤੇ ਮੱਕੀ'], ['Cauliflower, then sunflower', 'ਗੋਭੀ ਤੇ ਸੂਰਜਮੁਖੀ'], ['Marigold', 'ਗੇਂਦਾ'], ['Kinnow orchard', 'ਕਿੰਨੂ ਦਾ ਬਾਗ਼']];
+export const CROPS = { wheat: 0, mustard: 1, fodder: 2, ganna: 3, aloo: 4, gobhi: 5, genda: 6, orchard: 7, jhona: 8, narma: 9, makki: 10, sunflower: 11 };   // 8+ only grow on bought plots
+export const CROP_NAMES = [['Wheat', 'ਕਣਕ'], ['Mustard', 'ਸਰ੍ਹੋਂ'], ['Berseem fodder', 'ਬਰਸੀਮ'], ['Sugarcane', 'ਗੰਨਾ'], ['Potato', 'ਆਲੂ'], ['Cauliflower', 'ਗੋਭੀ'], ['Marigold', 'ਗੇਂਦਾ'], ['Kinnow orchard', 'ਕਿੰਨੂ ਦਾ ਬਾਗ਼'], ['Paddy (jhona)', 'ਝੋਨਾ'], ['Cotton (narma)', 'ਨਰਮਾ'], ['Maize (makki)', 'ਮੱਕੀ'], ['Sunflower', 'ਸੂਰਜਮੁਖੀ']];
+/** Far-canopy slot of a crop: the canopy (ground.js) only knows the first eight, so the new crops borrow a look-alike. */
+export const canopySlot = c => c < 8 ? c : [CROPS.fodder, CROPS.aloo, CROPS.aloo, CROPS.gobhi][c - 8];
 export const fields = [];
 export const OPEN = [[-84, 66], [-146, -143], [146, -74], [-270, -5]];
 {

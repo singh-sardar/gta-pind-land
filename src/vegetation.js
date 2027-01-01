@@ -79,7 +79,8 @@ const SEASON_CROPS = [
   ['wheat_gold', 'makki', 'berseem', 'ganna_crop', 'makki', 'sunflower', 'genda', 'grass_tall'],
 ];
 /** Bought plots (estate.js): stubble when bare, then the crop grows; ripe wheat turns gold, the others show their flowering model. */
-const growing = f => f.grow < 0 ? 'wheat_stubble' : usable(f.crop === CROPS.wheat ? (f.grow >= 1 ? 'wheat_gold' : f.grow < 0.35 ? 'wheat_sprout' : 'wheat_green') : SEASON_CROPS[1][f.crop]);
+const BOUGHT = ['wheat', 'mustard', 'berseem', 'ganna_crop', 'aloo', 'gobhi', 'genda', 'grass_tall', 'wheat', 'narma', 'makki', 'sunflower'];   // by CROPS id; paddy looks like young then golden wheat
+const growing = f => f.grow < 0 ? 'wheat_stubble' : usable(BOUGHT[f.crop] === 'wheat' ? (f.grow >= 1 ? 'wheat_gold' : f.grow < 0.35 ? 'wheat_sprout' : 'wheat_green') : BOUGHT[f.crop]);
 const STAND_IN = { grass_tall: 'grass_tuft' };             // finché un modello non esiste
 const usable = n => has(n) ? n : STAND_IN[n] ?? 'wheat_green';
 const RINGS = [{ cell: 0.5, from: 0, to: 12 }, { cell: 1, from: 12, to: 30 }, { cell: 2, from: 30, to: 58 }];
@@ -96,7 +97,7 @@ export class CropScatter {
   constructor(scene, farm, grassAt, renderer) {
     this.farm = farm; this.grassAt = grassAt; this.season = 0; this.dirty = true;
     this.pools = {};
-    const names = [...new Set(['wheat_green', 'wheat_stubble', 'grass_tuft', 'grass_dry', 'grass_tall', ...SEASON_CROPS.flat()].map(usable))], CAP = 5200;
+    const names = [...new Set(['wheat_green', 'wheat_stubble', 'grass_tuft', 'grass_dry', 'grass_tall', ...SEASON_CROPS.flat(), ...BOUGHT.filter(n => n !== 'wheat')].map(usable))], CAP = 5200;
     // WebGPU: la CPU sceglie le piantine come prima, il compute (gpucull.js) scarta quelle fuori dall'inquadratura e niente copie delle matrici per il motion blur
     const cull = this.gpu = renderer?.backend.isWebGPUBackend && !location.search.includes('cpucull') && gpuCuller(renderer, names.flatMap((_, p) => Array.from({ length: CAP }, () => ({ matrix: M, center: P, radius: -1e9, max: [1e9], pools: [p] }))), names.map(() => CAP));
     names.forEach((n, p) => { this.pools[n] = new Pool(n, CAP, scene, { layer: 1, amount: n.includes('stubble') ? 0 : 0.12, windOn: /./, flat: true, gpu: cull && { cull, pool: p, sphere: sphereOf(n) } }); });

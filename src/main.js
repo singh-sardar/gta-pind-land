@@ -14,7 +14,7 @@ import { sunDir, moonDir, elevation, kelvin, sunKelvin } from './sky.js';
 import { CropScatter, Forest } from './vegetation.js';
 import { Post } from './post.js';
 import { Weather, KINDS, sky } from './weather.js';
-import { Estate, UPGRADES } from './estate.js';
+import { Estate, UPGRADES, MANDIS } from './estate.js';
 import { Crowd, cast } from './people.js';
 import { Wedding } from './wedding.js';
 import { createVillage, floorAt } from './village.js';
@@ -38,7 +38,7 @@ import { TrafficView } from './traffic.js';
 import { Lend, bump } from './borrow.js';
 import { Farm, FIELD, Khala, cropHealth, Wear, trample, soil, WET } from './farm.js';
 import { createKhala } from './khala.js';
-import { toWorld, PLACES, POND, fieldAt, plots, props, spots, trees, animals, CROPS } from './layout.js';
+import { toWorld, PLACES, POND, fieldAt, plots, props, spots, trees, animals, CROPS, canopySlot } from './layout.js';
 import { Quests, CHATTER, NAMES, steps } from './quests.js';
 import { story } from './story.js';
 import { chat, persona } from './chatter.js';
@@ -158,7 +158,7 @@ const g = {
   save, dt: 0, farm: new Farm(save.cells, save.flat), khala: new Khala(), tracks: new Wear(), grazed: new Wear(), ruts: new Wear(0.25), npc: {}, outage: 0, lassi: 1,
   fieldChanged() { ground.updateField(); crops.dirty = true; },
   persist() { Object.assign(save, { step: quests.i, cells: [...g.farm.cells], flat: [...g.farm.flat], health: g.health, at: mode === 'walk' ? [player.pos.x, player.pos.z] : save.at }); try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { ui.toast(t(['Could not save: browser storage is full', 'ਸੇਵ ਨਹੀਂ ਹੋਇਆ: ਬ੍ਰਾਊਜ਼ਰ ਦੀ ਥਾਂ ਭਰ ਗਈ'])); } },
-  cropsChanged(f) { const c = f.crop; if (f.grow < 0.5) f.crop = CROPS.orchard; canopy.recrop(f); f.crop = c; crops.dirty = true; },   // bought plot bare or still short: no far canopy (the orchard slot has none)
+  cropsChanged(f) { const c = f.crop; f.crop = f.grow < 0.5 ? CROPS.orchard : canopySlot(c); canopy.recrop(f); f.crop = c; crops.dirty = true; },   // bought plot bare or still short: no far canopy (the orchard slot has none)
   health: save.health, evening: 0,
   refreshStats() { ui.stats(`${t(['Day', 'ਦਿਨ'])} ${save.day}, ${hhmm(save.clock)} · ${t(SEASONS[save.season])} · ${t(KINDS[weather.kind].name)}` + (save.trust ? ` · ${t(['Trust', 'ਭਰੋਸਾ'])} ${save.trust}` : ''), save.money); },
   /** Fiducia del pind, da 0 a 100: apre la strada da sarpanch. */
@@ -296,7 +296,8 @@ const interactions = [
   { at: () => g.spots.mistri, r: 2, label: ['Improve the Bhangal house', 'ਭੰਗਲਾਂ ਦੀ ਕੋਠੀ ਵਧਾਓ'], act: () => estate.build() },
   ...plots.map(p => ({ at: () => p.board, r: 2.6, label: () => estate.label(p), act: () => estate.visit(p) })),
   { at: () => g.spots.gate, r: 2, label: ['Hire hands for your fields', 'ਖੇਤਾਂ ਲਈ ਕਾਮੇ ਰੱਖੋ'], when: () => estate.mine().length > 0, act: () => estate.hire() },
-  { at: () => g.tractor.tools.trolley.obj.position, r: 3, label: ['Sell the trolley load to Lala ji', 'ਟਰਾਲੀ ਦਾ ਮਾਲ ਲਾਲਾ ਜੀ ਨੂੰ ਵੇਚੋ'], when: () => estate.canSell(), act: () => estate.sell() },
+  { at: () => g.tractor.tools.trolley.obj.position, r: 3, label: () => estate.sellLabel(), when: () => estate.canSell(), act: () => estate.sell() },
+  ...Object.entries(MANDIS).map(([k, m]) => ({ at: () => m.board, r: 2.6, label: ['Read today’s mandi rates', 'ਅੱਜ ਦੇ ਮੰਡੀ ਭਾਅ ਪੜ੍ਹੋ'], act: () => estate.readRates(k) })),
   ...['shagun', 'mithai', 'dance', 'groom'].map(id => ({ at: () => wedding.spot(id), r: id === 'groom' ? 3 : 2.6, label: () => wedding.label(id), when: () => quests.step.on === id, act: () => quests.emit(id) })),
   { at: () => g.cow.pos, r: 2.8, label: () => g.cow.mode === 'lead' ? t(['Chal Rani! (coax her)', 'ਚੱਲ ਰਾਣੀ!']) : g.cow.mode === 'field' ? t(['Take Rani’s rope', 'ਰਾਣੀ ਦਾ ਰੱਸਾ ਫੜੋ']) : t(['Pat Rani', 'ਰਾਣੀ ਨੂੰ ਪਲੋਸੋ']), when: () => g.cow.mode !== 'lead' || g.cow.stubborn <= 0, act() { if (quests.emit('rani')) return; if (g.cow.mode === 'lead') { g.cow.stubborn = 16 + Math.random() * 22; ui.toast(t(['Chal meri Rani, chal!', 'ਚੱਲ ਮੇਰੀ ਰਾਣੀ, ਚੱਲ!'])); } else audio.moo(); } },
   { at: () => g.tractor.pos, r: 2.9, label: ['Climb on the tractor', 'ਟਰੈਕਟਰ ’ਤੇ ਚੜ੍ਹੋ'], when: () => !g.carrying && !g.leading, act: mount },
