@@ -38,9 +38,17 @@ What changed in each release of Gta Pind Land. Newest first.
 - Before the darbar you leave your shoes at the joda ghar by the entrance, wash your hands and feet at the tap and cover your head (the dastar already does; a woman draws her chunni over it, and there are rumals in the basket). A sevadar politely reminds you of what is missing. Your jutti wait on the rack where you can see them, and you collect them on the way out.
 - More sewa at the gurdwara, never paid, only trust and a kind word: hand the sangat's shoes back at the joda ghar, roll and cook rotis at the tawa and stir the dal in the deg of the bigger langar kitchen, besides serving the pangat and washing the dishes.
 
+### Better
+- The Nihang chhauni is lighter to draw: the Singhs switch to their light version sooner and only cast shadows up close, small parts such as eyes and buckles no longer cast shadows, the gatka sticks are a single piece, and loose crates, matkas and plot boards are no longer drawn far away. At the stable this is about a fifth fewer draw calls (883 down to 716), close to the gurdwara looking at the same village.
+
 ### Fixed
 - Borrowed vehicles and horses: getting off next to the owner no longer ends the loan; you hand it back with its own "Return it" action (or by tying the horse at its stall), so E by the owner means get on. Owners now wait a couple of metres to the side instead of where you get in. The Adda vehicles, a cycle and the combine are parked off the road. Villagers say ghoda and gaddi, cars are driven and horses ridden, the field board speaks as the Munshi ji, and crop estimates are rounded to ₹100.
 - Borrowed vehicles move again when driven.
+- Patting Rani is real now, like the other animals: you walk to her side and stroke her, and she lowers her head and moos. You can no longer pat her or any animal through a wall, so the horse at the chhauni's first stall mounts again.
+- At the chhauni nobody stands in the courtyard neem any more: the gatka rings, the ustad's lesson spot and the Hola Mohalla pairs moved clear of it, walkers go round the trunks, and the player no longer overlaps the ustad when a lesson starts.
+- No more "stars" in the daytime sky (they were dust motes seen against the sky), and the zenith is a lighter blue.
+- At the gurdwara the joda ghar hint sits under the place card instead of on top of it.
+- Standing on the manji under the shed roof no longer pushes the camera into your face: it moves to a lower or over-the-shoulder view.
 
 ## 0.8.0 · 2027-01-01
 

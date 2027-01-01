@@ -104,7 +104,7 @@ const FOG = { color: uniform(scene.fog.color), density: uniform(0.003), height: 
 scene.fogNode = fog(FOG.color, densityFogFactor(FOG.density.mul(exp(max(positionWorld.y, 0).div(FOG.height).negate()).mul(0.65).add(0.35))));
 // Cielo: modello di Preetham della libreria con le sue nuvole, sole e luna dall'ora e dalla stagione.
 const sky3 = skyNode(positionLocal), SKY = { gain: uniform(1), night: uniform(new THREE.Color()), over: uniform(new THREE.Color()), overK: uniform(0) };
-scene.backgroundNode = mix(nodeObject(sky3).xyz.mul(SKY.gain).mul(pow(max(dot(normalize(positionLocal), normalize(sky3.sunPosition)), 0), 4).mul(-0.55).add(1)), SKY.over, SKY.overK);   // alone attorno al sole smorzato (il disco resta pieno): col sole basso sbiancava il quadro; coperto: i buchi tra le nubi tendono al grigio del cielo, non restano blu notte
+scene.backgroundNode = mix(nodeObject(sky3).xyz.mul(SKY.gain).mul(pow(max(dot(normalize(positionLocal), normalize(sky3.sunPosition)), 0), 4).mul(-0.55).add(1)).mul(smoothstep(0.3, 1, normalize(positionLocal).y).mul(0.45).add(1)), SKY.over, SKY.overK);   // zenith lifted: Preetham overhead was a dark navy   // alone attorno al sole smorzato (il disco resta pieno): col sole basso sbiancava il quadro; coperto: i buchi tra le nubi tendono al grigio del cielo, non restano blu notte
 // Luce del cielo: PMREM di una scena con il solo cielo, rifatta solo quando sole o nuvole cambiano davvero.
 const envScene = new THREE.Scene(), pmrem = new PMREMGenerator(renderer), envAt = { dir: new THREE.Vector3(0, -1, 0), cloud: -1, night: -1, t: -1 };
 envScene.backgroundNode = nodeObject(sky3).xyz.mul(SKY.gain).add(SKY.night);
@@ -256,6 +256,8 @@ function drawRope() {
 
 /* ---- Interazioni (E) ---- */
 const dist = p => Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
+/** No wall between the player and p (chest high): animals on the far side of a wall are not patted through it. */
+const seeFrom = new THREE.Vector3(), seeDir = new THREE.Vector3(), sees = p => { const d = dist(p); if (d < 0.6) return true; seeFrom.set(player.pos.x, player.pos.y + 1.2, player.pos.z); seeDir.set(p.x - player.pos.x, 0, p.z - player.pos.z).normalize(); return clearDistance(seeFrom, seeDir, d) >= d - 0.5; };
 let lent = null;                                                   // mezzo in prestito che si sta guidando (borrow.js)
 const onBike = () => mode === 'ride', vehicle = () => onBike() ? g.bike : lent ?? g.tractor;
 /** Chiacchiera con chiunque: la memoria delle scene sentite sta nel salvataggio. */
@@ -305,13 +307,13 @@ const interactions = [
   { at: () => g.tractor.tools.trolley.obj.position, r: 3, label: () => estate.sellLabel(), when: () => estate.canSell(), act: () => estate.sell() },
   ...Object.entries(MANDIS).map(([k, m]) => ({ at: () => m.board, r: 2.6, label: ['Read today’s mandi rates', 'ਅੱਜ ਦੇ ਮੰਡੀ ਭਾਅ ਪੜ੍ਹੋ'], act: () => estate.readRates(k) })),
   ...['shagun', 'mithai', 'dance', 'groom'].map(id => ({ at: () => wedding.spot(id), r: id === 'groom' ? 3 : 2.6, label: () => wedding.label(id), when: () => quests.step.on === id, act: () => quests.emit(id) })),
-  { at: () => g.cow.pos, r: 2.8, label: () => g.cow.mode === 'lead' ? t(['Chal Rani! (coax her)', 'ਚੱਲ ਰਾਣੀ!']) : g.cow.mode === 'field' ? t(['Take Rani’s rope', 'ਰਾਣੀ ਦਾ ਰੱਸਾ ਫੜੋ']) : t(['Pat Rani', 'ਰਾਣੀ ਨੂੰ ਪਲੋਸੋ']), when: () => g.cow.mode !== 'lead' || g.cow.stubborn <= 0, act() { if (quests.emit('rani')) return; if (g.cow.mode === 'lead') { g.cow.stubborn = 16 + Math.random() * 22; ui.toast(t(['Chal meri Rani, chal!', 'ਚੱਲ ਮੇਰੀ ਰਾਣੀ, ਚੱਲ!'])); } else audio.moo(); } },
+  { at: () => g.cow.pos, r: 2.8, label: () => g.cow.mode === 'lead' ? t(['Chal Rani! (coax her)', 'ਚੱਲ ਰਾਣੀ!']) : g.cow.mode === 'field' ? t(['Take Rani’s rope', 'ਰਾਣੀ ਦਾ ਰੱਸਾ ਫੜੋ']) : t(['Pat Rani', 'ਰਾਣੀ ਨੂੰ ਪਲੋਸੋ']), when: () => !g.pet.busy && (g.cow.mode !== 'lead' || g.cow.stubborn <= 0) && sees(g.cow.pos), act() { if (quests.emit('rani')) return; if (g.cow.mode === 'lead') { g.cow.stubborn = 16 + Math.random() * 22; ui.toast(t(['Chal meri Rani, chal!', 'ਚੱਲ ਮੇਰੀ ਰਾਣੀ, ਚੱਲ!'])); } else if (!held && !g.carrying) g.pet.start(g.cow, gesture); } },
   { at: () => g.tractor.pos, r: 2.9, label: ['Climb on the tractor', 'ਟਰੈਕਟਰ ’ਤੇ ਚੜ੍ਹੋ'], when: () => !g.carrying && !g.leading, act: mount },
   { at: () => g.explore.ladder ?? { x: 1e4, z: 0 }, r: 1.4, label: ['Climb up', 'ਉੱਪਰ ਚੜ੍ਹੋ'], when: () => player.pos.y < 1, act() { player.pos.set(g.explore.top.x, 2.62, g.explore.top.z); vel = 0; snap = true; } },
   { at: () => g.gatka.at(), r: 2.4, label: () => t(save.gatka ? ['Gatka display with the ustad', 'ਉਸਤਾਦ ਨਾਲ ਗਤਕਾ ਖੇਡੋ'] : ['Learn gatka', 'ਗਤਕਾ ਸਿੱਖੋ']), when: () => !g.gatka.on && idleHands() && !g.spar.on, act: () => g.gatka.start() },
   { at: () => g.spar.pos, r: 2.2, label: ['Friendly bout with the pehlwan', 'ਪਹਿਲਵਾਨ ਨਾਲ ਦੋਸਤਾਨਾ ਮੁਕਾਬਲਾ'], when: () => !g.spar.on && !g.spar.over && !held && !g.carrying, act: () => g.spar.start() },
   { at: () => { const m = nearest(manjis, p => ({ x: p[1], z: p[2] })); return { x: m[1], z: m[2], m }; }, r: 1.6, label: ['Sit on the manji', 'ਮੰਜੀ ’ਤੇ ਬੈਠੋ'], when: () => !g.carrying && !g.leading && !held, act() { const [, x, z, a] = this.at().m, p = player.pos, sx = Math.sin(a), sz = Math.cos(a), k = Math.sign((p.x - x) * sx + (p.z - z) * sz) || 1, l = THREE.MathUtils.clamp((p.x - x) * sz - (p.z - z) * sx, -0.55, 0.55); sitting = { x: p.x, z: p.z }; p.set(x + sx * k * 0.28 + sz * l, 0, z + sz * k * 0.28 - sx * l); player.root.rotation.y = stance = a + (k < 0 ? Math.PI : 0); vel = 0; player.play(clip('sit_down', 'sit'), 0.15); after(1.65, () => { if (sitting) player.play('sit', 0.25); }); } },
-  { at: () => nearest(herd.list.filter(a => a !== g.cow && !a.air), a => a.pos).pos, r: 2, label: ['Stroke the animal', 'ਪਲੋਸੋ'], when: () => !held && !g.carrying && !g.pet.busy, act() { g.pet.start(nearest(herd.list.filter(a => a !== g.cow && !a.air), a => a.pos), gesture); } },
+  { at: () => nearest(herd.list.filter(a => a !== g.cow && !a.air), a => a.pos).pos, r: 2, label: ['Stroke the animal', 'ਪਲੋਸੋ'], when: () => !held && !g.carrying && !g.pet.busy && sees(nearest(herd.list.filter(a => a !== g.cow && !a.air), a => a.pos).pos), act() { g.pet.start(nearest(herd.list.filter(a => a !== g.cow && !a.air), a => a.pos), gesture); } },
   { at: () => nearest(folk(), n => n.pos).pos, r: 1.8, label: () => { const n = someone().who.name; return t([`Talk to ${n[0]}`, `${n[1]} ਨਾਲ ਗੱਲ ਕਰੋ`]); }, when: () => !held && !g.carrying && !g.langar.serving && !g.gatka.on, act() { const n = someone(); gesture(n.pos.x, n.pos.z, 1.8, 'namaste'); chatter(n.who); } },
   { at: () => nearest(TEA, q => q.stand).stand, r: 1.1, label: () => { const q = nearest(TEA, q => q.stand); return q.price ? t([`Drink chaa (₹${q.price})`, `ਚਾਹ ਪੀਓ (₹${q.price})`]) : t(['Drink chaa', 'ਚਾਹ ਪੀਓ']); }, when: () => !held && !g.carrying && !g.leading && 'drink' in clipsKnown, act: () => drinkTea(nearest(TEA, q => q.stand)) },
   { at: () => g.bike.pos, r: 1.7, label: ['Ride the motorcycle', 'ਮੋਟਰਸਾਈਕਲ ’ਤੇ ਬੈਠੋ'], when: () => !g.carrying && !g.leading && !held, act: ride },
@@ -916,7 +918,7 @@ const musicLevel = () => g.party ? THREE.MathUtils.clamp(9 / Math.max(9, dist(PL
 /* ---- Telecamera ---- */
 const look = new THREE.Vector3(), camPos = new THREE.Vector3(), dir = new THREE.Vector3(), want = new THREE.Vector3();
 const camUp = new THREE.Vector3(), ROOF = { bus: 3.1, truck: 3.2, tempu: 2.2, auto: 1.8, tractor: 2.3, ganna: 2.3, grain: 2.3, rikshaw: 1.9, car: 1.5, jeep: 1.95, pickup: 1.75, combine: 3.5, sports: 1.45, suv: 1.85, van: 2.1, delivery: 2.8, horse: 2.6 };   // tetto dei mezzi in prestito: la telecamera guarda sopra
-let talkGap = 0, camDist = 3.4, camLift = 0, snap = true, firstPerson = localStorage.getItem('pind-fp') === '1';
+let talkGap = 0, camDist = 3.4, camLift = 0, camSwing = 0, snap = true, firstPerson = localStorage.getItem('pind-fp') === '1';
 const behind = () => keys.has('KeyB') || keys.has('Mouse1');   // hold to look back over the shoulder
 /** In prima persona il corpo non si disegna ma continua a proiettare l'ombra. */
 function setFirstPerson(on) {
@@ -965,7 +967,10 @@ function moveCamera(dt) {
   const back = driving ? (lent ? lent.T.b + 0.4 : onBike() ? 0.9 : g.tractor.attached ? 6.5 : 2.4) : 1.3, cast = { r: driving ? 0.35 : 0.24, self: driving ? rideV : me, start: driving ? Math.min(back * 0.5, 2.5) : 0.3 };
   let free = clearDistance(look, dir, L * zoom, cast), lift = 0;
   for (let k = 1; driving && free < Math.min(back, L * zoom) && k <= 4; k++) { const p = Math.min(1.35, pitch + k * 0.28), c = Math.cos(p); camUp.set(-Math.sin(Y) * c, Math.sin(p), -Math.cos(Y) * c); const f = clearDistance(look, camUp, L * zoom, cast); if (f > free + 0.3) { free = f; lift = p - pitch; } }
-  camLift = THREE.MathUtils.damp(camLift, lift, lift > camLift ? 6 : 2, dt); if (camLift > 0.01) { const p = pitch + camLift, c = Math.cos(p); dir.set(-Math.sin(Y) * c, Math.sin(p), -Math.cos(Y) * c); free = Math.min(free, clearDistance(look, dir, L * zoom, cast)); }
+  let swing = 0;   // on foot with a wall or the manji shed close behind: a lower or sideways arm with room, over the shoulder, never in the face
+  if (!driving && free < 1.2) for (const [dp, dy] of [[-0.25, 0], [-0.5, 0], [0, 0.6], [0, -0.6], [0, 1.2], [0, -1.2]]) { const p = pitch + dp, c = Math.cos(p); camUp.set(-Math.sin(Y + dy) * c, Math.sin(p), -Math.cos(Y + dy) * c); const f = clearDistance(look, camUp, L * zoom, cast); if (f > free + 0.4) { free = f; lift = dp; swing = dy; } }
+  camSwing = THREE.MathUtils.damp(camSwing, swing, 4, dt);
+  camLift = THREE.MathUtils.damp(camLift, lift, Math.abs(lift) > Math.abs(camLift) ? 6 : 2, dt); if (Math.abs(camLift) > 0.01 || Math.abs(camSwing) > 0.01) { const p = pitch + camLift, c = Math.cos(p); dir.set(-Math.sin(Y + camSwing) * c, Math.sin(p), -Math.cos(Y + camSwing) * c); free = Math.min(free, clearDistance(look, dir, L * zoom, cast)); }
   camDist = free < camDist || snap ? free : camDist + (free - camDist) * Math.min(1, dt * 3);
   const fov = settings.fov + THREE.MathUtils.clamp((driving ? Math.abs(rideV.speed) * 0.9 : vel - 2.6) * 2.4, 0, 9); if (Math.abs(fov - camera.fov) > 0.05) { camera.fov = THREE.MathUtils.damp(camera.fov, fov, 3, dt); camera.updateProjectionMatrix(); }
   camPos.copy(look).addScaledVector(dir, camDist); camPos.y = Math.max(0.25, camPos.y); camera.position.copy(camPos); camera.lookAt(look); snap = false;
@@ -1005,7 +1010,7 @@ function tick(dt) {
       talkGap = ui.talking || quests.busy ? 0.4 : Math.max(0, talkGap - dt);   // l'E che chiude un dialogo non apre subito lo specchio (o altro) lì accanto
       if (target && !sitting && still <= 0 && talkGap <= 0 && pressed.has('KeyE')) { if (target.press) press(target); else target.act(); }
     } else { ui.prompt(''); if (mode === 'drive') drive(dt); else g.tractor.update(dt, { x: 0, y: 0 }); if (onBike()) riding(dt); else g.bike.update(dt, { x: 0, y: 0 }); if (lent) borrowing(dt); }
-    g.spar.update(dt, g.blocking); g.gatka.update(dt, camera.position, pressed); g.chhauni.update(dt, camera.position); g.traffic.update(dt, player.pos, camera, save.clock, save.season); g.lend.update(dt, lent, player); g.harvester.update(dt, save.season, save.clock, camera.position); g.langar.update(dt, camera.position, () => inFist(fist('r'), 0.012)); g.things.update(dt); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.solid ??= person(n); n.solid.x = n.pos.x; n.solid.z = n.pos.z; }
+    g.spar.update(dt, g.blocking); g.gatka.update(dt, camera.position, pressed); g.chhauni.update(dt, camera.position); g.traffic.update(dt, player.pos, camera, save.clock, save.season); g.lend.update(dt, lent, player); g.harvester.update(dt, save.season, save.clock, camera.position); g.langar.update(dt, camera.position, () => inFist(fist('r'), 0.012)); g.things.update(dt, camera.position); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.solid ??= person(n); n.solid.x = n.pos.x; n.solid.z = n.pos.z; }
     runLater(dt); g.explore.update(dt, player.pos, g.tractor); if (pressed.has('KeyJ') && !ui.talking && !quests.busy) g.explore.journal();
     if (save.season !== 2 && (g.pump || g.khala.volume() > 0.01)) water(dt);
     g.leading = g.cow.mode === 'lead' || !!g.stable?.led; if (g.leading) leadCow(dt); wedding.update(dt); estate.update(dt, camera.position);

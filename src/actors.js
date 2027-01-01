@@ -64,8 +64,8 @@ export class Actor {
   update(dt) { this.mixer.update(dt); stepCloth(this, dt); }
   /** Aggiorna con meno frequenza chi è lontano e passa alla versione leggera; chi cammina in vista (moving) mai: i piedi slitterebbero. */
   updateAt(dt, d, moving = false) {
-    if (this.lo.length && (d > LOD_AT) !== this.far) { this.far = d > LOD_AT; for (const m of this.hi) if (!m.userData.off) m.visible = !this.far; for (const m of this.lo) m.visible = this.far; }
-    if ((d < SHADOW_AT) !== this.shaded) { this.shaded = d < SHADOW_AT; for (const m of [...this.hi, ...this.lo]) m.castShadow = this.shaded; }
+    const far = d > (this.lodAt ?? LOD_AT); if (this.lo.length && far !== this.far) { this.far = far; for (const m of this.hi) if (!m.userData.off) m.visible = !this.far; for (const m of this.lo) m.visible = this.far; }
+    const sh = d < (this.shadowAt ?? SHADOW_AT); if (sh !== this.shaded) { this.shaded = sh; for (const m of [...this.hi, ...this.lo, ...(this.hats ?? [])]) m.castShadow = this.shaded && !m.userData.noShadow; }   // noShadow: small parts (eyes, buckles) whose shadow nobody sees
     this.skip += dt; if (d < 22 || moving || this.skip > (d < 45 ? 0.034 : 0.07)) { this.update(this.skip); this.skip = 0; }
   }
 }
@@ -220,7 +220,7 @@ export function setDastar(actor, style, color, under = null) {
   const c = new THREE.Color(color), light = c.r * 0.3 + c.g * 0.6 + c.b * 0.1 > 0.22, worn = actor.worn ??= {};
   for (const k in worn) worn[k].visible = false;
   for (const k of [...(/^dastar_(?!dumalla)/.test(style) ? [style, 'fifty'] : [style]), ...(under && under !== style && has(under) ? [under] : [])]) {
-    const d = worn[k] ??= (o => { head.add(o); o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.userData.worn = true; m.castShadow = true; if (k !== 'fifty') reveal(actor, head, m); } }); return o; })(model(k).clone());
+    const d = worn[k] ??= (o => { head.add(o); o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.userData.worn = true; m.castShadow = true; (actor.hats ??= []).push(m); if (k !== 'fifty') reveal(actor, head, m); } }); return o; })(model(k).clone());
     d.visible = true; d.traverse(m => { if (m.isMesh && /^dastar_/.test(m.material.name)) m.material.color.set(k !== 'fifty' ? color : light ? '#7a1022' : '#f2b705'); });   // fifty a contrasto
   }
   for (const k in worn) revealDastar(actor, k, 2);   // tutte intere; tying() fa crescere quella nuova giro per giro

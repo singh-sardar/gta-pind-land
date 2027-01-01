@@ -5,13 +5,14 @@ import { cast } from './people.js';
 import { spawn, has } from './assets.js';
 import { addBox, addCircle, addDeck } from './physics.js';
 import { floorAt } from './village.js';
-import { SINGH_SPOTS } from './gatka.js';
+import { SINGH_SPOTS, AT } from './gatka.js';
 import { ui } from './ui.js';
 import { audio } from './audio.js';
 import { t } from './i18n.js';
 import { holaDay, slot } from './beats.js';
 import { Steed, Stable, tack, anchor } from './horse.js';
 import { seatRider } from './bike.js';
+import { trees } from './layout.js';
 
 /*  La chhauni dei Nihang: muro da piccolo forte, thara, nishan sahib e stalla coi cavalli.
     I Singh seguono l'orologio (nitnem all'alba, pratica, cavalli, langar, rehras la sera) e in Vaisakh, un giorno sì e uno no, c'è l'Hola Mohalla. */
@@ -22,7 +23,7 @@ const PLAN = {
   nitnem: ROW, rehras: ROW,
   horses: i => i === 2 ? [7.6, 2.1, Math.PI / 2, 'pet'] : i === 3 ? [7.6, 4.3, Math.PI / 2, 'feed'] : null,
   langar: i => [-2.6 + i * 1.05, 6.2, Math.PI, 'eat'],
-  hola: i => [[-2.6, -3.6, 0, 'pair'], [-2.6, -1.9, Math.PI, 'pair'], [2.4, -3.6, 0, 'pair'], [2.4, -1.9, Math.PI, 'pair'], [2.6, 2.6, 0, 'pair'], [2.6, 4.3, Math.PI, 'pair'], [-3.4, 4.6, 2.4, 'clap']][i],
+  hola: i => [[-2.6, -3.6, 0, 'pair'], [-2.6, -1.9, Math.PI, 'pair'], [3.0, -4.2, 0, 'pair'], [3.0, -2.6, Math.PI, 'pair'], [4.2, 2.8, 0, 'pair'], [4.2, 4.5, Math.PI, 'pair'], [-3.4, 4.6, 2.4, 'clap']][i],
 };
 const USTAD = { nitnem: [0.4, -4.4, Math.PI, 'sit_ground'], rehras: [0.4, -4.4, Math.PI, 'sit_ground'], langar: [4.9, 6.2, Math.PI, 'eat'] };
 const WEST = -4.6, EAST = 9.6, NORTH = -8, SOUTH = 8, GATE = 1.7, H = 2;           // il muro, in metri dal centro
@@ -37,7 +38,8 @@ export class Chhauni {
   constructor(scene, g, clips, herd) {
     this.g = g; this.clips = clips; this.gatka = g.gatka; this.c = g.gatka.c; this.T = 0; this.now = null;
     this.build(scene);
-    const h = (x, z, a, tied, saddled) => { const o = herd.add('horse', this.c.x + x, this.c.z + z, a, tied); if (o) tack(o, saddled); return o; };
+    this.trunks = trees.filter(t => t.x > this.c.x + WEST && t.x < this.c.x + EAST && t.z > this.c.z + NORTH && t.z < this.c.z + SOUTH);   // the courtyard neems: walkers go round them
+    const h = (x, z, a, tied, saddled) => { const o = herd.add('horse', this.c.x + x, this.c.z + z, a, tied); if (o) { tack(o, saddled); o.actor.shadowAt = 16; o.actor.body.traverse(m => { if (m.isMesh && /^(tack_(gold|steel|kesri|navy)|animal_eye)$/.test(m.material.name)) m.userData.noShadow = true; }); } return o; };   // saddled horses are ~10 draws each: shadows only near
     this.horses = [...TIED.map(([x, z, a]) => h(x, z, a, true, true)), ...LOOSE.map(([x, z, a]) => h(x, z, a, false, false))].filter(Boolean);
     // The saddled horses at the stable can be borrowed like any vehicle: Baba Bir Singh looks after them (borrow.js asks him).
     const [ox, oz] = this.at(TIED[1]), owner = { name: ['Baba Bir Singh', 'ਬਾਬਾ ਬੀਰ ਸਿੰਘ'], x: ox, z: oz, call: ['Baba ji', 'ਬਾਬਾ ਜੀ', 'Baba ji'], actor: null };
@@ -51,6 +53,8 @@ export class Chhauni {
     this.gatka.busy = () => /nitnem|rehras/.test(this.now);
   }
   at([x, z]) { return [this.c.x + x, this.c.z + z]; }
+  /** Out of a trunk (0.8 m): a Singh or a visitor walking past a tree slides round it, never through it. */
+  clear(p) { for (const t of this.trunks) { const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz); if (d < 0.8) { const k = 0.8 / (d || 1); p.x = t.x + (d ? dx : 1) * k; p.z = t.z + dz * k; } } }
   /** Muro con merli e torri agli angoli, porta verso la strada, thara, nishan sahib, stalla: una sola mesh a colori di vertice. */
   build(scene) {
     const parts = [], C = this.c, col = new THREE.Color();
@@ -100,7 +104,7 @@ export class Chhauni {
   /** Un Singh (o l'ustad) va al suo posto camminando, poi prende la posa. */
   walk(n, to, dt, ustad) {
     const [x, z] = this.at(to), d = Math.hypot(x - n.pos.x, z - n.pos.z), key = to.join();
-    if (d > 0.25) { n.moving = true; n.face(x, z, Math.min(1, dt * 4)); const v = Math.min(d, 1.3 * n.scale * dt); n.pos.x += Math.sin(n.root.rotation.y) * v; n.pos.z += Math.cos(n.root.rotation.y) * v; n.pos.y = floorAt(n.pos.x, n.pos.z); if (ustad) n.rest = 'walk'; else n.anim = 'walk'; n.play('walk', 0.3); return; }
+    if (d > 0.25) { n.moving = true; n.face(x, z, Math.min(1, dt * 4)); const v = Math.min(d, 1.3 * n.scale * dt); n.pos.x += Math.sin(n.root.rotation.y) * v; n.pos.z += Math.cos(n.root.rotation.y) * v; this.clear(n.pos); n.pos.y = floorAt(n.pos.x, n.pos.z); if (ustad) n.rest = 'walk'; else n.anim = 'walk'; n.play('walk', 0.3); return; }
     if (!n.moving && n.placed === key) return; n.moving = false; n.placed = key; n.root.rotation.y = to[2];
     if (ustad) { n.rest = to[3] === 'idle' ? null : to[3]; n.play(to[3], 0.4); } else { n.anim = to[3]; n.play(to[3] === 'pair' ? 'idle' : to[3], 0.4); }
   }
@@ -110,7 +114,7 @@ export class Chhauni {
     if (d > 130) return;
     if (!G.on) {
       G.list.forEach((n, i) => { const to = PLAN[now]?.(i); this.walk(n, to ?? [...SINGH_SPOTS[i].slice(0, 4)], dt, false); });
-      this.walk(G.ustad, USTAD[now] ?? [0, -1.2, 0, 'idle'], dt, true);
+      this.walk(G.ustad, USTAD[now] ?? [...AT, 0, 'idle'], dt, true);
     }
     if (d < 70) {   // bandiera al vento
       const p = this.flag.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = this.flat[i * 3]; p.setZ(i, Math.sin(this.T * 3.2 - x * 2.4) * 0.12 * x); } p.needsUpdate = true; this.flag.geometry.computeVertexNormals();
@@ -127,7 +131,7 @@ export class Chhauni {
     this.cheer = Math.max(0, (this.cheer ?? 0) - dt);
     this.crowd.forEach((n, i) => {   // la folla: cambia posto, guarda i Singh, batte le mani
       const [x, z] = this.at(SEE[n.spot]), dd = Math.hypot(x - n.pos.x, z - n.pos.z);
-      if (dd > 0.3 && !n.watch) { n.face(x, z, Math.min(1, dt * 4)); const v = Math.min(dd, 1.2 * n.scale * dt); n.pos.x += Math.sin(n.root.rotation.y) * v; n.pos.z += Math.cos(n.root.rotation.y) * v; n.pos.y = floorAt(n.pos.x, n.pos.z); n.play(/kudi|chachi|bebe/.test(CROWD[i]) && this.clips.walk_f ? 'walk_f' : 'walk', 0.3); n.moving = true; }
+      if (dd > 0.3 && !n.watch) { n.face(x, z, Math.min(1, dt * 4)); const v = Math.min(dd, 1.2 * n.scale * dt); n.pos.x += Math.sin(n.root.rotation.y) * v; n.pos.z += Math.cos(n.root.rotation.y) * v; this.clear(n.pos); n.pos.y = floorAt(n.pos.x, n.pos.z); n.play(/kudi|chachi|bebe/.test(CROWD[i]) && this.clips.walk_f ? 'walk_f' : 'walk', 0.3); n.moving = true; }
       else {
         n.moving = false; const [fx, fz] = this.at([0.5, -1]); n.face(fx, fz, Math.min(1, dt * 3)); n.wait -= dt;
         if (this.cheer > 0 || n.watch) n.play(this.cheer > 0 ? 'clap' : 'idle', 0.3);
