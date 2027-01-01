@@ -4,6 +4,8 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+## 0.9.0 · 2027-01-01
+
 ### New
 - The main story goes on after "The word of the sath", in seven acts: coming home (Bapu ji's tin box, his years as sarpanch, a full farming year to win back the family killa), the people's work (jobs and sewa, Bibi's pension, Chacha Nihala's debt), justice at the sath (a vatt quarrel, the canal water turn, a borrowed tractor), shaping the pind (the old khuh, benches for the school, street lamps, with money or with sewa), the campaign (the elders ask you to stand, Bebe's blessing, door to door, face to face with the rival Jinda), election day at the school with the count, a jaago and bhangra at the shamiana, and life as sarpanch.
 - Choices matter: families and groups back or oppose you by how you judge, help and promise, and the vote count comes from trust, backers, doors, works built and promises. You can lose the election; then you help the winner, earn more trust and the pind calls a new election.
