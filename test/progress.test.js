@@ -5,7 +5,7 @@ globalThis.localStorage = { getItem: () => null };
 const { progress } = await import('../src/progress.js');
 
 const story = [{}, {}], steps = [{}, {}, {}, {}, ...story, {}], upgrades = [{}, {}, {}], data = { steps, story, spots, plots, upgrades };
-const full = { step: 6, story: 1, wed: 1, found: spots.map(s => s.id), land: Object.fromEntries(plots.map(p => [p.id, 0])), house: 3, trust: 100, gatka: 1, sewa: { day: 4, wash: 1 } };
+const full = { step: 6, story: 1, wed: 1, found: spots.map(s => s.id), land: Object.fromEntries(plots.map(p => [p.id, 0])), house: 3, trust: 100, gatka: 8, sewa: { day: 4, wash: 1 } };
 const done = (s, id) => progress(s, data).rows.find(r => r.id === id).done;
 
 test('partita nuova 0, partita finita 100', () => {

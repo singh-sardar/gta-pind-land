@@ -8,12 +8,13 @@ import { line } from './quests.js';
 import { audio } from './audio.js';
 import { ui } from './ui.js';
 import { t } from './i18n.js';
-import { judge, score, DRILL, DISPLAY, STEPS } from './beats.js';
+import { judge, score, lesson, verdict, greeting, LEVELS } from './beats.js';
 
 /*  La chhauni dei Nihang e la gatka: arte e sport, con il soti di legno. Nessuno si fa male, nessuna lama. */
 const BANA = { navy: '#1c2f6e', sky: '#2c5fb0', kesri: '#e07a12', white: '#e9e6dc' };
-/* [x, z, angolo, posa, bana, dumalla]: i due in 'pair' si allenano fra loro. */
-const SINGHS = [[-3.5, -3.6, 0, 'pair', 'navy', 'kesri'], [-3.5, -1.9, Math.PI, 'pair', 'sky', 'navy'], [3.6, -4.4, -0.5, 'talk', 'navy', 'navy'], [4.7, -3.2, -2, 'talk_b', 'kesri', 'navy'], [4.9, 2.6, -1.9, 'sit_ground', 'white', 'sky'], [3.8, 4, -2.4, 'sit_ground', 'navy', 'kesri'], [-3.8, 4.6, 2.4, 'idle_b', 'sky', 'kesri']];
+/* [x, z, angolo, posa, bana, dumalla, nome]: i due in 'pair' si allenano fra loro. */
+const SINGHS = [[-3.5, -3.6, 0, 'pair', 'navy', 'kesri', ['Bhai Ajaib Singh', 'ਭਾਈ ਅਜਾਇਬ ਸਿੰਘ']], [-3.5, -1.9, Math.PI, 'pair', 'sky', 'navy', ['Bhai Karam Singh', 'ਭਾਈ ਕਰਮ ਸਿੰਘ']], [3.6, -4.4, -0.5, 'talk', 'navy', 'navy', ['Bhai Mehar Singh', 'ਭਾਈ ਮੇਹਰ ਸਿੰਘ']], [4.7, -3.2, -2, 'talk_b', 'kesri', 'navy', ['Bhai Sajjan Singh', 'ਭਾਈ ਸੱਜਣ ਸਿੰਘ']], [4.9, 2.6, -1.9, 'sit_ground', 'white', 'sky', ['Baba Niranjan Singh', 'ਬਾਬਾ ਨਿਰੰਜਨ ਸਿੰਘ']], [3.8, 4, -2.4, 'sit_ground', 'navy', 'kesri', ['Bhai Gurmukh Singh', 'ਭਾਈ ਗੁਰਮੁਖ ਸਿੰਘ']], [-3.8, 4.6, 2.4, 'idle_b', 'sky', 'kesri', ['Bhai Inder Singh', 'ਭਾਈ ਇੰਦਰ ਸਿੰਘ']]];
+export const SINGH_SPOTS = SINGHS;
 const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), N = new THREE.Vector3(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), LEN = 1.35;
 const wood = new THREE.MeshStandardMaterial({ color: 0x9a6a35, roughness: 0.6 }), wrap = new THREE.MeshStandardMaterial({ color: 0x8f1d1d, roughness: 0.9 });
 function soti(scene) { const o = new THREE.Group(), a = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.015, LEN, 8).translate(0, LEN / 2, 0), wood), b = new THREE.Mesh(new THREE.CylinderGeometry(0.0165, 0.017, 0.2, 8).translate(0, 0.14, 0), wrap); a.castShadow = true; o.add(a, b); scene.add(o); return o; }
@@ -47,27 +48,38 @@ function wield(p, o, sword) {
   o.quaternion.setFromUnitVectors(UP, N); if (sword) o.rotateY(-Math.PI / 2 + p.root.rotation.y);
 }
 const swing = (n, k = 1) => pose(n, k), guard = n => pose(n, 0, 0.2);
+/** Phari: scudo tondo di cuoio con borchia d'ottone, sul braccio sinistro. */
+const leather = new THREE.MeshStandardMaterial({ color: 0x5a3418, roughness: 0.8 }), brass = new THREE.MeshStandardMaterial({ color: 0xc79a3a, metalness: 0.9, roughness: 0.35 });
+function phari(scene) { const o = new THREE.Group(); o.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.025, 20).rotateX(Math.PI / 2), leather), new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 6).scale(1, 1, 0.5).translate(0, 0, 0.015), brass)); o.traverse(m => { m.castShadow = true; }); o.visible = false; scene.add(o); return o; }
+function shield(actor, o) { palm(actor, 'l', A); const a = actor.root.rotation.y; o.position.copy(A).add(D.set(Math.sin(a) * 0.08, 0.05, Math.cos(a) * 0.08)); o.rotation.set(0, a, 0); }
+/** Chakar: anello d'acciaio che gira sopra la mano. */
+function chakar(scene) { const o = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.011, 6, 36).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd5dade, metalness: 0.95, roughness: 0.22 })); o.castShadow = true; o.visible = false; scene.add(o); return o; }
+const say = l => line('ustad', ...l);
 
 export class Gatka {
   constructor(scene, g) {
-    this.g = g; this.c = spots.find(s => s.id === 'chhauni'); this.on = false; this.later = [];
-    this.list = SINGHS.map(([x, z, a, anim, bana, dumalla]) => this.singh(scene, x, z, a, anim, bana, dumalla));
+    this.g = g; this.c = spots.find(s => s.id === 'chhauni'); this.on = false; this.later = []; this.rec = 0; this.spin = 0;
+    this.list = SINGHS.map(([x, z, a, anim, bana, dumalla, name], i) => Object.assign(this.singh(scene, x, z, a, anim, bana, dumalla), { who: { type: 'nihang', name, temper: ['calm', 'cheerful', 'calm', 'joker'][i % 4] } }));
     this.ustad = this.singh(scene, 0, -1.2, 0, 'idle', 'navy', 'navy'); this.mine = soti(scene); this.mine.visible = false; this.sword = talwar(scene); this.sword.visible = false; this.out = null; this.combo = 0;
+    this.phari = phari(scene); this.ustad.phari = phari(scene); this.list[0].phari = phari(scene); this.chakar = chakar(scene);
     const ring = c => { const m = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false })); m.visible = false; scene.add(m); return m; };
     this.ring = ring(0xffc040); this.goal = ring(0xffffff);
   }
-  singh(scene, x, z, a, anim, bana, dumalla) {
+  /** bare: senza soti né corpo solido (chi va a cavallo o guarda la festa). */
+  singh(scene, x, z, a, anim, bana, dumalla, bare = false) {
     const n = new Actor(cast('sevadar'), scene), X = this.c.x + x, Z = this.c.z + z, own = new Map();
     n.body.traverse(o => { if (!o.isMesh) return; if (/^dastar_/.test(o.material.name)) { o.visible = false; o.userData.off = true; } else if (/^(tex_cotton|lod_)/.test(o.material.name)) { o.material = own.get(o.material) ?? own.set(o.material, o.material.clone()).get(o.material); o.material.color.set(BANA[bana]); } });
     setDastar(n, 'dastar_dumalla', BANA[dumalla]);
-    n.pos.set(X, floorAt(X, Z), Z); n.root.rotation.y = n.home = a; n.anim = anim; n.play(anim === 'pair' ? 'idle' : anim, 0); if (!/^sit/.test(anim)) n.stick = soti(scene);
+    n.pos.set(X, floorAt(X, Z), Z); n.root.rotation.y = n.home = a; n.anim = anim; n.play(anim === 'pair' ? 'idle' : anim, 0); if (!bare && !/^sit/.test(anim)) n.stick = soti(scene);
     n.root.visible = false; if (n.stick) n.stick.visible = false;   // update() li mostra da vicino (gira solo in partita: sul titolo restavano accesi a 190 m)
-    movers.add({ x: X, z: Z, r: 0.3, h: 1.75, ref: { person: n } }); return n;
+    n.body2 = { x: X, z: Z, r: 0.3, h: 1.75, ref: { person: n } }; if (!bare) movers.add(n.body2); return n;
   }
   at() { return this.ustad.pos; }
-  /** Dopo le lezioni: niente → soti → talwar → niente. */
+  /** Livelli superati. I vecchi salvataggi (gatka = 1, senza ripetizioni) avevano già fatto pentra, soti e jauhar: livello 3. */
+  level() { const s = this.g.save; if (s.gatka && !s.gatkaReps) { s.gatka = 3; s.gatkaReps = {}; } return s.gatka | 0; }
+  /** Dopo le lezioni: niente → soti → talwar (dal livello 6) → niente. */
   draw() {
-    const g = this.g; if (!g.save.gatka) return ui.toast(t(['Learn gatka from the Nihang ustad first.', 'ਪਹਿਲਾਂ ਨਿਹੰਗ ਉਸਤਾਦ ਤੋਂ ਗਤਕਾ ਸਿੱਖ।'])); this.out = this.out === 'soti' ? 'talwar' : this.out ? null : 'soti'; audio.swish();
+    const lv = this.level(); if (!lv) return ui.toast(t(['Learn gatka from the Nihang ustad first.', 'ਪਹਿਲਾਂ ਨਿਹੰਗ ਉਸਤਾਦ ਤੋਂ ਗਤਕਾ ਸਿੱਖ।'])); this.out = this.out === 'soti' && lv >= 6 ? 'talwar' : this.out ? null : 'soti'; audio.swish();
     ui.toast(t(this.out === 'soti' ? ['Soti in hand. Click: strike, hold Q: guard.', 'ਹੱਥ ’ਚ ਸੋਟੀ। ਕਲਿੱਕ: ਵਾਰ, Q: ਰੋਕ।'] : this.out ? ['Talwar in hand. Click: cut, hold Q: guard.', 'ਹੱਥ ’ਚ ਤਲਵਾਰ। ਕਲਿੱਕ: ਵਾਰ, Q: ਰੋਕ।'] : ['Put away.', 'ਸਾਂਭ ਲਿਆ।']));
   }
   /** Un colpo della sequenza; ritorna quanti secondi mancano all'impatto. */
@@ -75,56 +87,91 @@ export class Gatka {
   guard(p) { p.play('gatka_a', 0.15); const a = p.actions.gatka_a; a.time = 0; a.timeScale = 0; }
   /** Cosa succede dove arriva il colpo: le cose si rompono, persone e animali no. */
   land(o, fx, fz) { if (!o) return; if (o.person || o.spar || o.animal) return ui.toast(t(['“Gatka is never used against anyone.”', '“ਗਤਕਾ ਕਿਸੇ ’ਤੇ ਨਹੀਂ ਵਰਤੀਦਾ।”'])); if (o.thing) o.hit(fx, fz, 34); else audio.hit(this.out === 'soti' ? 620 : 2600, 5, 0.4, 0.09); }
-  hold(p, show) { this.sword.visible = show && this.out === 'talwar'; if (!this.on) this.mine.visible = show && this.out === 'soti'; if (this.sword.visible) wield(p, this.sword, true); else if (this.mine.visible && !this.on) wield(p, this.mine, false); }
+  hold(p, show) { this.sword.visible = show && this.out === 'talwar' || this.on && this.kit === 'talwar'; if (!this.on) this.mine.visible = show && this.out === 'soti'; if (this.sword.visible) wield(p, this.sword, true); else if (this.mine.visible && !this.on) wield(p, this.mine, false); }
   after(s, f) { this.later.push([s, f]); }
-  clack(s = 0) { this.after(s, () => { audio.hit(1500, 5, 0.55, 0.06); audio.hit(620, 3, 0.4, 0.09); }); }
-  title(k, text) { ui.quest(t(['Learn gatka', 'ਗਤਕਾ ਸਿੱਖ']), t(k), t(text)); }
-  phase(q) { this.q = q; this.n = 0; this.good = 0; this.time = q.first ?? 1.8; return new Promise(r => { this.done = r; }); }
-  async start() {
-    const g = this.g, u = this.ustad, learned = g.save.gatka; this.on = true; this.out = null; this.mine.visible = true; g.player.face(u.pos.x, u.pos.z); u.play('namaste'); g.hold(1.6, 'namaste');
+  /** Legno su legno, o legno sul cuoio della phari: mai su un corpo. */
+  clack(s = 0, leather = false) { this.after(s, () => { if (leather) { audio.hit(420, 3, 0.6, 0.1); audio.hit(1900, 6, 0.25, 0.04); } else { audio.hit(1500, 5, 0.55, 0.06); audio.hit(620, 3, 0.4, 0.09); } }); }
+  title(head, text) { ui.quest(t(['Learn gatka', 'ਗਤਕਾ ਸਿੱਖ']), head, t(text)); }
+  phase(q) { this.q = q; this.n = 0; this.good = 0; this.mineT = this.hisT = 0; q.set = false; this.time = q.first ?? 1.8; return new Promise(r => { this.done = r; }); }
+  /** Chi tiene la lezione ora: la soti e la phari di chi sta davanti al giocatore. */
+  gear(kit, partner) {
+    this.kit = kit; const u = partner === 'singh' ? this.list[0] : partner ? this.ustad : null; this.partner = u;
+    this.mine.visible = kit === 'soti' || kit === 'phari'; this.phari.visible = kit === 'phari'; this.chakar.visible = kit === 'chakar';
+    for (const n of [this.ustad, this.list[0]]) n.phari.visible = n === u && kit === 'phari';
+  }
+  /** show = jauhar davanti alla sangat (Hola Mohalla): l'ultimo livello superato, senza salire. Ritorna il voto o null. */
+  async start(show = false) {
+    const g = this.g, s = g.save, lv = this.level(), u = this.ustad, reps = s.gatkaReps ??= {};
+    if (!show && this.busy?.()) return void ui.toast(t(['The Singhs are in prayer. Wait until it ends.', 'ਸਿੰਘ ਪਾਠ ਕਰ ਰਹੇ ਨੇ। ਮੁੱਕਣ ਤੱਕ ਉਡੀਕ ਕਰ।']));
+    const key = show ? 'show' : Math.min(lv, LEVELS.length), L = lesson(show ? Math.max(0, Math.min(lv, LEVELS.length) - 1) : lv, (reps[key] ?? 0) + (show ? 1 : 0)), fresh = !show && L.index === lv;
+    this.on = true; this.out = null; this.gear(L.kit, null); g.player.face(u.pos.x, u.pos.z); u.play('namaste'); g.hold(1.6, 'namaste'); let sc = null;
+    const spar = this.list[0], mate = this.list[1], back = L.partner === 'singh' && [spar.pos.clone(), spar.root.rotation.y, spar.anim, mate.anim];
     try {
-      if (!learned) {
-        await ui.say([line('ustad', 'Waheguru Ji Ka Khalsa, Waheguru Ji Ki Fateh! Gatka sikhna ae?', 'Waheguru Ji Ka Khalsa, Waheguru Ji Ki Fateh! You want to learn gatka?', 'ਵਾਹਿਗੁਰੂ ਜੀ ਕਾ ਖ਼ਾਲਸਾ, ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ! ਗਤਕਾ ਸਿੱਖਣਾ ਏ?'), line('ustad', 'Pehlan pair, fer soti. Gatka gusse layi nahi, sehaj layi ae.', 'First the feet, then the stick. Gatka is not for anger, it is for calm.', 'ਪਹਿਲਾਂ ਪੈਰ, ਫਿਰ ਸੋਟੀ। ਗਤਕਾ ਗੁੱਸੇ ਲਈ ਨਹੀਂ, ਸਹਿਜ ਲਈ ਏ।')]);
-        this.title(['Pentra: the footwork', 'ਪੈਂਤਰਾ'], ['Step onto each ring on the ground.', 'ਜ਼ਮੀਨ ’ਤੇ ਬਣੇ ਹਰ ਘੇਰੇ ’ਤੇ ਪੈਰ ਰੱਖ।']); if (!await this.phase({ steps: STEPS })) return;
-        await ui.say([line('ustad', 'Shabaash! Pair zameen naal gallan karde ne.', 'Well done! Your feet are talking to the ground.', 'ਸ਼ਾਬਾਸ਼! ਪੈਰ ਜ਼ਮੀਨ ਨਾਲ ਗੱਲਾਂ ਕਰਦੇ ਨੇ।')]);
-        this.title(['Soti: the wooden stick', 'ਸੋਟੀ'], ['When the gold ring meets the white one, click (or E) to strike the ustad’s stick.', 'ਜਦੋਂ ਸੁਨਹਿਰੀ ਘੇਰਾ ਚਿੱਟੇ ਨਾਲ ਮਿਲੇ, ਕਲਿੱਕ (ਜਾਂ E) ਨਾਲ ਸੋਟੀ ਮਾਰ।']); if (!await this.phase({ beats: DRILL, gap: 1.7 })) return;
-        await ui.say([line('ustad', 'Hun mere naal khed. Main vaar karan, tu rok.', 'Now play with me. When I strike, you guard.', 'ਹੁਣ ਮੇਰੇ ਨਾਲ ਖੇਡ। ਮੈਂ ਵਾਰ ਕਰਾਂ, ਤੂੰ ਰੋਕ।')]);
+      await ui.say(show ? [say(['Sangat ji, vekho! Pind da baccha gatka khedega.', 'Sangat ji, look! A child of the pind will play gatka.', 'ਸੰਗਤ ਜੀ, ਵੇਖੋ! ਪਿੰਡ ਦਾ ਬੱਚਾ ਗਤਕਾ ਖੇਡੇਗਾ।'])] : [say(greeting(lv)), say(L.master ? ['Hun sab kujh aaunda. Aj main chunanga: ' + L.name[0] + ', par tez.', 'You know it all now. Today I choose: ' + L.name[0].toLowerCase() + ', but faster.', 'ਹੁਣ ਸਭ ਕੁਝ ਆਉਂਦਾ। ਅੱਜ ਮੈਂ ਚੁਣਾਂਗਾ: ' + L.name[1] + ', ਪਰ ਤੇਜ਼।'] : fresh ? L.intro : ['Aj fer ' + L.name[0] + ', par hor tarah.', 'Again ' + L.name[0].toLowerCase() + ' today, but another way.', 'ਅੱਜ ਫਿਰ ' + L.name[1] + ', ਪਰ ਹੋਰ ਤਰ੍ਹਾਂ।'])]);
+      if (back) { const X = this.c.x + 1.8, Z = this.c.z - 1.2; spar.anim = 'bout'; mate.anim = 'idle'; mate.play('idle'); spar.pos.set(X, floorAt(X, Z), Z); spar.root.rotation.y = 0; }
+      let good = 0, of = 0, level = `${t(['Level', 'ਪੱਧਰ'])} ${L.level}: `;
+      for (const q of L.phases) {
+        if (q.steps) this.title(level + t(L.name), ['Pentra: step onto each ring on the ground.', 'ਪੈਂਤਰਾ: ਜ਼ਮੀਨ ’ਤੇ ਬਣੇ ਹਰ ਘੇਰੇ ’ਤੇ ਪੈਰ ਰੱਖ।']); else { this.title(level + t(L.name), L.text); this.gear(q.kit, q.partner); }
+        if (!await this.phase(q)) return null;
+        if (q.beats) { good += this.good; of += q.beats.length; }
       }
-      this.title(['The display', 'ਗਤਕੇ ਦਾ ਜੌਹਰ'], ['Gold ring: strike (click or E). Blue ring: guard (Q). Keep to the beat.', 'ਸੁਨਹਿਰੀ: ਵਾਰ (ਕਲਿੱਕ ਜਾਂ E)। ਨੀਲਾ: ਰੋਕ (Q)। ਤਾਲ ਨਾਲ ਚੱਲ।']); if (!await this.phase({ beats: DISPLAY, gap: 1.35 })) return;
-      const s = score(this.good, DISPLAY.length); u.play('namaste'); g.hold(2, 'namaste');
-      if (!s.pass) return void await ui.say([line('ustad', 'Koi gall nahi. Saah lai, te fer aa.', 'No matter. Take a breath, and come again.', 'ਕੋਈ ਗੱਲ ਨਹੀਂ। ਸਾਹ ਲੈ, ਤੇ ਫਿਰ ਆ।')]);
-      await ui.say([line('ustad', s.perfect ? 'Wah! Soti te saah ikk ho gaye.' : 'Shabaash! Hun tu vi khed sakda ain.', s.perfect ? 'Wah! Your stick and your breath became one.' : 'Well done! Now you can play too.', s.perfect ? 'ਵਾਹ! ਸੋਟੀ ਤੇ ਸਾਹ ਇੱਕ ਹੋ ਗਏ।' : 'ਸ਼ਾਬਾਸ਼! ਹੁਣ ਤੂੰ ਵੀ ਖੇਡ ਸਕਦਾ ਏਂ।'), ...(learned ? [] : [line('ustad', 'Aah soti te talwar hun teri ae. Kamzor di raakhi layi, gusse layi kade nahi.', 'This soti and talwar are yours now. To protect the weak, never for anger.', 'ਆਹ ਸੋਟੀ ਤੇ ਤਲਵਾਰ ਹੁਣ ਤੇਰੀ ਏ। ਕਮਜ਼ੋਰ ਦੀ ਰਾਖੀ ਲਈ, ਗੁੱਸੇ ਲਈ ਕਦੇ ਨਹੀਂ।')]), line('ustad', 'Langar chhak ke jaayin.', 'Eat langar before you go.', 'ਲੰਗਰ ਛਕ ਕੇ ਜਾਈਂ।')]);
-      if (!learned) { g.save.gatka = 1; g.trust(5); g.persist(); ui.toast(t(['New skill: gatka. Press G for soti, again for talwar.', 'ਨਵਾਂ ਹੁਨਰ: ਗਤਕਾ। ਸੋਟੀ ਲਈ G ਦੱਬ, ਤਲਵਾਰ ਲਈ ਫਿਰ G।']), 7000); }
-    } finally { this.on = false; this.q = null; this.mine.visible = this.ring.visible = this.goal.visible = false; ui.progress(null); g.restore(); }
+      sc = score(good, of); reps[key] = (reps[key] ?? 0) + 1; u.play('namaste'); g.hold(2, 'namaste');
+      if (L.partner === 'singh') await ui.say([line('ustad', `Chhohaan: tuhadiyan ${this.mineT}, Singh diyan ${this.hisT}.`, `Touches: yours ${this.mineT}, the Singh’s ${this.hisT}.`, `ਛੋਹਾਂ: ਤੁਹਾਡੀਆਂ ${this.mineT}, ਸਿੰਘ ਦੀਆਂ ${this.hisT}।`)]);
+      await ui.say([say(verdict(L.level, sc, fresh)), ...(fresh && sc.pass && L.level === 2 ? [say(['Aah soti hun teri ae. Kamzor di raakhi layi, gusse layi kade nahi.', 'This soti is yours now. To protect the weak, never for anger.', 'ਆਹ ਸੋਟੀ ਹੁਣ ਤੇਰੀ ਏ। ਕਮਜ਼ੋਰ ਦੀ ਰਾਖੀ ਲਈ, ਗੁੱਸੇ ਲਈ ਕਦੇ ਨਹੀਂ।'])] : []), say(['Langar chhak ke jaayin.', 'Eat langar before you go.', 'ਲੰਗਰ ਛਕ ਕੇ ਜਾਈਂ।'])]);
+      if (fresh && sc.pass) { s.gatka = L.level; g.trust(L.level >= 6 ? 3 : 2); ui.toast(t([`Gatka level ${L.level}: ${L.name[0]}.`, `ਗਤਕਾ ਪੱਧਰ ${L.level}: ${L.name[1]}।`]) + (L.level === 1 ? t([' Press G for the soti.', ' ਸੋਟੀ ਲਈ G ਦੱਬ।']) : L.level === 6 ? t([' Press G twice for the talwar.', ' ਤਲਵਾਰ ਲਈ ਦੋ ਵਾਰ G।']) : ''), 7000); }
+      g.persist(); return sc;
+    } finally {
+      if (this.base && this.partner) this.partner.pos.copy(this.base); this.base = null; this.on = false; this.q = null; this.gear(null, null); this.mine.visible = this.ring.visible = this.goal.visible = false; ui.progress(null); g.restore();
+      if (back) { spar.pos.copy(back[0]); spar.root.rotation.y = back[1]; spar.anim = back[2]; mate.anim = back[3]; }
+    }
   }
   end(ok) { const d = this.done; this.q = null; this.ring.visible = this.goal.visible = false; d(ok); }
   update(dt, cam, pressed) {
-    const p = this.g.player, d = Math.hypot(cam.x - this.c.x, cam.z - this.c.z), all = [...this.list, this.ustad]; for (const n of all) { n.root.visible = d < 130; if (n.stick) n.stick.visible = d < 60; } if (d > 130) return;
+    const p = this.g.player, d = Math.hypot(cam.x - this.c.x, cam.z - this.c.z), all = [...this.list, this.ustad]; for (const n of all) { n.root.visible = d < 130; if (n.stick) n.stick.visible = d < 60 && !/^(sit|eat)/.test(n.current); } if (d > 130) return;
     this.later = this.later.filter(l => (l[0] -= dt) > 0 || l[1]()); this.pair = (this.pair ?? 0) + dt;
     this.list.forEach((n, i) => {
-      if (n.anim === 'pair') { const k = Math.floor(this.pair / 1.5) % 2 === i, f = this.pair % 1.5; if (k && f < 1.1) { if (n.blow !== true) { n.blow = true; swing(n); } } else { n.blow = false; guard(n); } if (k && f >= 0.5 && f - dt < 0.5 && d < 40) this.clack(); }
-      n.updateAt(dt, n.pos.distanceTo(cam));
+      if (n.anim === 'pair') { const k = Math.floor(this.pair / 1.5) % 2 === i % 2, f = this.pair % 1.5; if (k && f < 1.1) { if (n.blow !== true) { n.blow = true; swing(n); } } else { n.blow = false; guard(n); } if (k && f >= 0.5 && f - dt < 0.5 && d < 40 && i % 2 === 0) this.clack(); }
+      n.body2.x = n.pos.x; n.body2.z = n.pos.z; n.updateAt(dt, n.pos.distanceTo(cam), n.moving);
     });
-    const u = this.ustad; u.face(p.pos.x, p.pos.z, this.on || Math.hypot(p.pos.x - u.pos.x, p.pos.z - u.pos.z) < 6 ? Math.min(1, dt * 5) : 0);
-    if (this.q && !ui.talking) this.play(dt, p, u, pressed); else if (!this.q && !ui.talking && !/^namaste$/.test(u.current)) u.play('idle');
-    if (!this.on && u.current === 'namaste' && !ui.talking) this.after(1.5, () => { if (!this.on) u.play('idle'); });
-    u.updateAt(dt, u.pos.distanceTo(cam)); for (const n of all) if (n.stick?.visible) carry(n, n.stick); if (this.on) carry(p, this.mine);
+    const u = this.ustad; u.face(p.pos.x, p.pos.z, u.rest ? 0 : this.on || Math.hypot(p.pos.x - u.pos.x, p.pos.z - u.pos.z) < 6 ? Math.min(1, dt * 5) : 0);
+    const w = this.partner ?? u; this.rec = Math.max(0, this.rec - dt * 5); if (this.base && w) { w.pos.copy(this.base).addScaledVector(this.push, 0.12 * Math.sin(this.rec * Math.PI)); }
+    if (this.q && !ui.talking) this.play(dt, p, w, pressed); else if (!this.q && !ui.talking && !/^namaste$/.test(u.current)) u.play(u.rest ?? 'idle');
+    if (!this.on && u.current === 'namaste' && !ui.talking) this.after(1.5, () => { if (!this.on) u.play(u.rest ?? 'idle'); });
+    u.updateAt(dt, u.pos.distanceTo(cam)); for (const n of all) { if (n.stick?.visible) carry(n, n.stick); if (n.phari?.visible) shield(n, n.phari); }
+    if (this.on) { carry(p, this.mine); if (this.phari.visible) shield(p, this.phari); }
+    if (this.chakar.visible) { palm(p, 'r', A); this.spin = Math.max(2, this.spin - dt * 6); this.chakar.position.copy(A).y += 0.25; this.chakar.rotation.y += this.spin * dt; }
   }
   play(dt, p, u, pressed) {
     if (Math.hypot(p.pos.x - this.c.x, p.pos.z - this.c.z) > 12) { ui.toast(t(['You left the lesson.', 'ਤੂੰ ਪਾਠ ਛੱਡ ਗਿਆ।'])); return this.end(false); }
-    const q = this.q, y = floorAt(p.pos.x, p.pos.z) + 0.03;
+    const q = this.q, y = floorAt(p.pos.x, p.pos.z) + 0.03, solo = !q.partner, kit = q.kit, leather = kit === 'phari';
     if (q.steps) {   // passi: si cammina davvero da un cerchio all'altro
       const [x, z] = q.steps[this.n], X = this.c.x + x, Z = this.c.z + z, k = 0.42 + Math.sin(performance.now() / 160) * 0.04; this.goal.visible = true; this.goal.position.set(X, floorAt(X, Z) + 0.03, Z); this.goal.scale.setScalar(k); ui.progress(this.n / q.steps.length);
       if (Math.hypot(p.pos.x - X, p.pos.z - Z) < 0.5) { audio.dhol(0, true); audio.dhol(0.14, false); if (++this.n >= q.steps.length) this.end(true); } return;
     }
-    if (this.n === 0 && !q.set) { q.set = true; const a = u.home; p.pos.x = u.pos.x + Math.sin(a) * 1.7; p.pos.z = u.pos.z + Math.cos(a) * 1.7; }
-    p.face(u.pos.x, u.pos.z); this.time -= dt; const kind = q.beats[this.n]; if (this.swing) this.swing = Math.max(0, this.swing - dt); else { this.g.hold(0.12, 'stick_swing', 0.2); guard(p); }
+    if (this.n === 0 && !q.set) {   // davanti al compagno; da soli un passo a lato dell'ustad, che guarda
+      q.set = true; const a = u.root.rotation.y, far = solo ? 2.6 : 1.7; p.pos.x = u.pos.x + Math.sin(a) * far; p.pos.z = u.pos.z + Math.cos(a) * far;
+      this.base = solo ? null : u.pos.clone(); this.push = new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a));
+    }
+    if (!solo) p.face(u.pos.x, u.pos.z); this.time -= dt; const kind = q.beats[this.n];
+    if (this.swing) this.swing = Math.max(0, this.swing - dt);
+    else if (kit === 'talwar') { this.g.hold(0.12, 'gatka_a', 0.2); this.guard(p); } else if (kit === 'chakar') this.g.hold(0.12, 'idle', 0.2); else { this.g.hold(0.12, 'stick_swing', 0.2); guard(p); }
     this.goal.visible = this.ring.visible = true; this.goal.position.set(p.pos.x, y, p.pos.z); this.goal.scale.setScalar(0.5); this.ring.position.set(p.pos.x, y + 0.005, p.pos.z); this.ring.scale.setScalar(0.5 + Math.max(0, this.time) * 0.9); this.ring.material.color.set(kind === 'guard' ? 0x3c8cff : 0xffc040);
-    ui.progress(this.n / q.beats.length); ui.prompt(kind === 'guard' ? 'Q' : 'E', t(kind === 'guard' ? ['Guard', 'ਰੋਕ'] : ['Strike', 'ਵਾਰ']));
-    if (kind === 'guard' && !this.struck && this.time < 0.5) { this.struck = true; swing(u); audio.swish(); } else if (kind !== 'guard' && this.time < q.gap - 0.7) guard(u);
+    ui.progress(this.n / q.beats.length); ui.prompt(kind === 'guard' ? 'Q' : 'E', t(kind === 'guard' ? (leather ? ['Phari', 'ਫਰੀ'] : ['Guard', 'ਰੋਕ']) : ['Strike', 'ਵਾਰ']));
+    if (!solo) { if (kind === 'guard' && !this.struck && this.time < 0.5) { this.struck = true; swing(u); audio.swish(); } else if (kind !== 'guard' && this.time < q.gap - 0.7) guard(u); }
     const press = pressed.has('KeyQ') ? 'guard' : pressed.has('KeyE') || pressed.has('Hit') ? 'strike' : null, r = judge(kind, press, this.time); if (r === null) return;
-    if (press) { const s = press === 'guard' ? 0.55 : 0.75; this.swing = s; this.g.hold(s, 'stick_swing', 0.1); if (press === 'guard') guard(p); else swing(p, 1.45); if (press === 'strike') audio.swish(); }
-    if (r) { this.good++; this.clack(press === 'strike' ? 0.34 : 0.05); } else audio.hit(140, 0.6, 0.3, 0.15, 0, 'lowpass');
-    audio.dhol(0, this.n % 2 === 0); this.struck = false; this.time = Math.max(0, this.time) + q.gap; if (++this.n >= q.beats.length) { this.q = null; const e = this.done, ok = this; this.after(0.9, () => { ok.ring.visible = ok.goal.visible = false; ok.swing = 0; e(true); }); }
+    if (press) {
+      const s = press === 'guard' ? 0.55 : 0.75; this.swing = s;
+      if (kit === 'talwar') { if (press === 'guard') { this.g.hold(s, 'gatka_a', 0.1); this.guard(p); } else { this.g.hold(s, this.combo++ % 2 ? 'gatka_b' : 'gatka_a', 0.1); p.speed(1.35); } }
+      else if (kit === 'chakar') { this.g.hold(s, 'wave', 0.1); p.speed(1.6); }
+      else { this.g.hold(s, 'stick_swing', 0.1); if (press === 'guard') guard(p); else swing(p, 1.45); }
+      if (press === 'strike') audio.swish();
+    }
+    if (r) {
+      this.good++; if (kit === 'chakar') this.spin += 9;
+      if (!solo) { this.clack(press === 'strike' ? 0.34 : 0.05, leather); if (press === 'strike') { this.after(0.34, () => { this.rec = 1; }); this.mineT++; } else { const a = p.root.rotation.y; p.pos.x -= Math.sin(a) * 0.06; p.pos.z -= Math.cos(a) * 0.06; } }
+    } else { audio.hit(140, 0.6, 0.3, 0.15, 0, 'lowpass'); if (kind === 'guard' && !solo) this.hisT++; }
+    if (q.spar && !solo) this.title(`${t(['Level', 'ਪੱਧਰ'])} 7: ${t(LEVELS[6].name)}`, [`Touches: you ${this.mineT}, the Singh ${this.hisT}.`, `ਛੋਹਾਂ: ਤੂੰ ${this.mineT}, ਸਿੰਘ ${this.hisT}।`]);
+    audio.dhol(0, this.n % 2 === 0); this.struck = false; this.time = Math.max(0, this.time) + q.gap * (q.spar ? 0.8 + ((this.n * 7) % 5) / 10 : 1);
+    if (++this.n >= q.beats.length) { this.q = null; const e = this.done, ok = this; this.after(0.9, () => { ok.ring.visible = ok.goal.visible = false; ok.swing = 0; if (ok.base && ok.partner) ok.partner.pos.copy(ok.base); ok.base = null; e(true); }); }
   }
 }

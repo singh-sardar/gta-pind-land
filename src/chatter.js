@@ -1,8 +1,8 @@
 /* Chiacchiere con chiunque: scene brevi, scelte per chi parla e per il momento. Modulo puro, senza DOM.
    Ogni battuta è [traslitterato, inglese, gurmukhi]; {a|b} = giocatore uomo|donna. Le battute si alternano, comincia chi abita il pind. */
 
-/** Chi parla: e anziano, b bibi, y giovane, g ragazza, s negoziante, v sevadar, f contadino. */
-const GROUP = { bapu: 'e', taya: 'e', ustad: 'e', chacha: 'ef', bebe: 'b', bibi: 'b', chachi: 'b', yaar: 'y', munda: 'y', kudi: 'g', arhtiya: 's', sevadar: 'v', kisaan: 'f' };
+/** Chi parla: e anziano, b bibi, y giovane, g ragazza, s negoziante, v sevadar, f contadino, n Nihang Singh della chhauni. */
+const GROUP = { bapu: 'e', taya: 'e', ustad: 'e', chacha: 'ef', bebe: 'b', bibi: 'b', chachi: 'b', yaar: 'y', munda: 'y', kudi: 'g', arhtiya: 's', sevadar: 'v', kisaan: 'f', nihang: 'n' };
 /** Personaggi della storia: niente scene che inventano loro una famiglia. */
 const KNOWN = ['bapu', 'taya', 'ustad', 'chacha', 'bebe', 'bibi'];
 
@@ -291,6 +291,21 @@ scene('ebygsvf', '', ['Bhatthe diyan ittaan ch pata nahi kinne gharan de supne p
   ['Taan hi mazboot ae. Supne kachche hon taan kandh vi hilldi.', 'That’s why it’s solid. With half-baked dreams even a wall shakes.', 'ਤਾਂ ਹੀ ਮਜ਼ਬੂਤ ਏ। ਸੁਪਨੇ ਕੱਚੇ ਹੋਣ ਤਾਂ ਕੰਧ ਵੀ ਹਿੱਲਦੀ।']);
 scene('ebygsvf', '', ['Dairy wal gaye ho? Uthe gaavan savere chaar vaje bulaundiyan ne.', 'Been to the dairy? The cows start calling at four in the morning.', 'ਡੇਅਰੀ ਵੱਲ ਗਏ ਹੋ? ਉੱਥੇ ਗਾਵਾਂ ਸਵੇਰੇ ਚਾਰ ਵਜੇ ਬੁਲਾਉਂਦੀਆਂ ਨੇ।'], ['Aitvaar nu vi?', 'On Sundays too?', 'ਐਤਵਾਰ ਨੂੰ ਵੀ?'],
   ['Gaavan nu calendar parhna nahi aaunda.', 'Cows can’t read a calendar.', 'ਗਾਵਾਂ ਨੂੰ ਕੈਲੰਡਰ ਪੜ੍ਹਨਾ ਨਹੀਂ ਆਉਂਦਾ।']);
+
+/* ---- Nihang Singh della chhauni ---- */
+scene('n', '', ['Gur Fateh! Chhauni ch jee aayan nu.', 'Gur Fateh! Welcome to the chhauni.', 'ਗੁਰ ਫ਼ਤਹਿ! ਛਾਉਣੀ ’ਚ ਜੀ ਆਇਆਂ ਨੂੰ।'],
+  ['Eh kandh bahut puraani lagdi ae.', 'This wall looks very old.', 'ਇਹ ਕੰਧ ਬਹੁਤ ਪੁਰਾਣੀ ਲੱਗਦੀ ਏ।'], ['Kandh mitti di ae, par sangat di sewa naal har saal nawi ho jaandi.', 'The wall is mud, but the sangat’s sewa makes it new every year.', 'ਕੰਧ ਮਿੱਟੀ ਦੀ ਏ, ਪਰ ਸੰਗਤ ਦੀ ਸੇਵਾ ਨਾਲ ਹਰ ਸਾਲ ਨਵੀਂ ਹੋ ਜਾਂਦੀ।']);
+scene('n', '', ['Ghode nu dane ton pehlan paani, fer pyaar.', 'For a horse: water before grain, then love.', 'ਘੋੜੇ ਨੂੰ ਦਾਣੇ ਤੋਂ ਪਹਿਲਾਂ ਪਾਣੀ, ਫਿਰ ਪਿਆਰ।'],
+  [['Can I pat him?', 'ਕੀ ਮੈਂ ਥਾਪੀ ਦੇ {ਸਕਦਾਂ|ਸਕਦੀ ਆਂ}?'], ['Haule, gardan te. Pichhon kade na jaayin, laatt bahut pakki ae.', 'Gently, on the neck. Never from behind, his kick is very sure.', 'ਹੌਲੀ, ਗਰਦਨ ’ਤੇ। ਪਿੱਛੋਂ ਕਦੇ ਨਾ ਜਾਈਂ, ਲੱਤ ਬਹੁਤ ਪੱਕੀ ਏ।']],
+  [['What is his name?', 'ਇਹਦਾ ਨਾਂ ਕੀ ਏ?'], ['Bijli. Par sirf langar wal bhajjda ae.', 'Bijli. But he only runs towards the langar.', 'ਬਿਜਲੀ। ਪਰ ਸਿਰਫ਼ ਲੰਗਰ ਵੱਲ ਭੱਜਦਾ ਏ।']]);
+scene('n', 'dawn', ['Amrit vela ae. Nitnem ton baad soti, fer ghode.', 'It is amrit vela. After nitnem the soti, then the horses.', 'ਅੰਮ੍ਰਿਤ ਵੇਲਾ ਏ। ਨਿਤਨੇਮ ਤੋਂ ਬਾਅਦ ਸੋਟੀ, ਫਿਰ ਘੋੜੇ।'],
+  ['Tusi roz inni savere uthde o?', 'You get up this early every day?', 'ਤੁਸੀਂ ਰੋਜ਼ ਇੰਨੀ ਸਵੇਰੇ ਉੱਠਦੇ ਓ?'], ['Roz. Kukkar vi saade ton baad uthda.', 'Every day. Even the rooster gets up after us.', 'ਰੋਜ਼। ਕੁੱਕੜ ਵੀ ਸਾਡੇ ਤੋਂ ਬਾਅਦ ਉੱਠਦਾ।']);
+scene('n', 'harvest', ['Vaisakh ch Hola Mohalla lagda ae. Dooje din chhauni aayin: gatka, ghode te langar.', 'In Vaisakh we hold Hola Mohalla. Come to the chhauni every other day: gatka, horses and langar.', 'ਵਿਸਾਖ ’ਚ ਹੋਲਾ ਮਹੱਲਾ ਲੱਗਦਾ ਏ। ਦੂਜੇ ਦਿਨ ਛਾਉਣੀ ਆਈਂ: ਗਤਕਾ, ਘੋੜੇ ਤੇ ਲੰਗਰ।'],
+  ['Main vi kujh kar {sakda|sakdi} haan?', 'Can I do something too?', 'ਮੈਂ ਵੀ ਕੁਝ ਕਰ {ਸਕਦਾਂ|ਸਕਦੀ ਆਂ}?'], ['Langar di sewa, te je gatka aaunda, thare ton sangat nu vikha.', 'Sewa at the langar, and if you know gatka, show it to the sangat from the thara.', 'ਲੰਗਰ ਦੀ ਸੇਵਾ, ਤੇ ਜੇ ਗਤਕਾ ਆਉਂਦਾ, ਥੜ੍ਹੇ ਤੋਂ ਸੰਗਤ ਨੂੰ ਵਿਖਾ।']);
+scene('n', 'gatka', ['Ustad ji dasde si, tu roz {aaunda|aaundi} ain.', 'Ustad ji says you come every day.', 'ਉਸਤਾਦ ਜੀ ਦੱਸਦੇ ਸੀ, ਤੂੰ ਰੋਜ਼ {ਆਉਂਦਾ|ਆਉਂਦੀ} ਏਂ।'],
+  ['Har vaar kujh nawa sikhaunde ne.', 'Every time they teach something new.', 'ਹਰ ਵਾਰ ਕੁਝ ਨਵਾਂ ਸਿਖਾਉਂਦੇ ਨੇ।'], ['Ehi gatka ae. Sau vaar ikko vaar, te har vaar nawa.', 'That is gatka. The same strike a hundred times, and new every time.', 'ਇਹੀ ਗਤਕਾ ਏ। ਸੌ ਵਾਰ ਇੱਕੋ ਵਾਰ, ਤੇ ਹਰ ਵਾਰ ਨਵਾਂ।']);
+scene('n', 'night', ['Rehras ho gayi, hun Sohila te neend.', 'Rehras is done; now Sohila and sleep.', 'ਰਹਿਰਾਸ ਹੋ ਗਈ, ਹੁਣ ਸੋਹਿਲਾ ਤੇ ਨੀਂਦ।'],
+  ['Changa ji, rabb rakha.', 'Good, ji. God keep you.', 'ਚੰਗਾ ਜੀ, ਰੱਬ ਰਾਖਾ।'], ['Chardi kala ch reh.', 'Stay in chardi kala.', 'ਚੜ੍ਹਦੀ ਕਲਾ ’ਚ ਰਹਿ।']);
 
 export const SCENES = ALL;
 

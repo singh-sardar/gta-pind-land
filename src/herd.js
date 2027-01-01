@@ -8,6 +8,7 @@ import { audio } from './audio.js';
 
 /* Animali vivi: ognuno gira attorno al suo posto, pascola, riposa e reagisce al giocatore. Velocità in m/s a cui le zampe non scivolano. */
 const KIND = {
+  horse: { walk: 0.95, rest: ['eat', 'idle', 'idle'], r: 0.55, h: 1.6, roam: 3, grazes: true },
   buffalo: { walk: 0.95, rest: ['eat', 'idle'], r: 0.7, h: 1.4, roam: 5, grazes: true }, cow: { walk: 0.95, rest: ['eat', 'idle'], r: 0.65, h: 1.4, roam: 5, grazes: true }, goat: { walk: 0.85, rest: ['eat', 'idle', 'eat'], r: 0.3, h: 0.8, roam: 7, grazes: true },
   dog: { walk: 0.9, run: 4, rest: ['sit', 'idle', 'sit'], r: 0.22, h: 0.5, roam: 14 }, rooster: { walk: 0.5, rest: ['peck', 'idle', 'peck'], r: 0.14, h: 0.35, roam: 5 },
   peacock: { walk: 0.6, rest: ['idle', 'dance', 'idle'], r: 0.3, h: 0.8, roam: 9 }, egret: { walk: 0.4, rest: ['idle'], r: 0.12, h: 0.5, roam: 8, flies: true }, parrot: { rest: ['idle'], r: 0.05, h: 0.1 },

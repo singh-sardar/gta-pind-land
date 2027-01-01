@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { LEVELS } from './beats.js';
 
 /*  Progressi. Pesi su 100: missioni e storia fanno metà del gioco, i luoghi un quinto, terre e casa un quinto, il resto fiducia, gatka e sewa. */
 const WEIGHT = { missions: 30, story: 20, places: 20, land: 10, house: 10, trust: 5, gatka: 3, sewa: 2 };
@@ -15,7 +16,7 @@ export function progress(save, { steps, story, spots, plots, upgrades }) {
     ['land', ['Fields bought', 'ਖ਼ਰੀਦੇ ਖੇਤ'], plots.filter(p => land[p.id] != null).length, plots.length],
     ['house', ['House works', 'ਕੋਠੀ ਦੇ ਕੰਮ'], s.house, upgrades.length],
     ['trust', ['Trust of the pind', 'ਪਿੰਡ ਦਾ ਭਰੋਸਾ'], s.trust, 100],
-    ['gatka', ['Gatka learned', 'ਗਤਕਾ ਸਿੱਖਿਆ'], s.gatka ? 1 : 0, 1],
+    ['gatka', ['Gatka levels', 'ਗਤਕੇ ਦੇ ਪੱਧਰ'], s.gatka, LEVELS.length],
     ['sewa', ['Sewa in the langar', 'ਲੰਗਰ ਦੀ ਸੇਵਾ'], s.sewa ? 1 : 0, 1],
   ].map(([id, name, done, total]) => ({ id, name, done: Math.min(total, Math.max(0, +done || 0)), total }));
   const sum = rows.reduce((n, r) => n + WEIGHT[r.id] * r.done / r.total, 0);

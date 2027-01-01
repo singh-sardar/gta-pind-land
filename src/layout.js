@@ -151,7 +151,7 @@ for (let i = 0; i < 620; i++) {                                 // orizzonte alb
 /* ---- Verde del pind: alberi nei cortili, vasi, rampicanti, siepi, frutteti, canneti ---- */
 const offBuildings = (x, z, m) => houses.every(h => { const [w, d] = DIM[h.kind], odd = h.rot & 1; return Math.abs(x - h.x) > (odd ? d : w) / 2 + m || Math.abs(z - h.z) > (odd ? w : d) / 2 + m; })
   && [[PLACES.haveli, 12, 11], [PLACES.gurdwara, 13, 13], [PLACES.nishan, 2, 2], [PLACES.motor, 4, 4], [PLACES.tubewell, 4, 4], [PLACES.shop, 5, 5], [PLACES.tower, 5, 5], [PLACES.sath, 9, 9], [PLACES.mandi, 20, 24], [PLACES.shamiana, 11, 11], ...spots.filter(s => s.model).map(s => [s, 13, 13])].every(([p, a, b]) => Math.abs(x - p.x) > a || Math.abs(z - p.z) > b);
-const plant = (kind, x, z, a = rnd() * 6.28, s = 0.8 + rnd() * 0.4, r = 0, y = 0) => { if (kind !== 'shrub' || Math.hypot(x + 67, z + 43) > 7.5) trees.push({ kind, x, z, a, s, r, y }); };   // niente cespugli nella chhauni
+const plant = (kind, x, z, a = rnd() * 6.28, s = 0.8 + rnd() * 0.4, r = 0, y = 0) => { if (kind !== 'shrub' || x < -72.5 || x > -56.5 || z < -51.5 || z > -34.5) trees.push({ kind, x, z, a, s, r, y }); };   // niente cespugli dentro il muro della chhauni
 for (let i = 0, n = 0; i < 1600 && n < 130; i++) {
   const x = (rnd() - 0.5) * 146, z = (rnd() - 0.5) * 128;
   if (!offRoad(x, z, 1.6) || !offBuildings(x, z, 1.7) || trees.some(t => t.r && Math.hypot(t.x - x, t.z - z) < 4.2)) continue;

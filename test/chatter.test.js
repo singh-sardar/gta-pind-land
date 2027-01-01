@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SCENES, chat, persona, pool } from '../src/chatter.js';
 
-const TYPES = ['kisaan', 'munda', 'kudi', 'chachi', 'sevadar', 'arhtiya', 'yaar', 'bebe', 'bapu', 'taya', 'chacha', 'bibi', 'ustad'];
+const TYPES = ['kisaan', 'munda', 'kudi', 'chachi', 'sevadar', 'arhtiya', 'yaar', 'bebe', 'bapu', 'taya', 'chacha', 'bibi', 'ustad', 'nihang'];
 const GUR = /[\u0A00-\u0A7F]/, LATIN = /[A-Za-z{|}]/;
 const text = (l, id) => { assert.equal(l.length, 3, id); assert.ok(l.every(x => x.trim()), id); assert.match(l[2], GUR, id); assert.doesNotMatch(l[2].replace(/\{([^|}]*)\|([^}]*)\}/g, '$1$2'), LATIN, id); assert.doesNotMatch(l[0] + l[1], GUR, id); };
 
