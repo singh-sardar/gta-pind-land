@@ -3,7 +3,7 @@ import { ktx2 } from './assets.js';
 import { WORLD, POND, KHAAL, CANAL, fields, CROPS } from './layout.js';
 import { FIELD, KH, LEVEL } from './farm.js';
 import { MeshStandardNodeMaterial } from 'three/webgpu';
-import { Discard, Fn, If, abs, attribute, cameraPosition, distance, floor, fract, int, screenCoordinate, uniformArray, varying, positionGeometry, cameraViewMatrix, clamp, cos, dFdx, dFdy, dot, float, length, max, mix, normalWorldGeometry, normalize, output, positionView, positionWorld, select, sin, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
+import { Discard, Fn, If, abs, attribute, cameraPosition, distance, floor, fract, int, uniformArray, varying, positionGeometry, cameraViewMatrix, clamp, cos, dFdx, dFdy, dot, float, length, max, mix, normalWorldGeometry, normalize, output, positionView, positionWorld, select, sin, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { sky } from './weather.js';
 import { h21, vnoise } from './tsl.js';
 import { splitGrid } from './meshlets.js';
@@ -208,11 +208,13 @@ export function createCanopy() {
   const vC = varying(cropA), vT = varying(positionGeometry.y), q = positionWorld.xz;
   mat.colorNode = Fn(() => {
     const ci = int(vC.add(0.5)); If(uH.element(ci).lessThan(0.12), () => { Discard(); });
-    If(length(positionView).lessThan(h21(screenCoordinate.xy.mul(0.37)).mul(34).add(24)), () => { Discard(); });
+    If(length(positionView).lessThan(24), () => { Discard(); });
     const nn = vnoise(q.mul(vec2(1.1, 5))).mul(0.5).add(vnoise(q.mul(vec2(6, 9))).mul(0.3)).add(vnoise(q.mul(0.09)).mul(0.45)).toVar();
     If(vT.lessThan(0.999), () => { const e = q.x.add(q.y); nn.assign(vnoise(vec2(e.mul(13), vT.mul(3))).mul(0.7).add(vnoise(vec2(e.mul(31), vT.mul(7))).mul(0.5))); If(vT.greaterThan(vnoise(vec2(e.mul(17), 3)).mul(0.4).add(0.72)), () => { Discard(); }); });
     return uCol.element(ci).mul(nn.mul(0.72).add(0.55)).mul(mix(0.4, 1, vT));
   })();
+  // Fades in over 24-58 m through alpha-to-coverage (MSAA): a smooth blend with the real plants, not a random per-pixel stipple.
+  mat.opacityNode = smoothstep(24, 58, length(positionView)); mat.alphaToCoverage = true;
   mat.normalNode = cameraViewMatrix.mul(vec4(normalize(vec3(vnoise(q.mul(7)).sub(0.5).mul(1.3), 1, vnoise(q.mul(7).add(31)).sub(0.5).mul(1.3))), 0)).xyz;
   const pos = [], nor = [], crop = [], idx = [];
   const all = [...fields];
