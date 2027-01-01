@@ -87,3 +87,24 @@ test('i mezzi del traffico non entrano nei khet', async () => {
     assert.ok(!(x > FIELD.x && x < FIELD.x + FIELD.w && z > FIELD.z && z < FIELD.z + FIELD.h));
   }
 });
+
+test('sorpasso alla punjabi: suona, gira attorno a chi è fermo da un lato o dall\'altro, non resta in fila, rientra', () => {
+  for (const kind of ['car', 'motorcycle', 'truck']) {
+    const t = new Traffic(() => true, seeded()), stop = t.spawn('tractor', 'SS', 140, away), v = t.spawn(kind, 'SS', 60, away); t.stop(stop);
+    let honks = 0, queued = 0, most = 0, gap = 9;
+    for (let i = 0; i < 900 && v.s < stop.s + 20; i++) { t.drive(stop, 0.05, away); t.drive(v, 0.05, away); honks += v.honk; queued = v.v < 0.3 && v.by === stop ? queued + 0.05 : 0; most = Math.max(most, queued); gap = Math.min(gap, overlap(v, stop)); }
+    assert.ok(v.s > stop.s + 10 && honks >= 1 && most < 4 && gap > 0, `${kind}: s=${v.s.toFixed(0)}/${stop.s.toFixed(0)} honks=${honks} in fila ${most.toFixed(1)} s gap=${gap.toFixed(2)}`);
+    for (let i = 0; i < 300; i++) t.drive(v, 0.05, away); assert.ok(Math.abs(v.off) < 0.05 && !v.offT, `${kind} rientra: off=${v.off}`); clear(t);
+  }
+});
+
+test('sorpasso: non si esce nella corsia di chi arriva di fronte, si aspetta la fila a un incrocio', () => {
+  const t = new Traffic(() => true, seeded()), v = t.spawn('car', 'SS', 60, away), p = PATHS.SS;
+  let k = p.n - 1; while (Math.hypot(p.x[k] + v.pos.x, p.z[k] - (v.pos.z - 36)) > 0.8) k--;   // chi torna verso sud sulla stessa strada, 36 m davanti
+  const o = t.spawn('car', 'SS', k, away); o.v = 12;
+  assert.ok(Math.cos(o.a - v.a) < -0.9 && t.crowded(v, -3) && !t.crowded(v, 0.6), 'di fronte, nella corsia di destra');
+  assert.ok(!t.dodge(v, o) || -3 - v.offT < -(v.T.hw + o.T.hw + 0.5), `non verso chi arriva: ${v.offT}`);
+  clear(t);
+  const u = new Traffic(() => true, seeded()), a = u.spawn('car', 'SS', 200, away), b = u.spawn('car', 'SS', 140, away); a.jam = true; a.v = 0;
+  for (let i = 0; i < 400; i++) { a.v = 0; u.drive(b, 0.05, away); } assert.ok(b.jam && !b.offT && b.s < a.s, 'dietro a chi aspetta a un incrocio si aspetta'); clear(u);
+});

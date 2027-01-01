@@ -7,8 +7,13 @@ What changed in each release of Gta Pind Land. Newest first.
 ### New
 - The fasal gets crushed for real: every vehicle you drive flattens the crop under its wheels (a truck or bus a wide strip, a cycle a thin line), and so does the horse you ride. Cows, buffaloes, goats and horses leave trampled paths, and running on foot leaves a light trail. Pressed stalks lie down broken; crop flattened all the way leaves bare earth with a few brown stalks, and it stays that way until the season ends, while light paths stand back up in about a game day and a half. In your own khet it costs grain. Drive or ride through someone else's and the owner calls out, and the pind trusts you a little less (once per field per day).
 
+### Better
+- Traffic drives like in Punjab: when someone ahead is stopped (a parked car, a cow, a person, a bus at its stop), the vehicles behind honk and then go round on either side, with two wheels on the verge where the road is narrow, instead of waiting in a queue. Motorcycles and scooters squeeze through gaps almost at once, faster vehicles overtake slow tractors and cycles on the long straight roads, and a vehicle with no room backs up a little and tries again. Nobody pulls out into oncoming traffic, nobody overtakes into a junction or past a queue waiting its turn, and everyone slips back into their lane after passing.
+
 ### Fixed
 - No more shadow speckles on people, tree leaves and crops: people and animals cast their shadows on the ground and walls but no longer get shadows on themselves, so the dots under the arms of the kurta are gone; under a roof, a verandah or a tree they still turn darker, without the speckles. Leaves and crops skip the contact shadows, and the ambient shading on them is softer.
+- No more floating street lamps. The house door bulbs hung in the air in front of the courtyard, 1.5 to 5 m from the wall: every bulb now sits on the real facade of its house. The lamps on the electric poles are fixed to the side of the pole, with the arm touching it, and there is only one lamp on the pole two lines share. The gurdwara's front lamp hangs under the porch roof, and at the wedding the light strings are tied to bamboo poles and the two side lamps of the shamiana hang from the canopy.
+
 
 ## 0.10.0 · 2027-01-01
 

@@ -123,10 +123,10 @@ export class Traffic {
   spawn(type, id, s, me) {
     const T = TYPES[type], path = PATHS[id], tail = T.b + (T.load ? BED + 0.3 : 0); s ??= tail + 1; at(path, s, 0, Q);
     if (!this.hidden(Q.x, Q.z, me) || this.list.some(v => Math.hypot(v.pos.x - Q.x, v.pos.z - Q.z) < 30) || path.zones.some(z => s + T.f + 12 > z.in && s - tail < z.out && (!z.zone.one || z.in > 0 || this.zones[z.id].wait > 15 || (this.zones[z.id].n && this.zones[z.id].key !== z.key)))) return null;
-    const v = { type: T.model, kind: type, load: T.load ?? null, T, path, s, off: 0, offT: 0, v: 0, a: 0, ta: 0, slip: 0, lean: 0, tail, pos: { x: Q.x, y: 0, z: Q.z }, tx: 0, tz: 0, driver: null, held: false, wait: 0, still: 0, skip: 0, past: 0, dwell: 0, honk: false, beep: 0, by: null, stop: 0, has: path.zones.map(() => false) };
+    const v = { type: T.model, kind: type, load: T.load ?? null, T, path, s, off: 0, offT: 0, v: 0, a: 0, ta: 0, slip: 0, lean: 0, tail, pos: { x: Q.x, y: 0, z: Q.z }, tx: 0, tz: 0, driver: null, held: false, wait: 0, still: 0, skip: 0, past: 0, dwell: 0, honk: false, beep: 0, by: null, pass: null, jam: false, rev: 0, tries: 0, force: false, yield: false, stop: 0, has: path.zones.map(() => false) };
     while (path.stops[v.stop] < s + T.f + 5) v.stop++;
     path.zones.forEach((z, i) => { if (z.in <= s + T.f && z.out > s) { v.has[i] = true; const q = this.zones[z.id]; q.key = z.key; q.n++; } });
-    const body = (o, t) => ({ o, t, x: Q.x, z: Q.z, r: T.hw, h: t ? 1.9 : 1.6, ref: v }), row = (from, to, t) => { const n = Math.max(1, Math.ceil((from - to) / (T.hw * 1.2))); return Array.from({ length: n + 1 }, (_, i) => body(from + (to - from) * i / n, t)); };
+    const body = (o, t) => ({ o, t, x: Q.x, z: Q.z, px: Q.x, pz: Q.z, r: T.hw, h: t ? 1.9 : 1.6, ref: v }), row = (from, to, t) => { const n = Math.max(1, Math.ceil((from - to) / (T.hw * 1.2))); return Array.from({ length: n + 1 }, (_, i) => body(from + (to - from) * i / n, t)); };
     v.bodies = [...row(T.f - T.hw, Math.min(T.f - T.hw - 0.01, T.hw - T.b), false), ...(T.load ? row(-T.hw, T.hw - BED, true) : [])];
     this.place(v, 0); v.ta = v.a; this.place(v, 0); for (const b of v.bodies) movers.add(b); this.list.push(v); return v;
   }
@@ -139,24 +139,46 @@ export class Traffic {
     for (const m of movers) { if (m.ref === v) continue; const dx = m.x - fx, dz = m.z - fz, L = look + m.r + 3; if (dx * dx + dz * dz < L * L && dx * sx + dz * cz > -0.1) near.push(m); }
     if (near.length) for (let d = 0; d <= look; d += 0.7) {
       const o = v.off + Math.max(-0.65 * d, Math.min(0.65 * d, off - v.off)); at(path, s0 + d, o, Q);
-      for (const m of near) { const dx = m.x - Q.x, dz = m.z - Q.z, r = T.hw + m.r + (m.ref?.path ? 0.08 : pad); if (dx * dx + dz * dz < r * r) { v.by = m.ref ?? m; return d; } }
+      for (const m of near) { const dx = m.x - Q.x, dz = m.z - Q.z, r = T.hw + m.r + (m.ref?.path ? (m.t ? 0.5 : 0.08) : pad); if (dx * dx + dz * dz < r * r) { v.by = m.ref ?? m; return d; } }
     }
     return look;
   }
-  /** Cerca di lato un varco libero; sull'asfalto può mettere una ruota sulla banchina. */
-  dodge(v) {
-    const i = Math.min(v.path.n - 1, Math.floor(v.s + v.T.f)), room = v.path.w[i] / 2 - v.T.hw + (v.path.k[i] === 1 ? 0.6 : 0), lo = v.path.lo[i];
-    for (let k = 1; k < 20; k++) { const o = (k & 1 ? 1 : -1) * Math.ceil(k / 2) * 0.35; if (Math.abs(lo + o) <= room && this.free(v, o, 13, 0.5) >= 13) { v.offT = o; v.wait = 0; return; } }
+  /** Cerca di lato un varco libero, a destra o a sinistra come in Punjab; sull'asfalto e sul kaccha si va con le ruote sulla banchina,
+      moto e scooter s'infilano negli spazi stretti. Chi sorpassa in corsa vuole strada libera più lunga e nessuno che arriva di fronte. */
+  dodge(v, by, near = false) {
+    const { T, path } = v, i = Math.min(path.n - 1, Math.floor(v.s + T.f)), lo = path.lo[i], bike = T.hw < 0.5 && !near;   // near: dentro o vicino a un incrocio, solo il passo di lato prudente di prima
+    const room = near && path.w[i] <= 8 ? path.w[i] / 2 - T.hw + (path.k[i] === 1 ? 0.6 : 0) : this.room(v, i), long = 13 + (v.v > 1 && !near ? v.v * 3 + 8 : 0), pad = bike ? 0.3 : 0.5, step = bike ? 0.2 : 0.35;
+    for (let j = 1; Math.ceil(j / 2) * step < 2.9; j++) {   // mai più di una corsia di lato
+      const o = (j & 1 ? -1 : 1) * (near ? -1 : 1) * Math.ceil(j / 2) * step; if (Math.abs(lo + o) <= room && (near || !this.crowded(v, o, true)) && this.free(v, o, long, pad) >= long) { v.offT = o; v.wait = 0; v.past = 0; v.pass = by; return true; } }
+    return false;
+  }
+  /** Quanto ci si può spostare dall'asse del percorso al punto j: banchina sui rettilinei d'asfalto e di kaccha, niente nelle curve e nei gali; nel piazzale della mandi (largo 14 m solo per girare) si resta sulla traccia. */
+  room(v, j) { const { path, T } = v, k = path.k[j]; return path.w[j] > 8 ? 0 : path.w[j] / 2 - T.hw + (path.cap[j] < 9 ? -0.6 : k === 1 ? Math.min(0.9, T.hw + 0.25) : k === KIND.dirt ? 0.5 : 0); }
+  /** Nella fascia dove si vuole andare (spostamento `o` a sinistra) arriva qualcuno di fronte, o (back) sta salendo qualcuno più veloce da dietro? Solo i mezzi in lista. */
+  crowded(v, o, back) {
+    const sx = Math.sin(v.a), cz = Math.cos(v.a), want = o - v.off;
+    for (const m of this.list) {
+      if (m === v) continue; const dx = m.pos.x - v.pos.x, dz = m.pos.z - v.pos.z, ahead = dx * sx + dz * cz;
+      if (Math.abs(ahead) > 60 || Math.abs(dx * cz - dz * sx - want) > v.T.hw + m.T.hw + 0.5) continue;
+      if (Math.cos(m.a - v.a) < -0.3 ? ahead > 0 && ahead < 12 + (v.v + m.v) * (v.v > 1 ? 4 : 2.5) : back && ahead < 0 && ahead > -(v.tail + m.T.f + 4) && m.v > v.v + 0.3) return true;
+    }
+    return false;
+  }
+  /** Spazio libero dietro per fare un pezzo di retromarcia. */
+  clearBehind(v) {
+    const sx = Math.sin(v.a), cz = Math.cos(v.a);
+    for (const m of movers) { if (m.ref === v) continue; const dx = m.x - v.pos.x, dz = m.z - v.pos.z, back = -(dx * sx + dz * cz); if (back > 0 && back < v.T.b + 3 && Math.abs(dx * cz - dz * sx) < v.T.hw + m.r + 0.3) return false; }
+    return true;
   }
   /** C'è qualcuno di fianco, dal lato verso cui ci si sposta? */
   beside(v, side) {
     const lx = Math.cos(v.a) * side, lz = -Math.sin(v.a) * side;
-    for (const m of movers) { if (m.ref === v || Math.abs(m.x - v.pos.x) + Math.abs(m.z - v.pos.z) > 16) continue; for (const b of v.bodies) { const dx = m.x - b.x, dz = m.z - b.z, r = b.r + m.r + 0.4; if (dx * dx + dz * dz < r * r && dx * lx + dz * lz > 0) return true; } }
+    for (const m of movers) { if (m.ref === v || Math.abs(m.x - v.pos.x) + Math.abs(m.z - v.pos.z) > 16) continue; for (const b of v.bodies) { const dx = m.x - b.x, dz = m.z - b.z, r = b.r + m.r + 0.4 + 0.1 * v.tail; if (dx * dx + dz * dz < r * r && dx * lx + dz * lz > 0) return true; } }
     return false;
   }
   /** Un fianco o la tralli sta per toccare una persona, un animale o un altro mezzo del giocatore? */
-  touches(v, dx, dz) {
-    for (const m of movers) { if (m.ref === v || m.ref?.path || Math.abs(m.x - v.pos.x) + Math.abs(m.z - v.pos.z) > 16) continue; for (const b of v.bodies) { const x = m.x - b.x, z = m.z - b.z, r = b.r + m.r + 0.1; if (x * x + z * z < r * r && x * dx + z * dz > 0) return true; } }
+  touches(v) {   // ogni cerchio si muove per conto suo (px, pz prima del passo): in curva la tralli spazza di lato
+    for (const m of movers) { if (m.ref === v || m.ref?.path || Math.abs(m.x - v.pos.x) + Math.abs(m.z - v.pos.z) > 16) continue; for (const b of v.bodies) { const x = m.x - b.x, z = m.z - b.z, r = b.r + m.r + 0.1; if (x * x + z * z < r * r && x * (b.x - b.px) + z * (b.z - b.pz) > 0) return true; } }
     return false;
   }
   /** Posizione, direzione (corda tra i due assi) e tralli al seguito. */
@@ -174,20 +196,31 @@ export class Traffic {
       if (!q.n || (q.key === z.key && q.wait < 15)) { v.has[k] = true; q.key = z.key; q.n++; q.wait = 0; }
       else { if (q.key !== z.key) q.asked = 0.5; room = z.in - 0.5 - front; queue = true; break; }
     }
-    for (let k = 0; k < path.zones.length; k++) if (v.has[k] && v.s - v.tail > path.zones[k].out) { v.has[k] = false; this.zones[path.zones[k].id].n--; }
+    let toZone = 99; for (let k = 0; k < path.zones.length; k++) { const z = path.zones[k]; if (v.has[k] && v.s - v.tail > z.out) { v.has[k] = false; this.zones[z.id].n--; } if (z.out > front) toZone = Math.min(toZone, z.in - front); }   // quanto manca al prossimo incrocio
     if (T.stops && path.stops[v.stop] !== undefined) { const d = path.stops[v.stop] - front; if (d < room) room = Math.max(0, d); if (d < 0.6 && v.v < 0.3 && (v.dwell += dt) > 9) { v.dwell = 0; v.stop++; } }
     const end = path.n - 1 - front; if (end < 25) { at(path, path.n - 1, 0, Q); if (!this.hidden(Q.x, Q.z, me)) room = Math.min(room, end); else if (end < 1) return this.drop(v); }
     // Chi è davanti: mezzi, persone, animali, trattore del giocatore.
-    if (v.offT) { v.past = this.free(v, 0, 13, 0.5) < 13 ? 0 : v.past + v.v * dt; if (v.past > v.tail + T.f + (T.load ? 6 : 0)) v.offT = 0; }
-    const look = reach + 5 + v.v, d = this.free(v, v.offT, look), mate = !!v.by?.path; if (d < look) room = Math.min(room, d - (mate ? GAP : GAP + 1));
+    // Rientro: quando la corsia davanti è libera e si è guadagnata la propria lunghezza su chi si sorpassa. Chi arriva di fronte fa rientrare subito.
+    if (v.offT) { v.past = this.free(v, 0, 13, 0.5) < 13 ? 0 : v.past + Math.max(0.3, v.v - (v.pass?.v ?? 0)) * dt; if (v.past > v.tail + T.f + 2 + (T.load ? 6 : 0) || (v.pass?.v > 0.3 && ((this.crowded(v, v.offT) && this.crowded(v, v.off)) || (toZone < 25 && !v.force)))) { v.offT = 0; v.force = false; } }
+    if (v.rev > 0) { v.rev -= dt; v.v = 0; if (this.clearBehind(v)) { v.s -= 1.2 * dt; this.place(v, -1.2 * dt); } return; }   // un pezzo di retromarcia per avere lo spazio di girare attorno
+    const look = reach + 5 + v.v, d = this.free(v, v.offT, look), by = v.by, mate = !!by?.path; if (d < look) room = Math.min(room, d - (mate ? GAP : GAP + 1));
     if (T.hw > 0.9) for (const o of this.list) if (o !== v && o.T.hw > 0.9 && Math.abs(o.pos.x - v.pos.x) < 18 && Math.abs(o.pos.z - v.pos.z) < 18 && Math.cos(o.a - v.a) < -0.7) want = Math.min(want, 4);   // due larghi che s'incontrano
     if (v.held) room = 0;
+    if (v.yield) want = Math.min(want, v.pass?.v * 0.6 || 0);   // rientro bloccato da chi si voleva sorpassare: si rallenta e ci si rimette dietro
     want = room < 0.15 ? 0 : Math.min(want, Math.sqrt(2 * BRAKE * room)); v.v += Math.max(-(d < 3 ? 9 : 3.5) * dt, Math.min(1.3 * dt, want - v.v)); if (d < 0.8) v.v = 0; if (v.v < 0.02 && !want) v.v = 0;
-    // Fermo dietro a qualcuno che non si sposta: suona, aspetta, poi prova a girargli attorno.
-    v.honk = false; v.beep -= dt; if (v.by && v.v < 0.3 && !queue && !v.held && (!mate || Math.cos(v.by.a - v.a) < 0.3 || v.by.held)) { v.wait += dt; if (!mate && v.wait > 1.2 && v.beep < 0) { v.honk = true; v.beep = 7; } if (v.wait > (mate ? 7 : 3.5)) { v.wait -= 1; this.dodge(v); } } else v.wait = 0;
-    const side = v.offT - v.off, step = side && !this.beside(v, side) ? Math.max(-0.65 * v.v * dt, Math.min(0.65 * v.v * dt, side)) : 0; v.off += step; v.slip += ((v.v > 0.1 ? Math.atan(step / (v.v * dt)) * 0.6 : v.slip) - v.slip) * Math.min(1, dt * 3);
-    const { x, z } = v.pos, { s, ta } = v; v.s += v.v * dt; this.place(v, v.v * dt);
-    if (v.v > 0 && this.touches(v, v.pos.x - x, v.pos.z - z)) { v.s = s; v.off -= step; v.ta = ta; v.v = 0; this.place(v, 0); } v.lean += (leanFor(v.v, v.turn / Math.max(dt, 1e-3)) - v.lean) * Math.min(1, dt * 5);
+    // Punjab: chi sta fermo o va piano davanti si suona e si sorpassa, da un lato o dall'altro. Si aspetta solo la fila a un incrocio (jam).
+    v.jam = queue || (mate && by.jam && v.v < 0.3 && Math.cos(by.a - v.a) > 0.3); v.honk = false; v.beep -= dt;
+    const stuck = by && v.v < 0.3 && !v.jam && !v.held, slow = mate && !T.load && !by.jam && d < look && by.v > 0.3 && by.v < 0.6 * Math.min(T.v * path.k[i], path.cap[i]) && T.v > by.T.v * 1.25 && Math.cos(by.a - v.a) > 0.3 && toZone > 150;   // in corsa solo sui rettilinei lunghi, mai verso un incrocio
+    if (stuck || (slow && !v.offT)) {
+      v.wait += dt; if (v.wait > 0.6 && v.beep < 0) { v.honk = true; v.beep = 5; }
+      // Vicino a un incrocio si gira attorno solo a chi non è in fila con noi (chi incrocia, chi è fuori dal traffico o trattenuto): fermi dalla parte sbagliata alla riga ci si incastrerebbe.
+      const ok = toZone > 45 || (v.wait > 8 && (!mate || by.held || Math.cos(by.a - v.a) < 0.3));
+      if (v.wait > (T.hw < 0.5 ? 0.6 : stuck ? 1.8 : 2.5) && ok) { if (this.dodge(v, by, toZone <= 45)) { v.tries = 0; v.force = toZone <= 45; } else { v.wait -= 0.6; if (stuck && !T.load && ++v.tries > 7 && d < 4) { v.tries = 0; v.rev = 1.5; } } }
+    } else v.wait = 0;
+    if (v.offT && !v.force) { const j = Math.min(path.n - 1, Math.floor(v.s + T.f)), lim = toZone < 2 ? 0 : this.room(v, j) - path.lo[j] * Math.sign(v.offT); if (Math.abs(v.offT) > lim) v.offT = Math.sign(v.offT) * Math.max(0, lim); }   // la strada si stringe, gira o entra in un incrocio: si rientra quanto serve
+    const side = v.offT - v.off, wide = side && this.beside(v, side); v.yield = wide && !v.offT && v.pass?.v > 0.3; const step = side && !wide ? Math.max(-0.65 * v.v * dt, Math.min(0.65 * v.v * dt, side)) : 0; v.off += step; v.slip += ((v.v > 0.1 ? Math.atan(step / (v.v * dt)) * Math.min(0.6, 2.4 / (T.f + T.b)) : v.slip) - v.slip) * Math.min(1, dt * 3);
+    const { s, ta } = v; for (const b of v.bodies) { b.px = b.x; b.pz = b.z; } v.s += v.v * dt; this.place(v, v.v * dt);
+    if (v.v > 0 && this.touches(v)) { v.s = s; v.off -= step; v.ta = ta; v.v = 0; this.place(v, 0); } v.lean += (leanFor(v.v, v.turn / Math.max(dt, 1e-3)) - v.lean) * Math.min(1, dt * 5);
     v.still = v.v < 0.05 ? v.still + dt : 0; if (v.still > 60 && !v.held && !queue && this.hidden(v.pos.x, v.pos.z, me)) this.drop(v);
   }
   /** me: { x, z, dx, dz } posizione del giocatore e sguardo. */
