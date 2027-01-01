@@ -6,7 +6,6 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Borrow vehicles for days: choose how long when you ask, longer loans need more trust, keeping it well and returning on time earns more respect
 - [ ] Faster first load: measure the load phases, shader disk cache in the desktop app, procedural data (village, nav, fields, ground masks) built at build time
 
 ## To do
@@ -131,6 +130,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Borrow vehicles for days: today, until tomorrow, 3 days or a week; longer loans need more trust and earn more (+2 to +6); parked loans survive closing the game
 - [x] Release fixes from the critic review, re-checked by the critic: kahi through the dastar, player beard, dark night and sunset, gurdwara fps, borrowing feedback, mirror, weather glitches, first minute
 - [x] Critic polish: dumalla, matka-carrying woman, plaster, steel almirah, camera collision with vehicles and canopy fade, bike vs poles, bus passengers
 - [x] Gurdwara fps and memory: pond reflection only up close, shadow-only village meshes, ground masks created once (texture memory 1059 to 387 MB), wet cloth and trolley loads compiled before Play
