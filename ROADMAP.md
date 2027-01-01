@@ -7,7 +7,6 @@ Updated with every push. `main` only holds playable versions.
 ## In progress
 
 - [ ] Gurdwara Sahib and Nihangs: sarovar, bigger langar, joda ghar, horses, chhauni, Hola Mohalla, sewa missions; gatka lessons that change with your level
-- [ ] Controls: cancel an activity, look behind, music buttons, climb and vault, drifting, markers for your vehicles, a torch at night, pressing buttons with the arm
 - [ ] New game screenshots in the README
 
 ## To do
@@ -75,14 +74,7 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Got stuck between vehicles, walls and people: push people aside gently; they step away and complain
 
 ### Controls
-- [ ] A button to stop an activity and leave it, like cancelling
-- [ ] Look behind you
-- [ ] Buttons to start and stop the music
-- [ ] Climb steps, jump over walls, climb on top of things
-- [ ] Drifting with vehicles
-- [ ] Map markers to find your own vehicles again
-- [ ] A torch to carry and switch on at night
-- [ ] Pressing a button in the world plays the action: the arm reaches out and presses
+- [ ] Walkable outside stairs up to roofs and chaubaras (climbing onto things under 1.7 m and vaulting walls already work)
 
 ### Pagg and dastar
 - [ ] All colours for the dastar, with a colour picker
@@ -127,6 +119,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Controls: Backspace cancels, B looks behind, K/L music, Space climbs and vaults (and drifts in vehicles), marker for your last vehicle, Y torch at night, the arm presses the motor switch
 - [x] New vehicles: village car, 4x4 jeep, pickup and combine harvester (Jeeta's, at the dera; cuts a bought plot in 1 h); all in traffic with drivers you can wave down, parked with owners, each with its own engine
 - [x] Seasonal kheti: 11 crops each farmed its own way (paddy flooding, cotton pickings, berseem cuttings), Dana and sabzi mandis with seasonal rates, egrets on the freshly worked khet
 - [x] Faster first load, 36 to 18 s: ground masks painted at build time, shader compile overlaps texture transcoding, load phases measured (shader disk cache was already on, only about 2 s)
