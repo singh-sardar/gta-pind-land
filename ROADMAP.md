@@ -6,10 +6,12 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
+- [ ] Main story: from kisaan to sarpanch through the panchayat election, and life as sarpanch afterwards
+- [ ] More vehicle models from open source (CC0) libraries, including fast ones
+- [ ] Horses: ride and lead them, better horse model
 
 ## To do
 
-- [ ] Ride and lead the horses at the chhauni
 - [ ] Load faster still: pre-transcode textures at build time (about 14 s of CPU), fewer distinct materials to cut the 10–12 s shader build
 - [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
 - [ ] Bodies have weight and volume, not a skeleton under empty skin
