@@ -6,6 +6,7 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
+- [ ] Controls: cancel an activity, look behind, music buttons, climb and vault, drifting, markers for your vehicles, a torch at night, pressing buttons with the arm
 - [ ] New vehicles: village car, Thar style off-roader, auto-rikshaw and more, all drivable and borrowable
 - [ ] New game screenshots in the README
 
