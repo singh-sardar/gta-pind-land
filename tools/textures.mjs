@@ -16,7 +16,9 @@ const ARGS = {
 const mtime = f => { try { return statSync(f).mtimeMs; } catch { return 0; } };
 
 let n = 0;
+const BAKED = ['medieval_red_brick', 'painted_metal_shutter', 'patterned_clay_plaster', 'rectangular_facade_tiles', 'reed_roof_04', 'terrazzo_tiles', 'weathered_planks'];   // only baked into buildings.glb by Blender, never loaded by the game
 for (const id of readdirSync(src)) {
+  if (BAKED.includes(id)) continue;
   for (const kind in ARGS) {
     const i = `${src}${id}/${kind}.jpg`, o = `${dst}${id}/${kind}.ktx2`;
     if (!mtime(i) || mtime(o) > mtime(i)) continue;

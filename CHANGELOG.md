@@ -39,6 +39,7 @@ What changed in each release of Gta Pind Land. Newest first.
 - More sewa at the gurdwara, never paid, only trust and a kind word: hand the sangat's shoes back at the joda ghar, roll and cook rotis at the tawa and stir the dal in the deg of the bigger langar kitchen, besides serving the pangat and washing the dishes.
 
 ### Better
+- The game download is about 8 MB smaller: seven photo textures only used to bake buildings are no longer shipped.
 - The Nihang chhauni is lighter to draw: the Singhs switch to their light version sooner and only cast shadows up close, small parts such as eyes and buckles no longer cast shadows, the gatka sticks are a single piece, and loose crates, matkas and plot boards are no longer drawn far away. At the stable this is about a fifth fewer draw calls (883 down to 716), close to the gurdwara looking at the same village.
 
 ### Fixed
