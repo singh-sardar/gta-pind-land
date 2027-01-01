@@ -178,6 +178,20 @@ def t_genda(B, rng, i, w, h):
                     for m in (-1, 1): leaf(B, rng, b[q], (s * .7 + m * .3, m * .8 + .4, .1), .022, .0065, "lance", g * 1.4, 0, None, 5, 3, .2, .2, .4)
     for q in range(6): flower(B, rng, (rng.uniform(-.115, .115), rng.uniform(.27, .405), .1), rng.uniform(.026, .034), lin([(255, 122, 4), (255, 196, 12), (255, 122, 4), (255, 150, 6)][i]) * 1.05, 34, .85)
 
+def t_narma(B, rng, i, w, h):
+    """Cotton (narma): a bushy plant, broad leaves, white bolls burst open in the upper half."""
+    g = lin((96, 130, 56)); lf = lin((70, 118, 44)); wt = lin((246, 244, 236)); br = lin((122, 88, 52))
+    for x0 in (-.06, .06):
+        ax = curve((x0 + rng.normal(0, .015), -.01, z_(rng)), (-x0 * .6 + rng.normal(0, .05), 1, 0), rng.uniform(.95, 1.1), 10, rng, .03); stem(B, ax, .005, .002, br * 1.2)
+        for k in range(2, 11):
+            s = (-1) ** k; b = curve(ax[k], (s * rng.uniform(.6, 1), .6, rng.normal(0, .4)), (11.5 - k) * .028 + .04, 5, rng, .05, (0, -.05, 0)); stem(B, b, .0022, .0012, g)
+            for q in (2, 4, 5):
+                leaf(B, rng, b[q], unit(b[q] - b[q - 1] + [0, .3, rng.normal(0, .3)]), .06 * rng.uniform(.8, 1.2), .055, "ovate", lf * 1.35, .22, lin((140, 170, 96)), 11, 7, .3, .2, .5)
+            if k > 3 and rng.random() < .75:
+                c = b[-1] + [0, .012, .05]
+                for m in range(4): leaf(B, rng, c - [0, .006, 0], (math.cos(m * 1.57), math.sin(m * 1.57) * .7 - .3, .2), .016, .012, "oval", br, nv=5, nu=3, bend=.2, fold=.2, tilt=.2)
+                for m in range(5): a = m * 1.2566; ball(B, c + [math.cos(a) * .011, .008 + math.sin(a) * .009, .006], .0125, wt * rng.uniform(.9, 1.1))
+
 
 def t_tall(B, rng, i, w, h):
     for _ in range(26):
@@ -219,6 +233,7 @@ CROPS = {
     "gobhi": dict(fn=t_gobhi, wh=(.25, .5), px=(256, 512), n=3, dark=.75, cards=0, extra="gobhi"),
     "aloo": dict(fn=t_aloo, wh=(.32, .4), px=(256, 320), n=4, dark=.4, cards=35, seg=2, lean=.35, yaw=1.57, jx=.035, up=.8),
     "sunflower": dict(fn=t_sunflower, wh=(.425, 1.7), px=(256, 1024), n=4, dark=.42, cards=18, seg=3, lean=.05, plants=6, tiles=3, up=.6, extra="heads"),
+    "narma": dict(fn=t_narma, wh=(.3, 1.2), px=(256, 1024), n=4, dark=.38, cards=36, seg=3, lean=.2, yaw=1.57, jx=.06, up=.7),
     "genda": dict(fn=t_genda, wh=(.3, .45), px=(256, 384), n=4, dark=.4, cards=35, seg=2, lean=.3, yaw=1.57, jx=.05, up=.8),
     "grass_tall": dict(fn=t_tall, wh=(.35, .6), px=(224, 384), n=4, dark=.4, cards=34, seg=1, lean=.35, yaw=1.57, jx=None, up=.8),
     "reeds": dict(fn=t_reeds, wh=(.45, 1.8), px=(256, 1024), n=4, dark=.4, cards=20, seg=3, lean=.2, yaw=1.57, jx=None, up=.65),

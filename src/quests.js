@@ -20,12 +20,12 @@ const TROLLEY = { title: ['Trolley jodo', 'ਟਰਾਲੀ ਜੋੜੋ'], text:
 const MANDI = { title: ['Mandi chaliye', 'ਮੰਡੀ ਚੱਲੀਏ'], text: ['Take the grain to the mandi, south along the main road.', 'ਕਣਕ ਮੰਡੀ ਲੈ ਜਾ, ਵੱਡੀ ਸੜਕ ’ਤੇ ਦੱਖਣ ਵੱਲ।'], at: () => ({ x: 14, z: 176 }), enter: g => g.loadTrolley(true), tick: g => g.tractor.attached?.name === 'trolley' && Math.hypot(g.tractor.pos.x - 14, g.tractor.pos.z - 176) < 13 };
 /** Vendita all'arhtiya; bonus moltiplica il raccolto (la khaad). */
 const sell = async (g, bonus = 1) => {
-  const q = Math.round(g.farm.harvest(g.health) * bonus * 10) / 10, rent = g.estate.income(g.health);
+  const q = Math.round(g.farm.harvest(g.health) * bonus * 10) / 10;
   const a = await ui.say([line('arhtiya', 'Sat Sri Akal ji! Nami vekhiye… gyaaran percent. Vadhiya!', 'Sat Sri Akal ji! Let’s check moisture… eleven percent. Excellent!', 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ਜੀ! ਨਮੀ ਵੇਖੀਏ… ਗਿਆਰਾਂ ਪਰਸੈਂਟ। ਵਧੀਆ!'),
       ...(g.health < 0.93 ? [line('arhtiya', 'Haneri ne kanak lamma paa ditti si, jhaad ghatt aaya.', 'The storm flattened the wheat, so the yield is down.', 'ਹਨੇਰੀ ਨੇ ਕਣਕ ਲੰਮੀ ਪਾ ਦਿੱਤੀ ਸੀ, ਝਾੜ ਘੱਟ ਆਇਆ।')] : g.health > 1.03 ? [line('arhtiya', 'Siaal de meenh ne kanak bana ditti!', 'That winter rain did wonders for the wheat!', 'ਸਿਆਲ ਦੇ ਮੀਂਹ ਨੇ ਕਣਕ ਬਣਾ ਦਿੱਤੀ!')] : []),
     line('arhtiya', `${q} quintal, MSP ${MSP} rupaye. Paise sidhe khaate ch. Ki kehnde ho?`, `${q} quintals, MSP ₹${MSP}. Money goes straight to your account. What do you say?`, `${q} ਕੁਇੰਟਲ, MSP ${MSP} ਰੁਪਏ। ਪੈਸੇ ਸਿੱਧੇ ਖਾਤੇ ’ਚ। ਕੀ ਕਹਿੰਦੇ ਹੋ?`, [[['Fair enough, weigh it.', 'ਠੀਕ ਏ ਜੀ, ਤੋਲ ਲਓ।'], 0], [['Lala ji, is tea included in the MSP?', 'ਲਾਲਾ ਜੀ, ਚਾਹ ਵੀ MSP ’ਚ ਸ਼ਾਮਲ ਏ?'], 1]])]);
   if (a) await ui.say([line('arhtiya', 'Haha! Cha mufat, biscuit te GST laggu.', 'Haha! Tea is free, biscuits are plus GST.', 'ਹਾਹਾ! ਚਾਹ ਮੁਫ਼ਤ, ਬਿਸਕੁਟ ’ਤੇ GST ਲੱਗੂ।')]);
-  g.loadTrolley(false); g.save.money += q * MSP + rent; g.refreshStats(); audio.ui("good"); ui.toast(`+₹${Math.round(q * MSP).toLocaleString('en-IN')}` + (rent ? t([`  and ₹${rent.toLocaleString('en-IN')} from your other fields`, `  ਤੇ ਬਾਕੀ ਖੇਤਾਂ ਤੋਂ ₹${rent.toLocaleString('en-IN')}`]) : ''), 6000);
+  g.loadTrolley(false); g.save.money += q * MSP; g.refreshStats(); audio.ui("good"); ui.toast(`+₹${Math.round(q * MSP).toLocaleString('en-IN')}`, 6000);
 };
 
 /*  Ogni passo: ch, title, text, at (dove), on (evento che lo completa) oppure tick (vero = finito), progress, enter, done. */

@@ -4,6 +4,7 @@ import { has } from './assets.js';
 import { floorAt } from './village.js';
 import { collide, movers } from './physics.js';
 import { sky } from './weather.js';
+import { audio } from './audio.js';
 
 /* Animali vivi: ognuno gira attorno al suo posto, pascola, riposa e reagisce al giocatore. Velocità in m/s a cui le zampe non scivolano. */
 const KIND = {
@@ -59,8 +60,62 @@ class Flock {
     for (const b of this.birds) { b.root.visible = !far; if (far) continue; b.pos.set(x + Math.cos(a) * b.o[0] + Math.sin(a) * b.o[2], y + b.o[1] + Math.sin(this.t * 60 + b.o[0] * 3) * 0.25, z - Math.sin(a) * b.o[0] + Math.cos(a) * b.o[2]); b.root.rotation.y = a; b.update(dt); }
   }
 }
+/** Bagla (cattle egrets) that drop onto a freshly worked khet for the worms: they peck and hop, hop away when someone comes near,
+    and leave after a while, when scared too often or when the crop grows. One flock at a time, made before the shaders warm up. */
+class FieldBirds {
+  constructor(clips, scene) {
+    this.birds = has('egret') ? Array.from({ length: 7 }, (_, i) => { const a = new Animal('egret', 9999, 9999 + i, 0, clips, scene); a.obj.visible = false; a.obj.rotation.order = 'YXZ'; a.obj.scale.setScalar(0.85 + Math.random() * 0.3); a.k = { ...a.k, roam: 2.5 }; return a; }) : [];
+    this.on = null; this.rest = 0; this.T = 0;
+  }
+  get visible() { return !!this.on; }
+  /** A flock lands on rect { x0, x1, z0, z1 } and stays while stay() is true (and for a few minutes at most). */
+  land(rect, stay = () => true) {
+    if (this.on) { if (this.on.rect === rect && !this.on.going) this.on.t = Math.max(this.on.t, 60); return; }   // already here, or busy on another field
+    if (!this.birds.length || this.rest > 0) return;
+    this.on = { rect, stay, t: 150 + Math.random() * 90, scared: 0 };
+    for (const a of this.birds) {
+      const to = this.spot(rect), k = Math.random() * 6.28;
+      a.home = { x: to.x, z: to.z }; a.to = null; a.air = null; a.obj.visible = true;
+      this.trip(a, { x: to.x + Math.sin(k) * 60, y: 16 + Math.random() * 6, z: to.z + Math.cos(k) * 60 }, to, 5 + Math.random() * 3, 0);
+    }
+  }
+  spot(r, away) {
+    for (let i = 0; ; i++) { const x = r.x0 + 1.5 + Math.random() * (r.x1 - r.x0 - 3), z = r.z0 + 1.5 + Math.random() * (r.z1 - r.z0 - 3); if (!away || i > 8 || Math.hypot(x - away.x, z - away.z) > 9) return { x, y: floorAt(x, z), z }; }
+  }
+  trip(a, from, to, dur, arc) { a.trip = { from, to, t: 0, dur, arc }; a.obj.position.set(from.x, from.y, from.z); }
+  leave() {
+    if (!this.on || this.on.going) return; this.on.going = true; this.rest = 45;
+    for (const a of this.birds) { const p = a.pos, k = Math.random() * 6.28; this.trip(a, { x: p.x, y: p.y, z: p.z }, { x: p.x + Math.sin(k) * 80, y: 22, z: p.z + Math.cos(k) * 80, gone: true }, 6 + Math.random() * 2, 3); }
+    audio.voice(audio.song('egret'), this.birds[0].pos);
+  }
+  update(dt, me, camera) {
+    this.rest -= dt; const o = this.on; if (!o) return;
+    if (!o.going && ((o.t -= dt) < 0 || o.scared > 14 || !o.stay())) this.leave();
+    let flying = 0; this.T += dt;
+    for (const a of this.birds) {
+      const p = a.pos, d = me ? Math.hypot(me.x - p.x, me.z - p.z) : 1e9;
+      if (a.trip) {
+        const r = a.trip; r.t = Math.min(1, r.t + dt / r.dur); const e = r.t * r.t * (3 - 2 * r.t);
+        p.set(r.from.x + (r.to.x - r.from.x) * e, r.from.y + (r.to.y - r.from.y) * e + Math.sin(r.t * Math.PI) * r.arc, r.from.z + (r.to.z - r.from.z) * e);
+        a.actor.face(r.to.x, r.to.z, Math.min(1, dt * 5)); a.actor.play('fly', 0.3); a.obj.rotation.x = 0; flying++;
+        if (r.t >= 1) { a.trip = null; if (r.to.gone) a.obj.visible = false; else { a.home = { x: p.x, z: p.z }; a.wait = 1 + Math.random() * 3; } }
+      } else if (a.obj.visible) {
+        if (d < 6 && !o.going) {                           // someone close: a few wingbeats to another corner of the khet
+          o.scared++; this.trip(a, { x: p.x, y: p.y, z: p.z }, this.spot(o.rect, me), 2.2 + Math.random(), 3 + Math.random() * 2);
+          if (Math.random() < 0.3) audio.voice(audio.song('egret'), p);
+        } else {
+          a.live(dt, me ?? p, 0); a.air = null;            // walk and stand like the pond egrets, never their own flight
+          a.obj.rotation.x = a.actor.now === 'idle' ? Math.max(0, Math.sin(this.T * 2.3 + a.home.x)) ** 6 * 0.9 : 0;   // a peck now and then
+        }
+      }
+      if (a.obj.visible) { a.body.x = p.x; a.body.z = p.z; a.actor.updateAt(dt, p.distanceTo(camera.position)); }
+    }
+    if (o.going && !flying) { this.on = null; for (const a of this.birds) { a.obj.visible = false; a.pos.set(9999, 0, 9999); a.body.x = a.body.z = 9999; } }
+  }
+}
+
 export class Herd {
-  constructor(clips, scene) { this.clips = clips; this.scene = scene; this.list = []; this.flock = new Flock(clips, scene); }
+  constructor(clips, scene) { this.clips = clips; this.scene = scene; this.list = []; this.flock = new Flock(clips, scene); this.field = new FieldBirds(clips, scene); }
   add(n, x, z, a, tied) { if (!has(n)) return null; const o = new Animal(n, x, z, a, this.clips, this.scene, tied); o.grazed = this.grazed; this.list.push(o); return o; }
   /** Hooves on soft ground: a puff of dust when dry, a print in the mud when wet (fx, soft, ruts: main.js). */
   hoof(a, dt) {
@@ -69,7 +124,7 @@ export class Herd {
     if (sky.uWet.value > 0.4) this.ruts?.mark(p.x, p.z, 0.1, 0.35); else this.fx.emit('foot', p.x, p.y + 0.05, p.z, 0, 0.15, 0, { spread: a.k.r * 0.6, floor: p.y });
   }
   update(dt, me, camera, w) {
-    this.flock.update(dt, camera, w.rain);
+    this.flock.update(dt, camera, w.rain); this.field.update(dt, me, camera);
     for (const a of this.list) { const d = a.pos.distanceTo(camera.position); a.obj.visible = d < 100; if (d > 90) { a.actor.updateAt(0, d); continue; }   /* lontano: solo via l'ombra, niente animazione */ if (a.mode === 'home' && me) a.live(dt, me, w.rain); a.body.x = a.pos.x; a.body.z = a.pos.z; a.body.y = a.pos.y; a.actor.updateAt(dt, d); if (d < 40) this.hoof(a, dt); }
   }
 }

@@ -30,9 +30,9 @@ export const ui = {
       await wait(120);
       const v = await new Promise(res => {
         const done = v => { removeEventListener('keydown', key); d.onclick = null; res(v); };
-        const key = e => { if (e.repeat) return; if (choices) { const c = choices[+e.key - 1]; if (c) done(c[1]); } else if (['KeyE', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); done(); } };
+        const key = e => { if (e.repeat) return; if (choices) { const c = choices[+e.key - 1]; if (c && !c[2]) done(c[1]); } else if (['KeyE', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); done(); } };
         addEventListener('keydown', key);
-        if (choices) choices.forEach(([t, val], i) => { const b = document.createElement('button'); b.textContent = `${i + 1}. ${tr(t)}`; b.onclick = e => { e.stopPropagation(); done(val); }; box.append(b); });
+        if (choices) choices.forEach(([t, val, off], i) => { const b = document.createElement('button'); b.textContent = `${i + 1}. ${tr(t)}`; b.disabled = !!off; b.onclick = e => { e.stopPropagation(); done(val); }; box.append(b); });
         else d.onclick = () => done();
       });
       if (choices) answer = v;
