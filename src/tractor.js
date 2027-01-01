@@ -5,6 +5,7 @@ import { PLACES } from './layout.js';
 import { soil, sink } from './farm.js';
 import { dirtAll } from './particles.js';
 import { uniform } from 'three/tsl';
+import { addLights, lightsOn } from './headlights.js';
 
 export const FIRM = soil(0, 0);
 /** Smooth noise in -1..1 for the wander of soft ground, no Math.random so it does not jitter. */
@@ -30,6 +31,7 @@ export class Tractor {
       o.traverse(c => { if (/^trolley_wheel/.test(c.name)) this.tools[n].wheels.push(c); });
       this.parkTool(this.tools[n], x, z);
     }
+    this.glow = addLights(this.obj, 'tractor'); this.tools.trolley.glow = addLights(this.tools.trolley.obj, 'trolley');   // fari, fanali e faro da lavoro col buio
     this.grain = this.tools.trolley.obj.getObjectByName('trolley_grain'); if (this.grain) this.grain.visible = false;
     this.uDirt = uniform(0); dirtAll(this.obj, this.uDirt, 1.25); for (const t of Object.values(this.tools)) dirtAll(t.obj, this.uDirt, 0.9);   // fango su gomme, parafanghi e attrezzi
     this.fx = null; this.soft = () => 0;   // particelle e terreno (main.js)
@@ -102,6 +104,7 @@ export class Tractor {
     this.followTool(dt);
     this.rpm += ((this.driven ? 0.25 + Math.min(1, Math.abs(this.speed) / max) * 0.5 + Math.abs(gas) * 0.25 + (working ? 0.15 : 0) : 0) - this.rpm) * Math.min(1, dt * 3);
     this.dust(dt, working, ground);
+    const lit = this.driven && lightsOn(), tg = this.tools.trolley.glow; if (this.glow) this.glow.visible = lit; if (tg) tg.visible = lit && this.attached === this.tools.trolley;
   }
   /** Fumo, polvere, zolle e fango: tutto dal sistema di particelle; il fango sulle gomme sale lavorando il bagnato e la pioggia lo lava. */
   dust(dt, working, ground) {

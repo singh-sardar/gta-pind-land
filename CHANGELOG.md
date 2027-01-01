@@ -4,6 +4,9 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+### New
+- Vehicle lights: at dusk every running vehicle switches on its headlights and red tail lamps by itself, and switches them off at dawn. Tractors and combines get work lamps, cycles and rickshaws a small front lamp and a red reflector, and trolleys reflectors. Whatever you drive throws a beam on the road or the field ahead. Parked vehicles with nobody in them stay dark.
+
 ## 0.9.0 · 2027-01-01
 
 ### New

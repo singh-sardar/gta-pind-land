@@ -186,7 +186,7 @@ export function createVillage(scene, colliders, camera) {
 
   // Tutte le lampadine (lamp_glow) si accendono con il buio.
   const lamps = new Set();
-  const findLamps = root => root.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) if (/lamp_glow|headlight/.test(m.name)) { m.emissive.set(m.name.startsWith('lamp') ? (m.color.r + m.color.g + m.color.b > 0.3 ? m.color : 0xffb45a) : 0xfff0cc); lamps.add(m); } }); findLamps(scene);
+  const findLamps = root => root.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) if (/lamp_glow/.test(m.name)) { m.emissive.set(m.color.r + m.color.g + m.color.b > 0.3 ? m.color : 0xffb45a); lamps.add(m); } }); findLamps(scene);
 
   const zones = bake(scene, still);
   const sun = scene.children.find(o => o.isLight && o.castShadow); for (let i = 0; i < (sun?.shadow.getViewportCount?.() ?? 0); i++) sun.shadow.getCamera(i).layers.enable(SHADE);   // le cascate di SunLight disegnano con le proprie camere

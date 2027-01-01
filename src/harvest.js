@@ -1,5 +1,6 @@
 import { movers } from './physics.js';
 import { seatRider } from './bike.js';
+import { lightsOn } from './headlights.js';
 
 /*  A combine cutting the wheat at Vaisakh: slow passes up and down the rows, reel turning, a driver in the cab. */
 export const FIELD = { x0: 14, x1: 76, z0: 290, z1: 340 };   // the wheat killa at the corner of the pakki sarak and the raah to Jeeta's dera (layout.js fields)
@@ -29,7 +30,7 @@ export class Harvester {
     const p0 = sweep(this.t), p = sweep(this.t += dt), roll = Math.hypot(p.x - p0.x, p.z - p0.z);
     g.root.position.set(p.x, 0, p.z); g.root.rotation.set(0, p.a, 0);
     for (const b of this.bodies) { b.x = p.x + Math.sin(p.a) * b.o; b.z = p.z + Math.cos(p.a) * b.o; }
-    if (!show) return;
+    if (!show) return; if (g.glow) g.glow.visible = lightsOn();
     for (const { w, r } of g.wheels) w.rotation.x += roll / r; if (g.reel) g.reel.rotation.x += dt * 2.2;
     if (g.lo) { const far = d > 60; g.lo.visible = far; g.hi.visible = !far; }
     if (g.driver && d < 120) { g.root.updateMatrixWorld(true); seatRider(g.driver, g.seat, g.root, 0.5); g.driver.updateAt(dt, d); }

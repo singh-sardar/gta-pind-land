@@ -8,6 +8,7 @@ import { parked } from './layout.js';
 import { t } from './i18n.js';
 import { hhmm } from './clock.js';
 import { Actor } from './actors.js';
+import { lightsOn } from './headlights.js';
 import { has } from './assets.js';
 
 /*  Ogni mezzo del gioco si può chiedere in prestito o prendere senza permesso. Conseguenze leggere: lamentele e fiducia del pind, mai violenza. */
@@ -117,7 +118,7 @@ export class Ride {
     }
     for (const { w, r } of this.view.wheels) w.rotation.x += this.speed * dt / r; for (const { w } of this.front) w.rotation.y = this.H.rear ? -this.steer : this.steer; if (this.view.reel) this.view.reel.rotation.x += Math.abs(this.speed) * dt * 0.9;
     this.rpm = THREE.MathUtils.damp(this.rpm, this.driven ? 0.25 + 0.6 * Math.min(1, v / H.top) + Math.abs(gas) * 0.15 : 0, 4, dt);
-    this.sync(this.speed * dt);
+    this.sync(this.speed * dt); const lit = this.driven && lightsOn(), w = this.view; if (w.glow) w.glow.visible = lit; if (w.trGlow) w.trGlow.visible = lit;   // motore acceso, col buio
     if (this.driven) this.audio?.engine(this, this.kind, this.pos.x, this.pos.z, this.speed, { load: Math.abs(gas) * 0.7, brake: this.braking, heading: this.heading, soft: this.soft(this.pos.x, this.pos.z), wet: sky.uWet.value, trolley: !!this.view.tr, pri: 2 });
   }
   remove() { for (const b of this.bodies) movers.delete(b); }
