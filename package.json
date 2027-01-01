@@ -8,14 +8,16 @@
   "main": "desktop/main.cjs",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node tools/masks.mjs",
     "build": "vite build",
     "test": "node --test",
-    "desktop": "vite build && electron .",
-    "app": "vite build && electron-builder --publish never",
+    "desktop": "npm run build && electron .",
+    "app": "npm run build && electron-builder --publish never",
     "ship": "tools/ship.sh ship",
     "release": "tools/ship.sh release",
     "models": "node tools/models.mjs",
-    "textures": "node tools/textures.mjs"
+    "textures": "node tools/textures.mjs",
+    "masks": "node tools/masks.mjs"
   },
   "devDependencies": {
     "@gltf-transform/cli": "^4.5.1",
