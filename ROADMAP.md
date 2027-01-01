@@ -6,13 +6,12 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
+## To do
+
 - [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
 - [ ] Bodies have weight and volume, not a skeleton under empty skin
 - [ ] Realistic clothes and cloth everywhere in the game
 - [ ] Weather: more realistic
-
-## To do
-
 - [ ] Back to 60 fps in the pind core, mandi and at dusk (10–15 fps lower since the night lights, windows and bus passengers); no shader compile when picking a dastar style; the E that closes a dialogue must not reopen the mirror
 
 ### Next, after the release
