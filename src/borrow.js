@@ -56,6 +56,7 @@ export const HANDLING = {
 const ALIAS = { ganna: 'tractor', grain: 'tractor' };
 export const handling = kind => HANDLING[ALIAS[kind] ?? kind] ?? HANDLING.tempu;
 export const NAMES = { motorcycle: ['motorcycle', 'ਮੋਟਰਸਾਈਕਲ'], scooter: ['scooter', 'ਸਕੂਟਰ'], cycle: ['cycle', 'ਸਾਈਕਲ'], rikshaw: ['rickshaw', 'ਰਿਕਸ਼ਾ'], auto: ['auto', 'ਆਟੋ'], tempu: ['tempo', 'ਟੈਂਪੂ'], tractor: ['tractor', 'ਟਰੈਕਟਰ'], ganna: ['tractor', 'ਟਰੈਕਟਰ'], grain: ['tractor', 'ਟਰੈਕਟਰ'], truck: ['truck', 'ਟਰੱਕ'], bus: ['bus', 'ਬੱਸ'], car: ['car', 'ਕਾਰ'], jeep: ['jeep', 'ਜੀਪ'], pickup: ['pickup', 'ਪਿਕਅੱਪ'], combine: ['combine', 'ਕੰਬਾਈਨ'] };
+NAMES.horse = ['horse', 'ਘੋੜਾ'];   // chhauni horses (horse.js): borrowed from Baba Bir Singh like any vehicle
 /* Padroni dei mezzi parcheggiati (stanno in casa lì vicino) e come si chiamano gli autisti del traffico. */
 const CALL = { kisaan: ['Chacha ji', 'ਚਾਚਾ ਜੀ', 'Chacha ji'], bapu: ['Bapu ji', 'ਬਾਪੂ ਜੀ', 'Bapu ji'], yaar: ['Veere', 'ਵੀਰੇ', 'Veere'], munda: ['Veere', 'ਵੀਰੇ', 'Veere'], taya: ['Taya ji', 'ਤਾਇਆ ਜੀ', 'Taya ji'], bhaji: ['Bhaji', 'ਭਾਜੀ', 'Bhaji'] };
 const MODEL = { kisaan: 'kisaan', taya: 'bapu', yaar: 'munda', bhaji: 'munda', bapu: 'bapu' };   // modelli già usati dagli autisti del traffico
@@ -200,7 +201,7 @@ export class Lend {
     this.deal = { ride, owner, actor, body, view: v ? ride.view : null, asked, len, due: due(g.save.day, g.save.clock, how, len), dist: 0, secs: 0 };
     this.keep(); const w = by(this.deal.due, g.save.day);
     g.ui.toast(t([`Bring it back to ${name[0]} ${w[0]}. Marked on the map (M).`, `${w[1]} ${name[1]} ਨੂੰ ਮੋੜ ਦਿਓ। ਨਕਸ਼ੇ ’ਤੇ ਲੱਗ ਗਿਆ (M)।`]), 6000);
-    this.mount?.(ride); return ride;
+    if (ride.lead) ride.lead(); else this.mount?.(ride); return ride;   // a horse: the reins first (horse.js)
   }
   /** Sceso dal mezzo: vicino al padrone è restituito. */
   /** Salva il prestito; per un mezzo parcheggiato anche dove lo si è lasciato, così sopravvive alla chiusura del gioco. */

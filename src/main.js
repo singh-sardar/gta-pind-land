@@ -34,13 +34,14 @@ import { BANI } from './path.js';
 import { Spar } from './spar.js';
 import { Gatka } from './gatka.js';
 import { Chhauni } from './chhauni.js';
+import { Pet } from './pet.js';
 import { Langar } from './langar.js';
 import { TrafficView } from './traffic.js';
 import { Harvester } from './harvest.js';
 import { Lend, bump } from './borrow.js';
 import { Farm, FIELD, Khala, cropHealth, Wear, trample, soil, WET } from './farm.js';
 import { createKhala } from './khala.js';
-import { toWorld, PLACES, POND, fieldAt, plots, props, spots, trees, animals, CROPS, canopySlot } from './layout.js';
+import { toWorld, PLACES, POND, fieldAt, plots, props, spots, trees, animals, CROPS, canopySlot, strayField } from './layout.js';
 import { Quests, CHATTER, NAMES, steps } from './quests.js';
 import { story } from './story.js';
 import { chat, persona } from './chatter.js';
@@ -177,7 +178,7 @@ const g = {
   carryLassi(v) { g.carrying = v; player.holdArm(v); g.lassi = 1; glass.visible = v; ui.spill(v ? 1 : null); },
   async dance() { const p = PLACES.shamiana; player.pos.set(p.x, 0, p.z + 2.2); player.root.rotation.y = 0; yaw = Math.PI; pitch = 0.12; vel = 0; mode = 'dance'; showBody(true); player.play('bhangra'); let n = 0; const k = await ui.dance(() => audio.beat, hit => { if (hit) audio.ui('good'); n++; const s = ['bhangra', 'bhangra_b', 'bhangra_c', 'bhangra_d', 'bhangra_e'].filter(x => x in clipsKnown); player.play(s[(n >> 1) % s.length], 0.3); }); mode = 'walk'; player.play(null); showBody(!firstPerson); return k; },
   loadTrolley(v = g.grain) { g.grain = v; if (g.tractor.grain) g.tractor.grain.visible = v || estate.loaded(); },   // the quest's grain, or a bought field's load
-  rani(mode) { g.cow.mode = mode; const p = mode === 'field' ? PLACES.mustard : mode === 'home' ? g.spots.shed : null; if (p) { g.cow.pos.set(p.x, 0, p.z); g.cow.obj.rotation.y = mode === 'home' ? g.spots.shedAngle : 1; } rope.visible = mode === 'lead'; },
+  rani(mode) { g.cow.mode = mode; const p = mode === 'field' ? (save.rani ??= strayField(g.spots.shed)) : mode === 'home' ? g.spots.shed : null; if (p) { g.cow.pos.set(p.x, 0, p.z); g.cow.obj.rotation.y = mode === 'home' ? g.spots.shedAngle : 1; } rope.visible = mode === 'lead'; },
 };
 let lamps, particles, khalaView, weather, crowd, estate, wedding, ground, canopy, crops, forest, village, player, quests, glass, rope, mirrorGlass = null, mode = 'walk';
 let mood = null;
@@ -310,7 +311,7 @@ const interactions = [
   { at: () => g.gatka.at(), r: 2.4, label: () => t(save.gatka ? ['Gatka display with the ustad', 'ਉਸਤਾਦ ਨਾਲ ਗਤਕਾ ਖੇਡੋ'] : ['Learn gatka', 'ਗਤਕਾ ਸਿੱਖੋ']), when: () => !g.gatka.on && idleHands() && !g.spar.on, act: () => g.gatka.start() },
   { at: () => g.spar.pos, r: 2.2, label: ['Friendly bout with the pehlwan', 'ਪਹਿਲਵਾਨ ਨਾਲ ਦੋਸਤਾਨਾ ਮੁਕਾਬਲਾ'], when: () => !g.spar.on && !g.spar.over && !held && !g.carrying, act: () => g.spar.start() },
   { at: () => { const m = nearest(manjis, p => ({ x: p[1], z: p[2] })); return { x: m[1], z: m[2], m }; }, r: 1.6, label: ['Sit on the manji', 'ਮੰਜੀ ’ਤੇ ਬੈਠੋ'], when: () => !g.carrying && !g.leading && !held, act() { const [, x, z, a] = this.at().m, p = player.pos, sx = Math.sin(a), sz = Math.cos(a), k = Math.sign((p.x - x) * sx + (p.z - z) * sz) || 1, l = THREE.MathUtils.clamp((p.x - x) * sz - (p.z - z) * sx, -0.55, 0.55); sitting = { x: p.x, z: p.z }; p.set(x + sx * k * 0.28 + sz * l, 0, z + sz * k * 0.28 - sx * l); player.root.rotation.y = stance = a + (k < 0 ? Math.PI : 0); vel = 0; player.play(clip('sit_down', 'sit'), 0.15); after(1.65, () => { if (sitting) player.play('sit', 0.25); }); } },
-  { at: () => nearest(herd.list.filter(a => a !== g.cow && !a.air), a => a.pos).pos, r: 2, label: ['Stroke the animal', 'ਪਲੋਸੋ'], when: () => !held && !g.carrying, act() { const a = nearest(herd.list.filter(a => a !== g.cow), a => a.pos); a.to = null; a.tame = 4; gesture(a.pos.x, a.pos.z, 2.2, a.body.h > 1 ? 'pet' : clip('squat', 'pet')); if (a.body.h > 1) audio.moo(); } },
+  { at: () => nearest(herd.list.filter(a => a !== g.cow && !a.air), a => a.pos).pos, r: 2, label: ['Stroke the animal', 'ਪਲੋਸੋ'], when: () => !held && !g.carrying && !g.pet.busy, act() { g.pet.start(nearest(herd.list.filter(a => a !== g.cow && !a.air), a => a.pos), gesture); } },
   { at: () => nearest(folk(), n => n.pos).pos, r: 1.8, label: () => { const n = someone().who.name; return t([`Talk to ${n[0]}`, `${n[1]} ਨਾਲ ਗੱਲ ਕਰੋ`]); }, when: () => !held && !g.carrying && !g.langar.serving && !g.gatka.on, act() { const n = someone(); gesture(n.pos.x, n.pos.z, 1.8, 'namaste'); chatter(n.who); } },
   { at: () => nearest(TEA, q => q.stand).stand, r: 1.1, label: () => { const q = nearest(TEA, q => q.stand); return q.price ? t([`Drink chaa (₹${q.price})`, `ਚਾਹ ਪੀਓ (₹${q.price})`]) : t(['Drink chaa', 'ਚਾਹ ਪੀਓ']); }, when: () => !held && !g.carrying && !g.leading && 'drink' in clipsKnown, act: () => drinkTea(nearest(TEA, q => q.stand)) },
   { at: () => g.bike.pos, r: 1.7, label: ['Ride the motorcycle', 'ਮੋਟਰਸਾਈਕਲ ’ਤੇ ਬੈਠੋ'], when: () => !g.carrying && !g.leading && !held, act: ride },
@@ -569,13 +570,14 @@ function riding(dt) {
   ui.drive(`<b>${Math.round(Math.abs(b.speed) * 3.6)}</b> km/h`);
 }
 /** Qualsiasi altro mezzo, in prestito o preso senza chiedere: stessa guida, maneggevolezza per tipo (borrow.js). */
-function borrowRide(r) { lent = r; mode = 'borrow'; r.driven = true; r.soft = ground.softAt; board(r.H.mount && `mount_${r.H.mount}`, () => player.play(clip(r.H.clip, 'drive'), 0)); lookIdle = 9; ui.toast(t(['W/S drive, A/D steer, Space brake, H horn, E get off', 'W/S ਚਲਾਓ, A/D ਮੋੜੋ, ਸਪੇਸ ਬ੍ਰੇਕ, H ਹਾਰਨ, E ਉੱਤਰੋ'])); }
+function borrowRide(r) { lent = r; mode = 'borrow'; r.driven = true; r.soft = ground.softAt; board(r.H.mount && `mount_${r.H.mount}`, () => player.play(clip(r.H.clip, 'drive'), 0)); lookIdle = 9; ui.toast(t(r.help ?? ['W/S drive, A/D steer, Space brake, H horn, E get off', 'W/S ਚਲਾਓ, A/D ਮੋੜੋ, ਸਪੇਸ ਬ੍ਰੇਕ, H ਹਾਰਨ, E ਉੱਤਰੋ'])); }
 function borrowing(dt) {
   const r = lent, H = r.H, busy = boarding || ui.talking || quests.busy; const inR = busy ? { x: 0, y: 0, brake: true } : { x: axis('KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'), y: axis('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown'), brake: keys.has('Space') }, slides = !H.two && !H.pedal && !H.big;
-  if (slides && drifting(r, inR)) inR.brake = !(inR.hand = true);   // the handbrake slides the rear instead of stopping r.update(dt, inR, soilAt(r.pos)); if (slides) drift(r, dt, inR);
+  if (slides && drifting(r, inR)) inR.brake = !(inR.hand = true);   // the handbrake slides the rear instead of stopping
+  r.update(dt, inR, soilAt(r.pos)); if (slides) drift(r, dt, inR);
   if (r.hit) crash(r.hit, H.big ? 8000 : H.two ? 160 : 1200);
   r.seat.getWorldPosition(seatPos); seatRider(player, r.seat, r.obj, SEAT_DROP); if (boarding) r.speed = 0; else if (H.pedal) player.speed(Math.max(0.2, Math.abs(r.speed) / 3.5));
-  if (!busy) { if (pressed.has('KeyE')) { if (Math.abs(r.speed) > 1) ui.toast(t(['Stop first.', 'ਪਹਿਲਾਂ ਰੁਕੋ।'])); else { const o = r.obj.worldToLocal(seatPos.clone()); return board(H.mount && `dismount_${H.mount}`, () => { stepOff(r, H.two ? 0.5 : r.T.hw + 0.5, o.z + 0.06); lent = null; g.lend.parked(r); }); } } if (pressed.has('KeyH')) audio.horn(r.kind, r.pos); if (pressed.has('KeyN') && !H.pedal) stereo(); }
+  if (!busy) { if (pressed.has('KeyE')) { if (Math.abs(r.speed) > 1) ui.toast(t(['Stop first.', 'ਪਹਿਲਾਂ ਰੁਕੋ।'])); else { const o = r.obj.worldToLocal(seatPos.clone()); return board(H.mount && `dismount_${H.mount}`, () => { stepOff(r, H.two ? 0.5 : r.T.hw + 0.5, o.z + 0.06); lent = null; g.lend.parked(r); }); } } if (pressed.has('KeyH')) r.horn ? r.horn() : audio.horn(r.kind, r.pos); if (pressed.has('KeyN') && !H.pedal) stereo(); }
   ui.drive(`<b>${Math.round(Math.abs(r.speed) * 3.6)}</b> km/h` + g.lend.hud(r));
 }
 /** Urto di un mezzo: spinge gli oggetti, crepa o abbatte i muretti, ammacca la carrozzeria. */
@@ -913,7 +915,7 @@ const musicLevel = () => g.party ? THREE.MathUtils.clamp(9 / Math.max(9, dist(PL
 
 /* ---- Telecamera ---- */
 const look = new THREE.Vector3(), camPos = new THREE.Vector3(), dir = new THREE.Vector3(), want = new THREE.Vector3();
-const camUp = new THREE.Vector3(), ROOF = { bus: 3.1, truck: 3.2, tempu: 2.2, auto: 1.8, tractor: 2.3, ganna: 2.3, grain: 2.3, rikshaw: 1.9, car: 1.5, jeep: 1.95, pickup: 1.75, combine: 3.5 };   // tetto dei mezzi in prestito: la telecamera guarda sopra
+const camUp = new THREE.Vector3(), ROOF = { bus: 3.1, truck: 3.2, tempu: 2.2, auto: 1.8, tractor: 2.3, ganna: 2.3, grain: 2.3, rikshaw: 1.9, car: 1.5, jeep: 1.95, pickup: 1.75, combine: 3.5, horse: 2.6 };   // tetto dei mezzi in prestito: la telecamera guarda sopra
 let talkGap = 0, camDist = 3.4, camLift = 0, snap = true, firstPerson = localStorage.getItem('pind-fp') === '1';
 const behind = () => keys.has('KeyB') || keys.has('Mouse1');   // hold to look back over the shoulder
 /** In prima persona il corpo non si disegna ma continua a proiettare l'ombra. */
@@ -1006,15 +1008,15 @@ function tick(dt) {
     g.spar.update(dt, g.blocking); g.gatka.update(dt, camera.position, pressed); g.chhauni.update(dt, camera.position); g.traffic.update(dt, player.pos, camera, save.clock, save.season); g.lend.update(dt, lent, player); g.harvester.update(dt, save.season, save.clock, camera.position); g.langar.update(dt, camera.position, () => inFist(fist('r'), 0.012)); g.things.update(dt); body.x = player.pos.x; body.z = player.pos.z; body.y = mode === 'walk' || mode === 'dance' ? player.pos.y : 50; for (const k in g.npc) { const n = g.npc[k]; n.solid ??= person(n); n.solid.x = n.pos.x; n.solid.z = n.pos.z; }
     runLater(dt); g.explore.update(dt, player.pos, g.tractor); if (pressed.has('KeyJ') && !ui.talking && !quests.busy) g.explore.journal();
     if (save.season !== 2 && (g.pump || g.khala.volume() > 0.01)) water(dt);
-    g.leading = g.cow.mode === 'lead'; if (g.leading) leadCow(dt); wedding.update(dt); estate.update(dt, camera.position);
+    g.leading = g.cow.mode === 'lead' || !!g.stable?.led; if (g.leading) leadCow(dt); wedding.update(dt); estate.update(dt, camera.position);
     quests.update();
   }
-  player.update(dt); if (onBike() && !boarding) g.bike.pose(player); if (playing) bathFrame(dt, w); tieFrame(dt); cloths?.update(renderer, dt, camera); if (mode !== 'walk') tool(null); gripTool(); khalaView.update(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.turnTo(player.pos.x, player.pos.z, dt); } n.root.visible = d < 100; }
+  g.pet.pre(dt, keys); player.update(dt); if (onBike() && !boarding) g.bike.pose(player); if (playing) bathFrame(dt, w); tieFrame(dt); cloths?.update(renderer, dt, camera); if (mode !== 'walk') tool(null); gripTool(); khalaView.update(); for (const k in g.npc) { const n = g.npc[k], d = n.pos.distanceTo(camera.position); if (d < 60) { n.updateAt(dt, d); if (d < 7 && n.turns) n.turnTo(player.pos.x, player.pos.z, dt); } n.root.visible = d < 100; }
   crowd.update(dt, player.pos, camera, w.rain); wedding.animate(dt, camera);
-  herd.update(dt, playing ? player.pos : null, camera, w);
+  herd.update(dt, playing ? player.pos : null, camera, w); g.pet.frame(dt, keys);
   for (const q of TEA) if (q.hand && hand) gripCup(q.cup, THREE.MathUtils.smoothstep(hand.getWorldPosition(v3).y - player.pos.y, 1.05, 1.35));
   if (g.carrying && hand) gripCup(glass, 0);
-  if (g.leading && hand) drawRope();
+  if (g.cow.mode === 'lead' && hand) drawRope(); g.stable?.update(keys);
   pressFrame(dt); torchFrame();
   g.gatka.hold(player, playing && mode === 'walk' && !held && !g.carrying && !g.leading && !g.tool && !sitting && !save.job && !g.langar.serving && !g.spar.on && (still <= 0 || /^(gatka|stick)/.test(player.current)));
   if (playing) moveCamera(dt); else titleCamera(dt);
@@ -1122,7 +1124,7 @@ async function init() {
   setTea({ ...hv(-7, 1.4), a: 0, price: 0 }, { ...toWorld(PLACES.shop, 2.2, 3.4), a: 0, price: 10 });
   { const s = stall(), p = STALL, a = outward(); s.position.set(p.x, floorAt(p.x, p.z), p.z); s.rotation.y = a; scene.add(s); addBox(p.x, p.z, 1.7, 1.3, 1.9, a); }   // hatti dei vestiti
   lap('player+npc'); clipsKnown = known; crowd = new Crowd(scene, known); lap('crowd'); g.spar = new Spar(scene, g); g.gatka = new Gatka(scene, g); g.langar = new Langar(scene, g); g.traffic = new TrafficView(scene, { audio, lamps: o => village.findLamps?.(o) }); g.lend = new Lend(g, g.traffic, audio); g.harvester = new Harvester(g.traffic); interactions.push(...g.lend.actions(borrowRide, () => !g.carrying && !g.leading && !held)); interactions.push(...g.langar.actions(idleHands)); wedding = new Wedding(scene, g, known); village.findLamps(scene); lap('traffic+wedding');
-  herd = new Herd(clips.animals, scene); herd.grazed = g.grazed; Object.assign(herd, { fx: particles, soft: ground.softAt, ruts: g.ruts }); g.herd = herd; g.chhauni = new Chhauni(scene, g, known, herd); interactions.push(...g.chhauni.actions(idleHands)); const an = (...a) => herd.add(...a);
+  herd = new Herd(clips.animals, scene); herd.grazed = g.grazed; Object.assign(herd, { fx: particles, soft: ground.softAt, ruts: g.ruts }); g.herd = herd; g.pet = new Pet(g); g.chhauni = new Chhauni(scene, g, known, herd); interactions.push(...g.chhauni.actions(idleHands)); const an = (...a) => herd.add(...a);
   g.cow = an('buffalo', g.spots.shed.x, g.spots.shed.z, 0, true);
   const cow2 = hv(6, -0.6); an('cow', cow2.x, cow2.z, g.spots.shedAngle, true);
   for (const [n, x, z, a] of [['buffalo', 34, -78, 1], ['buffalo', 40, -76, 2.4], ['cow', 28, -74, -0.6], ['dog', 8.2, 12.6, 2], ['dog', -11, -5, 0.4], ['dog', 78, 36, 1], ['rooster', 67.8, 45, 1], ['rooster', -14, 10, 2], ['egret', 99, 57, 0], ['egret', 104, 60, 2], ['egret', 101, 63, 1], ['egret', 34, -90, 1], ['egret', -204, 18, 1],

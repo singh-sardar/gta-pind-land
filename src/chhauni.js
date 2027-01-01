@@ -10,6 +10,8 @@ import { ui } from './ui.js';
 import { audio } from './audio.js';
 import { t } from './i18n.js';
 import { holaDay, slot } from './beats.js';
+import { Steed, Stable, tack, anchor } from './horse.js';
+import { seatRider } from './bike.js';
 
 /*  La chhauni dei Nihang: muro da piccolo forte, thara, nishan sahib e stalla coi cavalli.
     I Singh seguono l'orologio (nitnem all'alba, pratica, cavalli, langar, rehras la sera) e in Vaisakh, un giorno sì e uno no, c'è l'Hola Mohalla. */
@@ -25,6 +27,7 @@ const PLAN = {
 const USTAD = { nitnem: [0.4, -4.4, Math.PI, 'sit_ground'], rehras: [0.4, -4.4, Math.PI, 'sit_ground'], langar: [4.9, 6.2, Math.PI, 'eat'] };
 const WEST = -4.6, EAST = 9.6, NORTH = -8, SOUTH = 8, GATE = 1.7, H = 2;           // il muro, in metri dal centro
 const TIED = [[7.7, 1, Math.PI / 2], [7.7, 3.2, Math.PI / 2], [7.7, 5.4, Math.PI / 2]], LOOSE = [[-1.5, 11.5, 0.4], [2.8, 12.6, 2]];
+const CANTER = 5.4;   // m/s round the walls; the canter clip is made at 6
 const RIDE = [[-5.6, 10.6], [12.2, 10.6], [12.2, -11.6], [-5.6, -11.6]];           // il giro dei cavalieri, fuori dal muro
 const SEE = [[-3.6, -6], [-3.6, -4.5], [-3.7, 6.6], [-2, 7.2], [-0.3, 7.2], [1.4, 7.2], [4.6, 7.2], [5.8, 6.8], [5.6, -1], [5.4, -2.6], [-0.6, -6.8], [1.2, -5.2], [3.4, -5.4], [-3.6, 1.2], [0.2, 4.4], [4.5, 0.2]];
 const CROWD = ['kisaan', 'munda', 'kudi', 'chachi', 'yaar', 'sevadar', 'kudi', 'munda', 'kisaan', 'chachi', 'yaar', 'bebe'];
@@ -34,10 +37,14 @@ export class Chhauni {
   constructor(scene, g, clips, herd) {
     this.g = g; this.clips = clips; this.gatka = g.gatka; this.c = g.gatka.c; this.T = 0; this.now = null;
     this.build(scene);
-    const h = (x, z, a, tied) => { const o = herd.add('horse', this.c.x + x, this.c.z + z, a, tied); o?.obj.scale.setScalar(1.12); return o; };
-    this.horses = [...TIED.map(([x, z, a]) => h(x, z, a, true)), ...LOOSE.map(([x, z, a]) => h(x, z, a, false))].filter(Boolean);
+    const h = (x, z, a, tied, saddled) => { const o = herd.add('horse', this.c.x + x, this.c.z + z, a, tied); if (o) tack(o, saddled); return o; };
+    this.horses = [...TIED.map(([x, z, a]) => h(x, z, a, true, true)), ...LOOSE.map(([x, z, a]) => h(x, z, a, false, false))].filter(Boolean);
+    // The saddled horses at the stable can be borrowed like any vehicle: Baba Bir Singh looks after them (borrow.js asks him).
+    const [ox, oz] = this.at(TIED[1]), owner = { name: ['Baba Bir Singh', 'ਬਾਬਾ ਬੀਰ ਸਿੰਘ'], x: ox, z: oz, call: ['Baba ji', 'ਬਾਬਾ ਜੀ', 'Baba ji'], actor: null };
+    this.steeds = this.horses.slice(0, TIED.length).map((o, i) => new Steed(o, [...this.at(TIED[i]), TIED[i][2]], owner, () => g.player?.pos));
+    g.lend?.rides.push(...this.steeds); this.stable = g.stable = new Stable(g, scene, this.steeds);
     // Hola Mohalla: due cavalieri, la folla, il banco del langar. Tutto creato ora (prima degli shader), nascosto finché non è festa.
-    this.riders = [0, 1].map(i => { const o = h(RIDE[0][0] - i * 4, RIDE[0][1], Math.PI / 2, true); if (!o) return null; o.mode = 'ride'; o.obj.visible = false; const n = this.gatka.singh(scene, 0, 0, 0, clips.ride_bike ? 'ride_bike' : 'sit', i ? 'sky' : 'navy', 'kesri', true); n.root.visible = false; return { horse: o, man: n, s: -i * 4.5 }; }).filter(Boolean);
+    this.riders = [0, 1].map(i => { const o = h(RIDE[0][0] - i * 4, RIDE[0][1], Math.PI / 2, true, true); if (!o) return null; o.mode = 'ride'; o.seat = anchor(o); o.obj.visible = false; const n = this.gatka.singh(scene, 0, 0, 0, clips.ride_bike ? 'ride_bike' : 'sit', i ? 'sky' : 'navy', 'kesri', true); n.root.visible = false; return { horse: o, man: n, s: -i * 7 }; }).filter(Boolean);
     this.crowd = CROWD.map((k, i) => { const n = new Actor(cast(k), scene), [x, z] = this.at(SEE[i]); n.pos.set(x, floorAt(x, z), z); n.root.visible = false; n.spot = i; n.wait = Math.random() * 6; return n; });
     this.stall = spawn('table_food'); const [sx, sz] = this.at([6.2, -5.6]); this.stall.position.set(sx, floorAt(sx, sz), sz); this.stall.rotation.y = Math.PI / 2; this.stall.visible = false; scene.add(this.stall);
     this.cook = new Actor(cast('sevadar'), scene); const [cx, cz] = this.at([7.2, -5.6]); this.cook.pos.set(cx, floorAt(cx, cz), cz); this.cook.root.rotation.y = -Math.PI / 2; this.cook.root.visible = false;
@@ -72,6 +79,9 @@ export class Chhauni {
   }
   /** Azioni (E) della festa. */
   actions(free) {
+    return [...this.stable.actions(free), ...this.feast(free)];
+  }
+  feast(free) {
     const g = this.g, s = g.save, stall = () => { const [x, z] = this.at([5.4, -5.6]); return { x, z }; }, thara = () => { const [x, z] = this.at([1.4, -5.2]); return { x, z }; };
     return [
       { at: stall, r: 1.6, label: ['Serve at the langar stall (sewa)', 'ਲੰਗਰ ਦੇ ਸਟਾਲ ’ਤੇ ਵਰਤਾਓ (ਸੇਵਾ)'], when: () => this.now === 'hola' && free() && !this.gatka.on, act: async () => {
@@ -107,12 +117,12 @@ export class Chhauni {
     }
     if (now !== 'hola') return;
     const L = RIDE.length;
-    for (const r of this.riders) {   // i cavalieri fanno il giro del muro, al passo
-      r.s += dt * 0.95 * 1.12; let s2 = r.s, i = 0, seg; const per = RIDE.reduce((a, p, k) => a + Math.hypot(RIDE[(k + 1) % L][0] - p[0], RIDE[(k + 1) % L][1] - p[1]), 0); s2 = ((s2 % per) + per) % per;
+    for (const r of this.riders) {   // i cavalieri fanno il giro del muro al galoppo corto, seduti in sella
+      r.s += dt * CANTER; let s2 = r.s, i = 0, seg; const per = RIDE.reduce((a, p, k) => a + Math.hypot(RIDE[(k + 1) % L][0] - p[0], RIDE[(k + 1) % L][1] - p[1]), 0); s2 = ((s2 % per) + per) % per;
       for (; ; i = (i + 1) % L) { const a = RIDE[i], b = RIDE[(i + 1) % L]; seg = Math.hypot(b[0] - a[0], b[1] - a[1]); if (s2 <= seg) break; s2 -= seg; }
       const a = RIDE[i], b = RIDE[(i + 1) % L], k = s2 / seg, [x, z] = this.at([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]), h = r.horse, m = r.man, ang = Math.atan2(b[0] - a[0], b[1] - a[1]);
-      h.pos.set(x, floorAt(x, z), z); const ry = h.obj.rotation; ry.y += Math.atan2(Math.sin(ang - ry.y), Math.cos(ang - ry.y)) * Math.min(1, dt * 3); h.actor.play('walk', 0.3);
-      m.pos.set(x - Math.sin(ry.y) * 0.28, h.pos.y + 0.92, z - Math.cos(ry.y) * 0.28); m.root.rotation.y = ry.y; m.updateAt(dt, m.pos.distanceTo(cam));
+      h.pos.set(x, floorAt(x, z), z); const ry = h.obj.rotation; ry.y += Math.atan2(Math.sin(ang - ry.y), Math.cos(ang - ry.y)) * Math.min(1, dt * 4); h.actor.play('canter', 0.3); if (h.actor.anim.canter) h.actor.anim.canter.timeScale = CANTER / 6;
+      h.obj.updateMatrixWorld(true); seatRider(m, h.seat, h.obj, 0.5); m.updateAt(dt, m.pos.distanceTo(cam));
     }
     this.cheer = Math.max(0, (this.cheer ?? 0) - dt);
     this.crowd.forEach((n, i) => {   // la folla: cambia posto, guarda i Singh, batte le mani
