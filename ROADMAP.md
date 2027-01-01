@@ -6,6 +6,9 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
+- [ ] Borrow vehicles for days: choose how long when you ask, longer loans need more trust, keeping it well and returning on time earns more respect
+- [ ] Faster first load: measure the load phases, shader disk cache in the desktop app, procedural data (village, nav, fields, ground masks) built at build time
+
 ## To do
 
 - [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
