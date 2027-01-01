@@ -47,6 +47,8 @@ function farBoxes(list) {
   const geos = list.map(({ box }) => { const g = new THREE.BoxGeometry(1, 1, 1); box.getSize(V).multiply(SHRINK); g.scale(V.x, V.y, V.z); box.getCenter(V); return g.translate(V.x, V.y - 0.01, V.z); });
   const m = new THREE.Mesh(mergeGeometries(geos), farMat); m.receiveShadow = true; return m;
 }
+/* Le mesh d'ombra stanno sul layer SHADE: le vede solo la camera delle ombre del sole (createVillage lo aggiunge alle cascate). */
+const SHADE = 2, shadeMat = { [THREE.FrontSide]: new THREE.MeshBasicMaterial({ side: THREE.FrontSide }), [THREE.BackSide]: new THREE.MeshBasicMaterial({ side: THREE.BackSide }), [THREE.DoubleSide]: new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }) };
 function bake(scene, roots) {
   const cells = new Map(), zones = new Map(), zone = k => { if (!zones.has(k)) { const [i, j] = k.split(',').map(Number); zones.set(k, { x: (i + 0.5) * CELL, z: (j + 0.5) * CELL, near: [], boxes: [], far: null }); } return zones.get(k); };
   for (const root of roots) {
@@ -61,7 +63,17 @@ function bake(scene, roots) {
     });
     scene.remove(root);
   }
-  for (const { material, list, cell } of cells.values()) { vary(material); const m = new THREE.Mesh(mergeGeometries(list), material); m.receiveShadow = true; m.castShadow = !/^(grime|crack)/.test(material.name); m.matrixAutoUpdate = false; scene.add(m); zone(cell).near.push(m); }
+  const shades = new Map();   // ombre: una sola mesh per zona e per lato invece di una per materiale (le ombre erano metà delle chiamate)
+  for (const { material, list, cell } of cells.values()) {
+    vary(material); const m = new THREE.Mesh(mergeGeometries(list), material); m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m); zone(cell).near.push(m);
+    const casts = !/^(grime|crack)/.test(material.name), plain = !material.alphaTest && !material.alphaMap && !material.transparent && !material.castShadowNode && !material.positionNode;
+    m.castShadow = casts && !plain;
+    if (casts && plain) { const k = `${cell}|${material.side}`; if (!shades.has(k)) shades.set(k, { side: material.side, cell, list: [] }); shades.get(k).list.push(m.geometry); }
+  }
+  for (const { side, cell, list } of shades.values()) {
+    const g = mergeGeometries(list.map(x => new THREE.BufferGeometry().setAttribute('position', x.attributes.position).setIndex(x.index)));
+    const m = new THREE.Mesh(g, shadeMat[side]); m.castShadow = true; m.receiveShadow = false; m.matrixAutoUpdate = false; m.layers.set(SHADE); scene.add(m); zone(cell).near.push(m);
+  }
   for (const z of zones.values()) if (z.boxes.length) { z.far = farBoxes(z.boxes); z.far.visible = false; scene.add(z.far); z.boxes = null; }
   return [...zones.values()];
 }
@@ -150,12 +162,15 @@ export function createVillage(scene, colliders, camera) {
   const jet = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.075, 10), Object.assign(water(0xdfeaea, [6, 1]), { transparent: true, opacity: 0.82, roughness: 0.18, emissive: new THREE.Color(0x3a4444) }));
   jet.visible = false; scene.add(jet);
   const motor = makeMotor({ scene, camera, tank, jet, pts });
+  // Da lontano lo stagno è acqua semplice: il riflesso planare ridisegna tutta la scena (~280 chiamate) anche quando lo stagno è un filo in fondo allo schermo.
+  const farPond = new THREE.Mesh(pond.geometry, water(0x2c3a18, [8, 6])); animated.pop(); farPond.rotation.copy(pond.rotation); farPond.scale.copy(pond.scale); farPond.position.copy(pond.position); scene.add(farPond);
 
   // Tutte le lampadine (lamp_glow) si accendono con il buio.
   const lamps = new Set();
   const findLamps = root => root.traverse(o => { if (o.isMesh) for (const m of [o.material].flat()) if (/lamp_glow|headlight/.test(m.name)) { m.emissive.set(m.name.startsWith('lamp') ? (m.color.r + m.color.g + m.color.b > 0.3 ? m.color : 0xffb45a) : 0xfff0cc); lamps.add(m); } }); findLamps(scene);
 
   const zones = bake(scene, still);
+  const sun = scene.children.find(o => o.isLight && o.castShadow); for (let i = 0; i < (sun?.shadow.getViewportCount?.() ?? 0); i++) sun.shadow.getCamera(i).layers.enable(SHADE);   // le cascate di SunLight disegnano con le proprie camere
 
   let on = false, amp = 0;
   return {
@@ -165,7 +180,7 @@ export function createVillage(scene, colliders, camera) {
     update(dt, t, rain, light) {
       const c = camera.position;   // zone vicine con i modelli veri, lontane con le scatole (un centinaio di zone: pochi conti)
       for (const z of zones) { const d = Math.hypot(c.x - z.x, c.z - z.z); for (const m of z.near) m.visible = d < NEAR; if (z.far) z.far.visible = d > NEAR - 30; }
-      pond.visible = Math.hypot(camera.position.x - POND.x, camera.position.z - POND.z) < 125; pond.sunColor.value.setScalar(light); pond.distortionScale.value = 1.6 + 2.5 * sky.uWind.value + 3 * rain;
+      const pd = Math.hypot(camera.position.x - POND.x, camera.position.z - POND.z); pond.visible = pd < 70; farPond.visible = !pond.visible && pd < 125; pond.sunColor.value.setScalar(light); pond.distortionScale.value = 1.6 + 2.5 * sky.uWind.value + 3 * rain;
       animated.forEach((x, i) => { x.offset.x += dt * (i === 2 ? 1.6 : i === 1 ? (on ? 0.35 : 0.02) : on ? 0.25 : 0.012); x.offset.y += dt * 0.015; });
       nehrMap.offset.y += dt * 0.35;
       amp += ((on ? 1 : 0) - amp) * Math.min(1, dt * 2);
