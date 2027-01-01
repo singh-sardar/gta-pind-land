@@ -4,6 +4,8 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+## 0.11.1 · 2027-01-01
+
 ### Better
 - Time passes more slowly: an hour of the day now lasts a minute and a half instead of one minute, so a day is about half an hour (nights still pass faster).
 
