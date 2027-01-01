@@ -6,7 +6,6 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] New game screenshots in the README
 
 ## To do
 
@@ -113,6 +112,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] README screenshots retaken with the current graphics, plus combine, jeep, car, sarovar, langar, gatka, chhauni and night
 - [x] Nihangs: 8-level gatka ladder (each visit teaches the next level, repeats vary), chhauni with walls, nishan sahib and a stable with horses, named Singhs with daily routines, Hola Mohalla in Vaisakh
 - [x] Gurdwara Sahib: sarovar with parikrama, joda ghar with taps, bigger langar kitchen; shoes off, wash and head covered before entering; joda ghar and cooking sewa, never paid
 - [x] Controls: Backspace cancels, B looks behind, K/L music, Space climbs and vaults (and drifts in vehicles), marker for your last vehicle, Y torch at night, the arm presses the motor switch
