@@ -6,13 +6,12 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Seasonal kheti and mandi rates, at least 10 crops each farmed its own way, birds on the freshly sown khet
 - [ ] New vehicles: village car, Thar style off-roader, auto-rikshaw and more, all drivable and borrowable
 - [ ] New game screenshots in the README
-- [ ] Faster first load: measure the load phases, shader disk cache in the desktop app, procedural data (village, nav, fields, ground masks) built at build time
 
 ## To do
 
+- [ ] Load faster still: pre-transcode textures at build time (about 14 s of CPU), fewer distinct materials to cut the 10–12 s shader build
 - [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
 - [ ] Bodies have weight and volume, not a skeleton under empty skin
 - [ ] Realistic clothes and cloth everywhere in the game
@@ -20,9 +19,6 @@ Updated with every push. `main` only holds playable versions.
 - [ ] Back to 60 fps in the pind core, mandi and at dusk (10–15 fps lower since the night lights, windows and bus passengers); no shader compile when picking a dastar style; the E that closes a dialogue must not reopen the mirror
 
 ### Next, after the release
-- [ ] Different kinds of kheti and different mandis depending on the season
-- [ ] At least 10 crops to grow, each with its own way of farming
-- [ ] When the khet is sown, birds like gulls come to eat the worms
 
 ### Priority
 
@@ -132,6 +128,8 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Seasonal kheti: 11 crops each farmed its own way (paddy flooding, cotton pickings, berseem cuttings), Dana and sabzi mandis with seasonal rates, egrets on the freshly worked khet
+- [x] Faster first load, 36 to 18 s: ground masks painted at build time, shader compile overlaps texture transcoding, load phases measured (shader disk cache was already on, only about 2 s)
 - [x] Bought fields work like your own: sow, water, ripen over days, harvest, trolley to the mandi; hire labourers, a sepi and a tractor driver for daily wages
 - [x] Borrow vehicles for days: today, until tomorrow, 3 days or a week; longer loans need more trust and earn more (+2 to +6); parked loans survive closing the game
 - [x] Release fixes from the critic review, re-checked by the critic: kahi through the dastar, player beard, dark night and sunset, gurdwara fps, borrowing feedback, mirror, weather glitches, first minute
