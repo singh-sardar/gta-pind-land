@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WaterMesh } from 'three/addons/objects/WaterMesh.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { sky } from './weather.js';
 import { makeMotor } from './motor.js';
 import { heightAt } from './ground.js';
@@ -120,8 +121,25 @@ export function createVillage(scene, colliders, camera) {
   const mp = toWorld(PLACES.haveli, -3.4, -2.56); mirror.position.set(mp.x, 1.75, mp.z); mirror.rotation.y = Math.PI / 2; scene.add(mirror);
 
   /* Almirah d'acciaio per i vestiti, accanto allo specchio */
-  const steel = new THREE.MeshStandardMaterial({ color: 0x5f7a72, metalness: 0.35, roughness: 0.5 }), chrome = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, metalness: 1, roughness: 0.25 }), alm = new THREE.Group(), slab = (w, h, d, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; alm.add(b); };
-  slab(0.95, 1.86, 0.44, 0, 0.99, 0, steel); for (const k of [-1, 1]) { slab(0.455, 1.76, 0.02, k * 0.235, 1, 0.225, steel); slab(0.02, 0.16, 0.03, k * 0.05, 1.02, 0.25, chrome); }
+  // Lamiera verniciata a smalto: spennellate verticali, graffi attorno alle maniglie, sporco in basso (texture disegnata, niente file).
+  const paint = document.createElement('canvas'); paint.width = 256; paint.height = 512; const pc = paint.getContext('2d');
+  pc.fillStyle = '#6f8f86'; pc.fillRect(0, 0, 256, 512);
+  for (let i = 0; i < 900; i++) { const x = Math.random() * 256, l = 20 + Math.random() * 120; pc.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,20,10'},${0.015 + Math.random() * 0.03})`; pc.fillRect(x, Math.random() * 512 - l / 2, 1 + Math.random() * 2, l); }
+  for (let i = 0; i < 60; i++) { const x = 100 + Math.random() * 56, y = 200 + Math.random() * 110; pc.strokeStyle = `rgba(200,205,200,${0.25 + Math.random() * 0.3})`; pc.lineWidth = 0.6; pc.beginPath(); pc.moveTo(x, y); pc.lineTo(x + (Math.random() - 0.5) * 14, y + (Math.random() - 0.5) * 6); pc.stroke(); }
+  const dirt = pc.createLinearGradient(0, 400, 0, 512); dirt.addColorStop(0, 'rgba(60,45,30,0)'); dirt.addColorStop(1, 'rgba(60,45,30,0.45)'); pc.fillStyle = dirt; pc.fillRect(0, 400, 256, 112);
+  const paintTex = new THREE.CanvasTexture(paint); paintTex.colorSpace = THREE.SRGBColorSpace; paintTex.anisotropy = 4;
+  const steel = new THREE.MeshStandardMaterial({ name: 'almirah_paint', map: paintTex, metalness: 0.25, roughness: 0.42 }), trim = new THREE.MeshStandardMaterial({ name: 'almirah_trim', color: 0x26302c, metalness: 0.3, roughness: 0.6 });
+  const chrome = new THREE.MeshStandardMaterial({ name: 'almirah_chrome', color: 0xc8ccd0, metalness: 1, roughness: 0.25 }), alm = new THREE.Group();
+  const slab = (w, h, d, x, y, z, m, r = 0) => { const b = new THREE.Mesh(r ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; alm.add(b); };
+  slab(0.95, 1.8, 0.44, 0, 1.0, 0, steel, 0.012); slab(0.99, 0.05, 0.48, 0, 1.92, 0, steel, 0.01); slab(0.9, 0.1, 0.4, 0, 0.05, 0, trim);   // cassa, cornice in alto, zoccolo
+  slab(0.006, 1.7, 0.012, 0, 1.0, 0.222, trim);   // fessura fra le ante
+  for (const k of [-1, 1]) {
+    slab(0.46, 1.7, 0.018, k * 0.236, 1.0, 0.226, steel, 0.006);   // anta
+    for (const [y, h] of [[1.43, 0.72], [0.6, 0.72]]) slab(0.34, h, 0.012, k * 0.236, y, 0.238, steel, 0.005);   // pannelli stampati in rilievo
+    slab(0.018, 0.2, 0.022, k * 0.035, 1.02, 0.25, chrome, 0.006); for (const y of [0.93, 1.11]) slab(0.022, 0.02, 0.02, k * 0.035, y, 0.24, chrome);   // maniglia con i due attacchi
+    for (const y of [0.25, 1.0, 1.75]) slab(0.016, 0.06, 0.016, k * 0.468, y, 0.226, chrome);   // cerniere
+  }
+  slab(0.05, 0.09, 0.006, 0.07, 1.2, 0.238, chrome, 0.002); slab(0.008, 0.02, 0.004, 0.07, 1.2, 0.242, trim);   // piastra della serratura con la toppa
   const al = toWorld(PLACES.haveli, -5, -2.3); alm.position.set(al.x, 0, al.z); alm.rotation.y = Math.PI / 2; scene.add(alm); addBox(al.x, al.z, 0.46, 0.95, 1.9);
 
   /* Pali e cavi */

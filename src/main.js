@@ -789,7 +789,8 @@ const musicLevel = () => g.party ? THREE.MathUtils.clamp(9 / Math.max(9, dist(PL
 
 /* ---- Telecamera ---- */
 const look = new THREE.Vector3(), camPos = new THREE.Vector3(), dir = new THREE.Vector3(), want = new THREE.Vector3();
-let talkGap = 0, camDist = 3.4, snap = true, firstPerson = localStorage.getItem('pind-fp') === '1';
+const camUp = new THREE.Vector3(), ROOF = { bus: 3.1, truck: 3.2, tempu: 2.2, auto: 1.8, tractor: 2.3, ganna: 2.3, grain: 2.3, rikshaw: 1.9 };   // tetto dei mezzi in prestito: la telecamera guarda sopra
+let talkGap = 0, camDist = 3.4, camLift = 0, snap = true, firstPerson = localStorage.getItem('pind-fp') === '1';
 /** In prima persona il corpo non si disegna ma continua a proiettare l'ombra. */
 function setFirstPerson(on) {
   firstPerson = on; localStorage.setItem('pind-fp', on ? '1' : '0'); snap = true; showBody(!on);
@@ -828,10 +829,16 @@ function moveCamera(dt) {
   lookIdle += dt;
   if (driving && lookIdle > 1.6 && Math.abs(rideV.speed) > 0.5) { const t = rideV.heading; yaw += Math.atan2(Math.sin(t - yaw), Math.cos(t - yaw)) * Math.min(1, dt * 1.8); pitch += (0.24 - pitch) * dt; }
   dir.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
-  const h = driving ? 1.9 : mode === 'bath' ? 1.2 : 1.55, side = driving ? 0 : 0.38;
+  const roof = driving ? (lent ? ROOF[lent.kind] ?? 1.9 : onBike() ? 1.4 : g.tractor.attached ? 2.5 : 2.3) : 0, h = driving ? Math.max(1.9, roof + 0.45) : mode === 'bath' ? 1.2 : 1.55, side = driving ? 0 : 0.38;
   const low = crouch && mode === 'walk' ? 0.45 : 0; want.set((driving ? rideV.pos.x : player.pos.x) - Math.cos(yaw) * side, h - low + (mode === 'walk' ? player.pos.y : 0), (driving ? rideV.pos.z : player.pos.z) + Math.sin(yaw) * side);
   if (snap) look.copy(want); else { look.x = THREE.MathUtils.damp(look.x, want.x, 16, dt); look.z = THREE.MathUtils.damp(look.z, want.z, 16, dt); look.y = THREE.MathUtils.damp(look.y, want.y, 7, dt); }
-  const free = clearDistance(look, dir, L * zoom); camDist = free < camDist || snap ? free : camDist + (free - camDist) * Math.min(1, dt * 3);
+  // Braccio a molla: una sfera (non un punto) contro muri e mezzi grandi, partendo fuori dal proprio mezzo. Se il muro è troppo vicino
+  // dietro al mezzo, la telecamera sale sopra il tetto invece di entrarci. A piedi no: sotto una veranda salirebbe oltre il tetto.
+  const back = driving ? (lent ? lent.T.b + 0.4 : onBike() ? 0.9 : g.tractor.attached ? 6.5 : 2.4) : 1.3, cast = { r: driving ? 0.35 : 0.24, self: driving ? rideV : me, start: driving ? Math.min(back * 0.5, 2.5) : 0.3 };
+  let free = clearDistance(look, dir, L * zoom, cast), lift = 0;
+  for (let k = 1; driving && free < Math.min(back, L * zoom) && k <= 4; k++) { const p = Math.min(1.35, pitch + k * 0.28), c = Math.cos(p); camUp.set(-Math.sin(yaw) * c, Math.sin(p), -Math.cos(yaw) * c); const f = clearDistance(look, camUp, L * zoom, cast); if (f > free + 0.3) { free = f; lift = p - pitch; } }
+  camLift = THREE.MathUtils.damp(camLift, lift, lift > camLift ? 6 : 2, dt); if (camLift > 0.01) { const p = pitch + camLift, c = Math.cos(p); dir.set(-Math.sin(yaw) * c, Math.sin(p), -Math.cos(yaw) * c); free = Math.min(free, clearDistance(look, dir, L * zoom, cast)); }
+  camDist = free < camDist || snap ? free : camDist + (free - camDist) * Math.min(1, dt * 3);
   const fov = settings.fov + THREE.MathUtils.clamp((driving ? Math.abs(rideV.speed) * 0.9 : vel - 2.6) * 2.4, 0, 9); if (Math.abs(fov - camera.fov) > 0.05) { camera.fov = THREE.MathUtils.damp(camera.fov, fov, 3, dt); camera.updateProjectionMatrix(); }
   camPos.copy(look).addScaledVector(dir, camDist); camPos.y = Math.max(0.25, camPos.y); camera.position.copy(camPos); camera.lookAt(look); snap = false;
 }

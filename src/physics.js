@@ -47,12 +47,17 @@ export function floorAt(x, z, y = 0, base = 0) {
   for (const c of near(x, z) ?? []) { if (c.h > y + STEP || c.h <= h) continue; const dx = x - c.x, dz = z - c.z; if (c.r !== undefined ? dx * dx + dz * dz < c.r * c.r : Math.abs(dx * c.c - dz * c.s) < c.hw && Math.abs(dx * c.s + dz * c.c) < c.hd) h = c.h; }
   return h;
 }
-/** Distanza libera lungo un raggio, per la telecamera: conta solo i solidi alti. */
-export function clearDistance(from, dir, max) {
-  for (let t = 0.3; t < max; t += 0.12) {
+/** Distanza libera lungo un raggio, per la telecamera: conta solo i solidi alti. Con `o` diventa una sfera di raggio o.r
+    (la telecamera non sfiora i muri), parte da o.start (fuori dal proprio mezzo) e conta anche i mezzi grandi, tranne o.self. */
+const CAM = [];
+export function clearDistance(from, dir, max, o = null) {
+  const r = o?.r ?? 0.14, self = o?.self, big = CAM; big.length = 0;
+  if (o) for (const m of movers) if (m.ref !== self && m.r > 0.8 && Math.abs(m.x - from.x) < max + 3 && Math.abs(m.z - from.z) < max + 3) big.push(m);
+  for (let t = o?.start ?? 0.3; t < max; t += 0.12) {
     const x = from.x + dir.x * t, y = from.y + dir.y * t, z = from.z + dir.z * t;
     if (y < 0.2) return Math.max(0.3, t - 0.15);
-    for (const c of near(x, z) ?? []) if (!c.deck && c.h > 1.5 && y < c.h && !(c.r < 0.6) && push(c, x, z, 0.14)) return Math.max(0.35, t - 0.2);
+    for (const c of near(x, z) ?? []) if (!c.deck && c.h > 1.5 && y < c.h + r * 0.5 && !(c.r < 0.6) && push(c, x, z, r)) return Math.max(0.35, t - 0.2);
+    for (const m of big) if (y < (m.y ?? 0) + Math.max(m.h, 2.6) && push(m, x, z, r)) return Math.max(0.35, t - 0.2);
   }
   return max;
 }
