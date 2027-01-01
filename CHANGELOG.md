@@ -4,6 +4,9 @@ What changed in each release of Gta Pind Land. Newest first.
 
 ## Unreleased
 
+### New
+- Vehicle lights: at dusk every running vehicle switches on its headlights and red tail lamps by itself, and switches them off at dawn. Tractors and combines get work lamps, cycles and rickshaws a small front lamp and a red reflector, and trolleys reflectors. Whatever you drive throws a beam on the road or the field ahead. Parked vehicles with nobody in them stay dark.
+
 ### Fixed
 - The brown dots floating in front of the houses were the door bulbs, dark and with nothing holding them: each now hangs from a small bracket on the wall, pale glass by day and warm at night.
 - Walking over grass no longer shows a ring around you where the grass keeps changing: each tuft thins out at its own distance and the far ones grow slowly, instead of all at once.

@@ -4,6 +4,7 @@ import { spawn, has } from './assets.js';
 import { movers } from './physics.js';
 import { roads } from './layout.js';
 import { leanFor, seatRider } from './bike.js';
+import { addLights, lightsOn } from './headlights.js';
 
 /*  Traffico vero di campagna: poco nel pind, di più tra i campi e sulla pakki sarak. Si tiene la sinistra e la phirni si gira
     in senso orario come una rotonda: tutte svolte a sinistra, nessun incrocio frontale. Sui kacche raah passa un verso alla volta. */
@@ -204,10 +205,9 @@ export class Traffic {
 const PASSENGERS = ['bebe', 'yaar', 'bapu', 'munda', 'kudi', 'kisaan'], BUS_SEATS = [[0.85, 0.28], [-0.92, -0.44], [0.29, -1.16], [0.85, -1.88], [-0.92, -2.6], [0.85, -3.32]];   // [x, y] dei sedili in traffic.py
 const DRIVERS = ['yaar', 'munda', 'kisaan', 'bapu'], SEAT_DROP = 0.5, LOD = 45, dir = new THREE.Vector3(), box = new THREE.Box3(), size = new THREE.Vector3();
 export class TrafficView extends Traffic {
-  /** lamps: village.findLamps, che accende i fari con il buio. */
-  constructor(scene, { audio, lamps } = {}) {
+  constructor(scene, { audio } = {}) {
     super(k => has(TYPES[k].model) && (!TYPES[k].load || has('trolley')) && (k !== 'ganna' || has('ganna_load')));
-    this.scene = scene; this.audio = audio; this.lamps = lamps; this.pool = {}; this.me = { x: 0, z: 0, dx: 0, dz: 1 }; this.made = 0;
+    this.scene = scene; this.audio = audio; this.pool = {}; this.me = { x: 0, z: 0, dx: 0, dz: 1 }; this.made = 0;
     this.gone = v => { if (v.view) this.shelve(v.view, v.kind); v.view = v.driver = null; };
   }
   /** Rimette un modello nel pool (anche quello restituito dal giocatore, borrow.js). */
@@ -222,7 +222,8 @@ export class TrafficView extends Traffic {
     for (const o of [hi, g.tr]) o?.traverse(w => { if (/wheel/.test(w.name) && !/steer|lod/.test(w.name) && !/wheel/.test(w.parent?.name ?? '')) g.wheels.push({ w, r: Math.max(0.15, box.setFromObject(w).getSize(size).y / 2) }); if (!g.seat && /(^|_)seat$/.test(w.name)) g.seat = w; if (/_reel$/.test(w.name)) g.reel = w; });
     const who = rider && g.seat && [DRIVERS[this.made++ % DRIVERS.length], 'yaar', 'player'].find(has); if (who) { g.who = who; g.driver = new Actor(who, this.scene); g.driver.play(T.clip, 0); }
     if (rider && kind === 'bus' && g.seat) g.riders = this.passengers(g);
-    this.scene.add(root); this.lamps?.(root); if (g.tr) this.lamps?.(g.tr); return g;
+    g.glow = addLights(root, T.model); if (g.tr) g.trGlow = addLights(g.tr, 'trolley');   // luci col buio (headlights.js)
+    this.scene.add(root); return g;
   }
   /** Passeggeri seduti nel bus, visti dai finestrini: posa ferma (una sola volta nel mixer), versione leggera da lontano, niente ombre.
       Sedili in traffic.py (Blender: x di lato, y in avanti); il sedile dell'autista (.62, 2.70) dice come sono girati gli assi. */
@@ -235,10 +236,11 @@ export class TrafficView extends Traffic {
     }).filter(Boolean);
   }
   update(dt, player, camera, hour, season) {
-    const me = this.me; camera.getWorldDirection(dir); me.x = camera.position.x; me.z = camera.position.z; me.dx = dir.x; me.dz = dir.z; this.tick(Math.min(dt, 0.1), me, hour, season);
+    const me = this.me, lit = lightsOn(); camera.getWorldDirection(dir); me.x = camera.position.x; me.z = camera.position.z; me.dx = dir.x; me.dz = dir.z; this.tick(Math.min(dt, 0.1), me, hour, season);
     for (const v of this.list) {
       const g = v.view ??= this.pool[v.kind]?.pop() ?? this.make(v.kind), p = v.pos, d = Math.hypot(p.x - camera.position.x, p.z - camera.position.z), roll = v.v * dt, show = d < 260; v.driver = g.driver ?? null;
       g.root.visible = show; if (g.tr) g.tr.visible = show; if (g.driver) g.driver.root.visible = d < 90; if (!show) continue;
+      if (g.glow) g.glow.visible = lit; if (g.trGlow) g.trGlow.visible = lit;
       g.root.position.set(p.x, 0, p.z); g.root.rotation.set(0, v.a, v.T.hw < 0.5 ? -v.lean : 0); if (g.tr) { g.tr.position.x = v.tx; g.tr.position.z = v.tz; g.tr.rotation.y = v.ta; }
       if (g.lo) { const far = d > LOD; g.lo.visible = far; g.hi.visible = !far; }
       if (d < 70) { for (const { w, r } of g.wheels) w.rotation.x += roll / r; if (g.reel) g.reel.rotation.x += roll * 0.9; }

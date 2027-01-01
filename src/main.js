@@ -27,6 +27,7 @@ import { hangCloth } from './clothsim.js';
 import { makeMirror } from './mirror.js';
 import { CLOTHES, buy, price, stall } from './shop.js';
 import { Tractor } from './tractor.js';
+import { lightsOn } from './headlights.js';
 import { Bike, seatRider } from './bike.js';
 import { Explore } from './explore.js';
 import { Herd } from './herd.js';
@@ -890,7 +891,9 @@ const aim = new THREE.Vector3();
 function torchFrame() {
   if (torch.on && !dark()) { torch.on = false; ui.toast(t(['Day is breaking: torch off.', 'ਦਿਨ ਚੜ੍ਹ ਗਿਆ: ਟਾਰਚ ਬੰਦ।']), 2500); }
   const inHand = torch.on && playing && mode === 'walk' && hand && !held && !g.tool && !g.carrying && !firstPerson;
-  torch.intensity = torch.on && playing ? 14 : 0; torch.body.visible = inHand; torch.body.material.emissiveIntensity = torch.on ? 6 : 0;   // sopra la soglia del bloom
+  const car = playing && (mode === 'drive' || onBike() || lent) && lightsOn() ? vehicle() : null, dim = lent?.H.pedal;   // at night the same SpotLight is the beam of what you drive
+  torch.intensity = car ? (dim ? 60 : 600) * sky.uLamp.value : torch.on && playing ? 14 : 0; torch.distance = car ? 60 : 30; torch.angle = car ? 0.7 : 0.42; torch.body.visible = inHand; torch.body.material.emissiveIntensity = torch.on ? 6 : 0;   // sopra la soglia del bloom
+  if (car) { const s = Math.sin(car.heading), c = Math.cos(car.heading), p = car.pos; torch.position.set(p.x + s * 1.6, 1.6, p.z + c * 1.6); torch.target.position.set(p.x + s * 20, 0, p.z + c * 20); torch.target.updateMatrixWorld(); return; }
   if (!torch.on) return;
   camera.getWorldDirection(aim); aim.y = Math.max(-0.5, Math.min(0.15, aim.y - 0.18)); aim.normalize();
   if (inHand) { torch.body.position.copy(inFist(fist('r'), 0.01)); torch.body.lookAt(v3.copy(torch.body.position).add(aim)); torch.position.copy(torch.body.position).addScaledVector(aim, 0.1); }
@@ -1128,7 +1131,7 @@ async function init() {
   npc('chacha', 'kisaan', 92.5, 29.2, 0.6, 'idle').turns = true; npc('bibi', 'chachi', 3.4, 31, -1.5, 'idle').turns = true;
   setTea({ ...hv(-7, 1.4), a: 0, price: 0 }, { ...toWorld(PLACES.shop, 2.2, 3.4), a: 0, price: 10 });
   { const s = stall(), p = STALL, a = outward(); s.position.set(p.x, floorAt(p.x, p.z), p.z); s.rotation.y = a; scene.add(s); addBox(p.x, p.z, 1.7, 1.3, 1.9, a); }   // hatti dei vestiti
-  lap('player+npc'); clipsKnown = known; crowd = new Crowd(scene, known); lap('crowd'); g.spar = new Spar(scene, g); g.gatka = new Gatka(scene, g); g.langar = new Langar(scene, g); g.traffic = new TrafficView(scene, { audio, lamps: o => village.findLamps?.(o) }); g.lend = new Lend(g, g.traffic, audio); g.harvester = new Harvester(g.traffic); interactions.push(...g.lend.actions(borrowRide, () => !g.carrying && !g.leading && !held)); interactions.push(...g.langar.actions(idleHands)); wedding = new Wedding(scene, g, known); village.findLamps(scene); lap('traffic+wedding');
+  lap('player+npc'); clipsKnown = known; crowd = new Crowd(scene, known); lap('crowd'); g.spar = new Spar(scene, g); g.gatka = new Gatka(scene, g); g.langar = new Langar(scene, g); g.traffic = new TrafficView(scene, { audio }); g.lend = new Lend(g, g.traffic, audio); g.harvester = new Harvester(g.traffic); interactions.push(...g.lend.actions(borrowRide, () => !g.carrying && !g.leading && !held)); interactions.push(...g.langar.actions(idleHands)); wedding = new Wedding(scene, g, known); village.findLamps(scene); lap('traffic+wedding');
   herd = new Herd(clips.animals, scene); herd.grazed = g.grazed; Object.assign(herd, { fx: particles, soft: ground.softAt, ruts: g.ruts }); g.herd = herd; g.pet = new Pet(g); g.chhauni = new Chhauni(scene, g, known, herd); interactions.push(...g.chhauni.actions(idleHands)); const an = (...a) => herd.add(...a);
   g.cow = an('buffalo', g.spots.shed.x, g.spots.shed.z, 0, true);
   const cow2 = hv(6, -0.6); an('cow', cow2.x, cow2.z, g.spots.shedAngle, true);
