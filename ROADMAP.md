@@ -6,13 +6,14 @@ Updated with every push. `main` only holds playable versions.
 
 ## In progress
 
-- [ ] Release fixes from the critic review: kahi through the dastar, player beard, dark night and sunset, gurdwara fps, borrowing feedback, mirror, weather glitches, first minute
 - [ ] Overall realism: interaction with things, objects, vehicles, movement and activities
 - [ ] Bodies have weight and volume, not a skeleton under empty skin
 - [ ] Realistic clothes and cloth everywhere in the game
 - [ ] Weather: more realistic
 
 ## To do
+
+- [ ] Back to 60 fps in the pind core, mandi and at dusk (10–15 fps lower since the night lights, windows and bus passengers); no shader compile when picking a dastar style; the E that closes a dialogue must not reopen the mirror
 
 ### Next, after the release
 - [ ] Different kinds of kheti and different mandis depending on the season
@@ -128,6 +129,7 @@ Each item: ask a game dev expert agent which techniques and tools to use (Blende
 
 ## Done
 
+- [x] Release fixes from the critic review, re-checked by the critic: kahi through the dastar, player beard, dark night and sunset, gurdwara fps, borrowing feedback, mirror, weather glitches, first minute
 - [x] Critic polish: dumalla, matka-carrying woman, plaster, steel almirah, camera collision with vehicles and canopy fade, bike vs poles, bus passengers
 - [x] Gurdwara fps and memory: pond reflection only up close, shadow-only village meshes, ground masks created once (texture memory 1059 to 387 MB), wet cloth and trolley loads compiled before Play
 - [x] Beards and nape: solid beard shells for the player and bearded NPCs, hair painted under every pagg and patka, hair shading without sky shine
